@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827"><title>Radio Metadata</title>
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<aside class="sidebar">
+  <div class="brand"><span class="brand-icon">RM</span><span><b>Radio Metadata</b><small>STATION CONTROL</small></span></div>
+  <div class="nav-label">OVERVIEW</div>
+  <button class="nav active" data-page="dashboard">▦ <span>Dashboard</span></button>
+  <div class="nav-label">CONFIGURATION</div>
+  <button class="nav" data-page="inputs">⇥ <span>Inputs</span></button>
+  <button class="nav" data-page="outputs">⇥ <span>Outputs</span></button>
+  <button class="nav" data-page="merge">◇ <span>Merge Data</span></button>
+  <button class="nav" data-page="messages">◷ <span>Message Scheduler</span></button>
+  <button class="nav" data-page="scheduling">◫ <span>Input Scheduling</span></button>
+  <button class="nav" data-page="rules">⚙ <span>Data Rules</span></button>
+  <div class="nav-label">METADATA</div>
+  <button class="nav" data-page="artwork">▧ <span>Artwork Library</span></button>
+  <button class="nav" data-page="history">◴ <span>Song History</span></button>
+  <button class="nav" data-page="overrides">✎ <span>Live Overrides</span></button>
+  <button class="nav" data-page="radiotext">▤ <span>RadioText+</span></button>
+  <div class="nav-label">SYSTEM</div>
+  <button class="nav" data-page="logs">☷ <span>System Logs</span></button>
+  <button class="nav" data-page="settings">⚙ <span>Settings</span></button>
+  <div class="sidebar-bottom"><span class="online-dot"></span> Application ready <small>Version 0.1.0</small></div>
+</aside>
+<main class="main">
+<header class="topbar"><div><span class="crumb">RADIO METADATA</span><span class="slash"> / </span><b id="page-title">Dashboard</b></div><div class="top-actions"><span class="server-state"><i></i> API Connected</span><button class="user">91.3 Ayclt FM ▾</button></div></header>
+<div class="content">
+<section class="page-head"><div><div class="eyebrow">STATION MANAGEMENT</div><h1 id="heading">Dashboard</h1><p id="description">Monitor your metadata inputs, outputs, and station activity.</p></div><button class="primary" id="refresh">↻ Refresh Data</button></section>
+<div id="page-content">
+<div class="stats"><article><small>CONFIGURED STATIONS</small><strong id="count-stations">4</strong><span>AzuraCast services</span></article><article><small>STATIONS ONLINE</small><strong id="count-online">—</strong><span>Live connection status</span></article><article><small>ACTIVE INPUTS</small><strong>1</strong><span>AzuraCast connector</span></article><article><small>ACTIVE OUTPUTS</small><strong>—</strong><span>Not configured yet</span></article></div>
+<div class="section-title"><div><h2>Input systems</h2><p>Current metadata received from your connected stations.</p></div><button class="secondary" data-goto="inputs">Manage Inputs →</button></div>
+<div id="stations" class="station-list"><div class="empty">Loading station information…</div></div>
+<div class="section-title"><div><h2>Platform modules</h2><p>Configure the workflow from incoming metadata to delivery.</p></div></div>
+<div class="module-grid">
+<div class="module" data-goto="inputs"><b>⇥ &nbsp; Inputs</b><p>Connect automation and metadata sources.</p></div>
+<div class="module" data-goto="outputs"><b>⇥ &nbsp; Outputs</b><p>Deliver metadata to external systems.</p></div>
+<div class="module" data-goto="messages"><b>◷ &nbsp; Message Scheduler</b><p>Schedule station messages and promotions.</p></div>
+<div class="module" data-goto="rules"><b>⚙ &nbsp; Data Rules</b><p>Filter and transform incoming metadata.</p></div>
+<div class="module" data-goto="history"><b>◴ &nbsp; Song History</b><p>Review recently played tracks.</p></div>
+<div class="module" data-goto="overrides"><b>✎ &nbsp; Live Overrides</b><p>Temporarily replace now-playing data.</p></div>
+</div>
+</div>
+<footer>Radio Metadata <span>·</span> La Marque Texas #1 Hit Music Station</footer>
+</div>
+</main>
+<script src="/static/app.js"></script>
+</body></html>
