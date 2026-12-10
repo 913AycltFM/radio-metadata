@@ -391,8 +391,9 @@ def get_station_artwork_settings(station_id: str) -> dict[str, Any]:
 
 
 def save_station_artwork_settings(station_id: str, item: dict[str, Any]) -> dict[str, Any]:
-    fallback_url = str(item.get("fallback_url") or "").strip()
-    provider_order = item.get("provider_order")
+    existing = get_station_artwork_settings(station_id)
+    fallback_url = str(item.get("fallback_url", existing.get("fallback_url")) or "").strip()
+    provider_order = item.get("provider_order", existing.get("provider_order"))
     encoded_order = json.dumps(provider_order) if provider_order else ""
     with db_connection() as connection:
         connection.execute(
