@@ -134,12 +134,46 @@ fi
 OLD_COMMIT="$("${GIT[@]}" rev-parse HEAD)"
 write_status running "Downloading the latest Radio Metadata update."
 
-"${GIT[@]}" fetch --prune origin main
+FETCH_OK=0
+for attempt in 1 2 3; do
+  echo "GitHub download attempt $attempt of 3"
+  if timeout 120 "${GIT[@]}" fetch --prune origin main; then
+    FETCH_OK=1
+    break
+  fi
+  if [[ "$attempt" -lt 3 ]]; then sleep "$((attempt * 5))"; fi
+done
+if [[ "$FETCH_OK" -ne 1 ]]; then
+  echo "ERROR: GitHub download failed after 3 attempts."
+  false
+fi
 "${GIT[@]}" merge --ff-only origin/main
 chown -R "$APP_USER:$APP_USER" "$APP_DIR"
-"$APP_DIR/.venv/bin/pip" install -r "$APP_DIR/requirements.txt"
+PIP_OK=0
+for attempt in 1 2 3; do
+  echo "Dependency installation attempt $attempt of 3"
+  if timeout 240 "$APP_DIR/.venv/bin/pip" install --retries 3 --timeout 30 -r "$APP_DIR/requirements.txt"; then
+    PIP_OK=1
+    break
+  fi
+  if [[ "$attempt" -lt 3 ]]; then sleep "$((attempt * 5))"; fi
+done
+if [[ "$PIP_OK" -ne 1 ]]; then
+  echo "ERROR: dependency installation failed after 3 attempts."
+  false
+fi
 systemctl restart radio-metadata
-write_status success "Radio Metadata was updated successfully."
+for attempt in $(seq 1 30); do
+  if systemctl is-active --quiet radio-metadata; then
+    write_status success "Radio Metadata was updated successfully."
+    trap - ERR
+    echo "===== Radio Metadata update completed successfully $(date -u +%Y-%m-%dT%H:%M:%SZ) ====="
+    exit 0
+  fi
+  sleep 2
+done
+echo "ERROR: Radio Metadata did not become active after restart."
+false
 trap - ERR
 echo "===== Radio Metadata update completed successfully $(date -u +%Y-%m-%dT%H:%M:%SZ) ====="
 UPDATER
