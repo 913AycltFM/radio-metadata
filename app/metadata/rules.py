@@ -2,11 +2,13 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.metadata.text import to_ascii_text
+
 RULE_FIELDS = ("artist", "title", "album", "art", "next_title", "duration", "asset_type")
 RULE_ACTIONS = (
     "trim", "uppercase", "lowercase", "titlecase", "replace", "prefix",
     "suffix", "truncate", "drop_if_contains", "drop_if_equals",
-    "drop_if_less_than", "drop_if_not_in",
+    "drop_if_less_than", "drop_if_not_in", "ascii",
 )
 
 
@@ -55,6 +57,8 @@ def apply_data_rules(metadata: dict[str, Any], rules: list[dict[str, Any]], stat
             updated = current.title()
         elif action == "replace":
             updated = current.replace(find, replacement) if find else current
+        elif action == "ascii":
+            updated = to_ascii_text(current)
         elif action == "prefix":
             updated = value + current
         elif action == "suffix":
