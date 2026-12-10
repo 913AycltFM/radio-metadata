@@ -14,6 +14,27 @@ class RadioBOSSInputApiTests(unittest.TestCase):
             "enabled": True,
         }
 
+
+    def test_create_generates_one_time_token_and_stores_only_hash(self):
+        with patch("app.main.list_inputs", return_value=[]), patch(
+            "app.main.save_input", side_effect=lambda payload: payload
+        ) as save:
+            response = self.client.post("/api/inputs", json={
+                "name": "RadioBOSS Main",
+                "input_type": "radioboss",
+                "station_id": "main_fm",
+            })
+        self.assertEqual(response.status_code, 201, response.text)
+        result = response.json()
+        self.assertTrue(result["radioboss_token"])
+        self.assertEqual(result["radioboss_url"], "/api/radioboss/radioboss-main")
+        stored = save.call_args.args[0]
+        self.assertEqual(
+            stored["webhook_secret_hash"],
+            main.hashlib.sha256(result["radioboss_token"].encode()).hexdigest(),
+        )
+        self.assertNotIn("radioboss_token", stored)
+
     def test_get_notification_accepts_metadata_and_dispatches(self):
         with patch("app.main.get_radioboss_input", return_value=self.source), patch(
             "app.main.record_now_playing", return_value=True
