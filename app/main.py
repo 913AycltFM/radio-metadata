@@ -1431,6 +1431,8 @@ async def read_openweather_input(client: httpx.AsyncClient, source: dict[str, An
 
 
 async def read_station(client: httpx.AsyncClient, source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
+    if source.get("input_type") == "openweather":
+        return await read_openweather_input(client, source, record_history=record_history)
     if source.get("input_type") == "nprmetapub":
         return await read_npr_metapub_input(client, source, record_history=record_history)
     if source.get("input_type") == "nprcomposer":
