@@ -900,7 +900,7 @@ async def poll_sources(due_only: bool = False) -> list[dict[str, Any]]:
             sources_to_read = sources
         changed_ids: set[str] = set()
         if sources_to_read:
-            timeout = httpx.Timeout(8.0, connect=4.0)
+            timeout = httpx.Timeout(25.0, connect=8.0) if any(item["input_type"] == "acrcloud" for item in sources_to_read) else httpx.Timeout(8.0, connect=4.0)
             async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
                 # Public input listings deliberately omit connector secrets. Load the
                 # private configuration only for the internal polling operation.
@@ -1272,7 +1272,7 @@ async def inputs() -> dict[str, Any]:
 
 async def run_input_connection_test(source: dict[str, Any]) -> dict[str, Any]:
     """Test an input without saving it or adding a song-history entry."""
-    timeout = httpx.Timeout(8.0, connect=4.0)
+    timeout = httpx.Timeout(25.0, connect=8.0) if source["input_type"] == "acrcloud" else httpx.Timeout(8.0, connect=4.0)
     async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
         result = await read_station(client, source, record_history=False)
     summary = {"name": source["name"], "base_url": source["base_url"], "station_shortcode": source["station_shortcode"], "input_type": source["input_type"]}
