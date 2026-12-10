@@ -70,7 +70,7 @@ class OtsAVPlayLogInputTests(unittest.IsolatedAsyncioTestCase):
             )
             source = self.source({
                 "otsav_path": str(path), "otsav_format": "txt",
-                "otsav_text_pattern": r"(?P<timestamp>[^|]+)\\|\\s*(?P<artist>[^|]+)\\|\\s*(?P<title>.+)",
+                "otsav_text_pattern": r"(?P<timestamp>[^|]+)\|\s*(?P<artist>[^|]+)\|\s*(?P<title>.+)",
             })
             result = await main.read_station(None, source)
         self.assertTrue(result["online"], result)
