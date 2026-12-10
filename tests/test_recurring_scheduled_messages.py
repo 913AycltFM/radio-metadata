@@ -5,8 +5,10 @@ from datetime import datetime, timezone
 from unittest.mock import patch
 
 from app.database import (
-    get_active_scheduled_message, initialize_database, save_scheduled_message,
+    get_active_scheduled_message, get_scheduled_message, initialize_database, save_scheduled_message,
 )
+from app import main
+from pydantic import ValidationError
 
 
 class RecurringScheduledMessageTests(unittest.TestCase):
@@ -31,6 +33,24 @@ class RecurringScheduledMessageTests(unittest.TestCase):
         }
         item.update(overrides)
         return save_scheduled_message(item)
+
+    def test_edit_lookup_decodes_weekdays(self):
+        self.save()
+        self.assertEqual(get_scheduled_message("weekly-promo")["recurrence_days"], [0, 2, 4])
+
+    def test_api_model_accepts_weekly_recurrence_and_rejects_invalid_values(self):
+        base = {
+            "name": "Weekly promo", "title": "Morning show",
+            "starts_at": datetime(2026, 12, 7, 14, tzinfo=timezone.utc),
+            "ends_at": datetime(2026, 12, 31, 16, tzinfo=timezone.utc),
+            "recurrence_days": [0, 2, 4], "recurrence_timezone": "America/Chicago",
+        }
+        model = main.ScheduledMessage(**base)
+        self.assertEqual(model.recurrence_days, [0, 2, 4])
+        with self.assertRaises(ValidationError):
+            main.ScheduledMessage(**{**base, "recurrence_days": [0, 7]})
+        with self.assertRaises(ValidationError):
+            main.ScheduledMessage(**{**base, "recurrence_timezone": "Not/A_Timezone"})
 
     def test_weekly_schedule_uses_station_timezone_and_selected_weekdays(self):
         self.save()
