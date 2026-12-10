@@ -513,6 +513,30 @@ def get_song_history(limit: int = 50, station_id: str | None = None) -> list[dic
     return [dict(row) for row in rows]
 
 
+def search_song_history(*, query: str = "", station_id: str | None = None, limit: int = 50, offset: int = 0) -> tuple[list[dict[str, Any]], int]:
+    limit = max(1, min(int(limit), 100))
+    offset = max(0, int(offset))
+    query = query.strip()
+    where = []
+    params: list[Any] = []
+    if station_id:
+        where.append("station_id = ?")
+        params.append(station_id)
+    if query:
+        escaped = query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        where.append("(artist LIKE ? ESCAPE '\\\\' OR title LIKE ? ESCAPE '\\\\' OR album LIKE ? ESCAPE '\\\\')")
+        pattern = f"%{escaped}%"
+        params.extend([pattern, pattern, pattern])
+    clause = " WHERE " + " AND ".join(where) if where else ""
+    with db_connection() as connection:
+        total = connection.execute("SELECT COUNT(*) AS total FROM song_history" + clause, params).fetchone()["total"]
+        rows = connection.execute(
+            "SELECT * FROM song_history" + clause + " ORDER BY id DESC LIMIT ? OFFSET ?",
+            (*params, limit, offset),
+        ).fetchall()
+    return [dict(row) for row in rows], int(total)
+
+
 def clear_song_history() -> int:
     with db_connection() as connection:
         cursor = connection.execute("DELETE FROM song_history")
