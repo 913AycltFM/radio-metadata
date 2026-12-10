@@ -33,7 +33,10 @@ from app.database import (
     delete_scheduled_message, get_active_scheduled_message,
     list_merge_profiles, get_merge_profile, save_merge_profile,
     list_data_rules, get_data_rule, save_data_rule, delete_data_rule,
+    list_input_schedules, get_input_schedule, save_input_schedule, delete_input_schedule,
 )
+from app.metadata.scheduling import resolve_input_schedule
+
 
 ROOT = Path(__file__).resolve().parent.parent
 poll_task: asyncio.Task | None = None
@@ -41,6 +44,7 @@ poll_lock = asyncio.Lock()
 latest_stations: list[dict[str, Any]] = []
 last_polled: dict[str, float] = {}
 last_scheduled_state: dict[str, str | None] = {}
+last_input_schedule_state: dict[str, str | None] = {}
 logger = logging.getLogger("radio_metadata.outputs")
 UPDATE_STATUS_FILE = Path(os.getenv("RADIO_METADATA_UPDATE_STATUS", "/var/lib/radio-metadata/update-status.json"))
 GITHUB_REPO = "913AycltFM/radio-metadata"
@@ -165,6 +169,49 @@ class MergeProfile(BaseModel):
             raise ValueError("Fallback values cannot exceed 1000 characters.")
         return value
 
+
+class InputSchedule(BaseModel):
+    station_id: str = Field(min_length=1, max_length=120)
+    input_id: str = Field(min_length=1, max_length=120)
+    days: list[int] = Field(default_factory=lambda: [0, 1, 2, 3, 4, 5, 6], min_length=1, max_length=7)
+    start_time: str
+    end_time: str
+    timezone: str = Field(default="UTC", min_length=1, max_length=100)
+    priority: int = Field(default=100, ge=0, le=10000)
+    enabled: bool = True
+
+    @field_validator("station_id", "input_id")
+    @classmethod
+    def validate_schedule_ids(cls, value: str) -> str:
+        if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", value):
+            raise ValueError("IDs may contain only letters, numbers, dots, underscores, and hyphens.")
+        return value
+
+    @field_validator("days")
+    @classmethod
+    def validate_schedule_days(cls, values: list[int]) -> list[int]:
+        if len(set(values)) != len(values) or any(day < 0 or day > 6 for day in values):
+            raise ValueError("Days must be unique values from 0 (Monday) through 6 (Sunday).")
+        return values
+
+    @field_validator("start_time", "end_time")
+    @classmethod
+    def validate_schedule_time(cls, value: str) -> str:
+        try:
+            parsed = datetime.strptime(value, "%H:%M")
+        except ValueError as exc:
+            raise ValueError("Times must use 24-hour HH:MM format.") from exc
+        return parsed.strftime("%H:%M")
+
+    @field_validator("timezone")
+    @classmethod
+    def validate_schedule_timezone(cls, value: str) -> str:
+        from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise ValueError("Use a valid IANA time-zone name, such as America/Chicago.") from exc
+        return value
 
 class DataRule(BaseModel):
     station_id: str = Field(default="*", min_length=1, max_length=120)
@@ -346,8 +393,19 @@ async def poll_sources(due_only: bool = False) -> list[dict[str, Any]]:
                 last_polled[item["id"]] = now
         latest_stations = [latest_by_id[item["id"]] for item in sources if item["id"] in latest_by_id]
         if changed_ids:
-            profiles = list_merge_profiles()
+            all_schedules = list_input_schedules()
+            scheduled_source_ids = {item["input_id"] for item in all_schedules if item["enabled"]}
+            scheduled_station_ids = {item["station_id"] for item in all_schedules if item["enabled"]}
             handled_sources: set[str] = set()
+            for station_id in scheduled_station_ids:
+                resolution, scheduled_station = resolve_scheduled_station(station_id)
+                selected_id = resolution.get("selected_input_id")
+                if selected_id:
+                    handled_sources.add(selected_id)
+                    if selected_id in changed_ids:
+                        await dispatch_metadata(scheduled_station)
+            profiles = list_merge_profiles()
+            handled_sources.update(scheduled_source_ids)
             for profile in profiles:
                 priorities = profile.get("priorities") or {}
                 configured_ids = {source_id for ids in priorities.values() for source_id in ids}
@@ -389,6 +447,49 @@ async def polling_loop() -> None:
         await asyncio.sleep(1)
 
 
+def resolve_scheduled_station(station_id: str, now: datetime | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
+    configured = list_input_schedules(station_id)
+    source_map = {item["id"]: item for item in latest_stations}
+    resolution = resolve_input_schedule(configured, source_map, now)
+    selected = source_map.get(str(resolution.get("selected_input_id") or ""))
+    if not selected:
+        return resolution, {}
+    station = {
+        **selected,
+        "id": station_id,
+        "name": station_id,
+        "shortcode": station_id,
+        "scheduled_input_id": selected["id"],
+        "scheduled_input_name": selected.get("name", selected["id"]),
+    }
+    return resolution, station
+
+
+async def input_schedule_loop() -> None:
+    global last_input_schedule_state
+    while True:
+        try:
+            station_ids = sorted({item["station_id"] for item in list_input_schedules()})
+            current_ids: set[str] = set()
+            now = datetime.now(timezone.utc)
+            for station_id in station_ids:
+                resolution, station = resolve_scheduled_station(station_id, now)
+                selected_id = resolution.get("selected_input_id")
+                state = f"{resolution.get('selected_schedule_id')}:{selected_id}" if selected_id else None
+                previous = last_input_schedule_state.get(station_id)
+                last_input_schedule_state[station_id] = state
+                current_ids.add(station_id)
+                if state != previous and station:
+                    await dispatch_metadata(station)
+            for station_id in set(last_input_schedule_state) - current_ids:
+                last_input_schedule_state.pop(station_id, None)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("Input scheduling loop failed")
+        await asyncio.sleep(1)
+
+
 async def scheduled_message_loop() -> None:
     global last_scheduled_state
     while True:
@@ -421,10 +522,14 @@ async def lifespan(_: FastAPI):
     initialize_database()
     poll_task = asyncio.create_task(polling_loop(), name="radio-metadata-poller")
     schedule_task = asyncio.create_task(scheduled_message_loop(), name="radio-metadata-scheduler")
+    input_schedule_task = asyncio.create_task(input_schedule_loop(), name="radio-metadata-input-scheduler")
     yield
     schedule_task.cancel()
     with suppress(asyncio.CancelledError):
         await schedule_task
+    input_schedule_task.cancel()
+    with suppress(asyncio.CancelledError):
+        await input_schedule_task
     if poll_task:
         poll_task.cancel()
         with suppress(asyncio.CancelledError):
@@ -552,6 +657,66 @@ async def preview_station_merge(station_id: str) -> dict[str, Any]:
     return {"station_id": station_id, "merged": merge_metadata(
         sources, profile["priorities"], profile["fallback"]
     ), "source_count": len(sources), "preview_only": True}
+
+
+def input_schedule_payload(item: InputSchedule, schedule_id: str | None = None) -> dict[str, Any]:
+    if item.start_time == item.end_time:
+        raise HTTPException(status_code=422, detail="Start and end times must be different.")
+    if not any(source["id"] == item.input_id for source in list_inputs()):
+        raise HTTPException(status_code=422, detail="Input source does not exist.")
+    return {
+        "id": schedule_id or str(uuid4()),
+        "station_id": item.station_id,
+        "input_id": item.input_id,
+        "days": item.days,
+        "start_time": item.start_time,
+        "end_time": item.end_time,
+        "timezone": item.timezone,
+        "priority": item.priority,
+        "enabled": item.enabled,
+    }
+
+
+@app.get("/api/input-schedules")
+async def input_schedules(station_id: str | None = None) -> dict[str, Any]:
+    values = list_input_schedules(station_id)
+    return {"count": len(values), "schedules": values, "weekdays": [
+        {"value": 0, "label": "Monday"}, {"value": 1, "label": "Tuesday"},
+        {"value": 2, "label": "Wednesday"}, {"value": 3, "label": "Thursday"},
+        {"value": 4, "label": "Friday"}, {"value": 5, "label": "Saturday"},
+        {"value": 6, "label": "Sunday"},
+    ]}
+
+
+@app.post("/api/input-schedules", status_code=201)
+async def create_input_schedule(item: InputSchedule) -> dict[str, Any]:
+    payload = input_schedule_payload(item)
+    return {"schedule": save_input_schedule(payload)}
+
+
+@app.put("/api/input-schedules/{schedule_id}")
+async def update_input_schedule(schedule_id: str, item: InputSchedule) -> dict[str, Any]:
+    if not get_input_schedule(schedule_id):
+        raise HTTPException(status_code=404, detail="Input schedule not found.")
+    return {"schedule": save_input_schedule(input_schedule_payload(item, schedule_id))}
+
+
+@app.delete("/api/input-schedules/{schedule_id}", status_code=204)
+async def remove_input_schedule(schedule_id: str) -> Response:
+    if not delete_input_schedule(schedule_id):
+        raise HTTPException(status_code=404, detail="Input schedule not found.")
+    return Response(status_code=204)
+
+
+@app.get("/api/input-schedules/resolve/{station_id}")
+async def resolve_station_input_schedule(station_id: str) -> dict[str, Any]:
+    configured = list_input_schedules(station_id)
+    current_inputs = {item["id"]: item for item in latest_stations}
+    if not latest_stations:
+        await poll_once()
+        current_inputs = {item["id"]: item for item in latest_stations}
+    result = resolve_input_schedule(configured, current_inputs)
+    return {"station_id": station_id, "resolution": result, "checked_at": datetime.now(timezone.utc).isoformat()}
 
 
 @app.get("/api/rules")
