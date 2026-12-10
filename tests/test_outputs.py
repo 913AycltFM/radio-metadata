@@ -59,6 +59,26 @@ class OutputDatabaseTests(unittest.TestCase):
         self.path_patch.stop()
         self.tempdir.cleanup()
 
+    def test_output_delivery_logs_are_persisted_and_filterable(self):
+        destination = {"id": "website", "name": "Website"}
+        metadata = {"artist": "Test Artist", "title": "Test Track"}
+        database.record_output_log(
+            destination, metadata,
+            {"success": True, "status_code": 200, "message": "Request delivered"},
+            "2026-12-10T12:00:00+00:00",
+        )
+        database.record_output_log(
+            destination, metadata,
+            {"success": False, "status_code": 503, "message": "Service unavailable"},
+            "2026-12-10T12:01:00+00:00",
+        )
+        logs = database.get_output_logs(limit=10, output_id="website")
+        self.assertEqual(len(logs), 2)
+        self.assertFalse(logs[0]["success"])
+        self.assertEqual(logs[0]["status_code"], 503)
+        self.assertTrue(logs[1]["success"])
+        self.assertEqual(logs[1]["title"], "Test Track")
+
     def test_create_update_list_and_delete_output(self):
         item = {
             "id": "website", "name": "Website Now Playing", "method": "POST",
