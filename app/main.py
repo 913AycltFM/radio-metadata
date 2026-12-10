@@ -1162,6 +1162,168 @@ async def read_npr_composer_input(client: httpx.AsyncClient, source: dict[str, A
     return result
 
 
+def _spi_local_name(tag: str) -> str:
+    return tag.rsplit('}', 1)[-1].split(':')[-1]
+
+
+def _spi_child(element: ET.Element, name: str) -> ET.Element | None:
+    return next((child for child in list(element) if _spi_local_name(child.tag) == name), None)
+
+
+def _spi_text(element: ET.Element | None, *names: str) -> str:
+    if element is None:
+        return ''
+    for name in names:
+        child = _spi_child(element, name)
+        if child is not None and (child.text or '').strip():
+            return child.text.strip()
+    return ''
+
+
+def _spi_duration_seconds(value: str) -> int | None:
+    value = (value or '').strip()
+    match = re.fullmatch(r'P(?:(?P<days>\\d+(?:\\.\\d+)?)D)?(?:T(?:(?P<hours>\\d+(?:\\.\\d+)?)H)?(?:(?P<minutes>\\d+(?:\\.\\d+)?)M)?(?:(?P<seconds>\\d+(?:\\.\\d+)?)S)?)?', value)
+    if not match:
+        return None
+    parts = {key: float(raw or 0) for key, raw in match.groupdict().items()}
+    seconds = parts['days'] * 86400 + parts['hours'] * 3600 + parts['minutes'] * 60 + parts['seconds']
+    return max(0, round(seconds)) if seconds <= 86400 * 14 else None
+
+
+def _spi_datetime(value: str) -> datetime | None:
+    value = (value or '').strip()
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace('Z', '+00:00'))
+    except ValueError:
+        return None
+    return parsed.replace(tzinfo=timezone.utc) if parsed.tzinfo is None else parsed
+
+
+def _spi_media_url(element: ET.Element | None) -> str:
+    if element is None:
+        return ''
+    for node in element.iter():
+        if _spi_local_name(node.tag) == 'multimedia':
+            value = str(node.attrib.get('url') or node.attrib.get('uri') or (node.text or '')).strip()
+            if value.startswith(('https://', 'http://')):
+                return value
+    return ''
+
+
+def _spi_contributor(element: ET.Element | None) -> str:
+    if element is None:
+        return ''
+    for node in element.iter():
+        if _spi_local_name(node.tag) == 'credit' and node.attrib.get('role', '').lower() in {'contributor', 'presenter', 'host'}:
+            person = next((child for child in node.iter() if _spi_local_name(child.tag) in {'person', 'organization'} and (child.text or '').strip()), None)
+            if person is not None:
+                return person.text.strip()
+    return ''
+
+
+def _spi_programme_window(programme: ET.Element) -> tuple[datetime | None, int | None]:
+    for node in programme.iter():
+        if _spi_local_name(node.tag) == 'time':
+            start = _spi_datetime(node.attrib.get('time', ''))
+            duration = _spi_duration_seconds(node.attrib.get('duration', ''))
+            if start:
+                return start, duration
+    return None, None
+
+
+def _spi_event_window(event: ET.Element, programme_start: datetime) -> tuple[datetime | None, int | None]:
+    for node in event.iter():
+        if _spi_local_name(node.tag) == 'relativeTime':
+            offset = _spi_duration_seconds(node.attrib.get('time', ''))
+            duration = _spi_duration_seconds(node.attrib.get('duration', ''))
+            if offset is not None:
+                return programme_start + timedelta(seconds=offset), duration
+        if _spi_local_name(node.tag) == 'time':
+            start = _spi_datetime(node.attrib.get('time', ''))
+            duration = _spi_duration_seconds(node.attrib.get('duration', ''))
+            if start:
+                return start, duration
+    return None, None
+
+
+async def read_npr_metapub_input(client: httpx.AsyncClient, source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
+    '''Read NPR PRSS National MetaPub RadioDNS Program Information (PI).'''
+    config = json.loads(source.get('input_config') or '{}')
+    fqdn = str(source.get('station_shortcode') or '').strip().lower()
+    service_id = str(config.get('metapub_service_id') or 'streams').strip()
+    api_key = str(config.get('metapub_api_key') or '').strip()
+    timezone_name = str(config.get('metapub_timezone') or 'America/Chicago').strip()
+    destination_id = str(source.get('station_id') or source['id'])
+    result: dict[str, Any] = {'id': source['id'], 'name': source['name'], 'shortcode': destination_id, 'station_id': destination_id, 'input_type': 'nprmetapub', 'online': False}
+    try:
+        if not api_key:
+            raise ValueError('NPR MetaPub National PI requires the API client ID issued by NPR Distribution.')
+        if not re.fullmatch(r'(?=.{1,253}$)[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?', fqdn) or '..' in fqdn:
+            raise ValueError('A valid MetaPub FQDN from the Service Information document is required.')
+        if not re.fullmatch(r'[A-Za-z0-9._-]{1,80}', service_id):
+            raise ValueError('Invalid MetaPub service ID.')
+        zone = ZoneInfo(timezone_name)
+        now = datetime.now(timezone.utc)
+        guide_date = now.astimezone(zone).strftime('%Y%m%d')
+        base_url = str(source.get('base_url') or 'https://radiodns.prss.org').rstrip('/')
+        endpoint = f'{base_url}/radiodns/spi/3.1/id/{fqdn}/{service_id}/{guide_date}_PI.xml'
+        response = await client.get(endpoint, headers={'Accept': 'application/xml', 'x-radiodnsspi-api-key': api_key})
+        response.raise_for_status()
+        if len(response.content) > 2097152:
+            raise ValueError('NPR MetaPub PI document exceeds 2 MiB.')
+        root = ET.fromstring(response.content)
+        programmes = [node for node in root.iter() if _spi_local_name(node.tag) == 'programme']
+        active = []
+        for programme in programmes:
+            start, duration = _spi_programme_window(programme)
+            if not start or not duration:
+                continue
+            end = start + timedelta(seconds=duration)
+            if start <= now < end:
+                active.append((programme, start, duration, end))
+        if not active:
+            raise ValueError('The NPR MetaPub PI document contains no programme active at the current time.')
+        programme, programme_start, programme_duration, programme_end = active[0]
+        programme_name = _spi_text(programme, 'longName', 'mediumName', 'shortName') or 'NPR PRSS Program'
+        programme_description = _spi_text(_spi_child(programme, 'mediaDescription'), 'longDescription', 'shortDescription')
+        programme_art = _spi_media_url(_spi_child(programme, 'mediaDescription'))
+        events = [node for node in list(programme) if _spi_local_name(node.tag) == 'programmeEvent']
+        active_events = []
+        future_events = []
+        for event in events:
+            event_start, event_duration = _spi_event_window(event, programme_start)
+            if not event_start or not event_duration:
+                continue
+            event_end = event_start + timedelta(seconds=event_duration)
+            if event_start <= now < event_end:
+                active_events.append((event, event_start, event_duration, event_end))
+            elif event_start > now:
+                future_events.append((event, event_start, event_duration, event_end))
+        if active_events:
+            event = active_events[0][0]
+            duration = active_events[0][2]
+            title = _spi_text(event, 'longName', 'mediumName', 'shortName') or programme_name
+            description_node = _spi_child(event, 'mediaDescription')
+            description = _spi_text(description_node, 'longDescription', 'shortDescription') or programme_description
+            artwork = _spi_media_url(description_node) or programme_art
+            artist = _spi_contributor(event) or _spi_contributor(programme)
+            asset_type = 'Story'
+        else:
+            title, duration, description, artwork = programme_name, programme_duration, programme_description, programme_art
+            artist = _spi_contributor(programme)
+            asset_type = 'Program'
+        future_events.sort(key=lambda value: value[1])
+        next_title = _spi_text(future_events[0][0], 'longName', 'mediumName', 'shortName') if future_events else ''
+        program_id = str(programme.attrib.get('id') or programme.attrib.get('shortId') or '')
+        result.update({'online': True, 'title': title, 'artist': artist, 'album': '', 'art': artwork, 'duration': duration, 'asset_type': asset_type, 'dj': artist or None, 'program_name': programme_name, 'program_id': program_id, 'description': description, 'program_format': _spi_text(_spi_child(programme, 'genre')), 'next_title': next_title, 'is_live': str(programme.attrib.get('broadcast') or 'on-air').lower() == 'on-air', 'received_at': datetime.now(timezone.utc).isoformat(), 'program_start': programme_start.isoformat(), 'program_end': programme_end.isoformat()})
+        if record_history:
+            result['metadata_changed'] = record_now_playing(result, result['received_at'])
+    except (httpx.HTTPError, ValueError, TypeError, KeyError, ET.ParseError, ZoneInfoNotFoundError) as exc:
+        result['error'] = str(exc)
+    return result
+
 async def read_station(client: httpx.AsyncClient, source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
     if source.get("input_type") == "nprcomposer":
         return await read_npr_composer_input(client, source, record_history=record_history)
