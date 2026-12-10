@@ -75,7 +75,7 @@ The domain must already resolve to this server, and inbound TCP ports **80 and 4
 sudo certbot --nginx -d metadata.example.com
 ```
 
-HTTPS is optional. If it is not selected, the existing HTTP/LAN installation behavior is retained. A domain name is required for this installer workflow; do not enter a bare IP address.
+HTTPS is optional. If it is not selected, the existing HTTP/LAN installation behavior is retained. A domain name is required for this installer workflow; do not enter a bare IP address. HTTPS encrypts the connection but **does not add dashboard or API login protection**. The current alpha has no built-in user authentication. Do not expose this service publicly until you put it behind an authenticated access gateway or add application authentication.
 
 ## Configure
 
