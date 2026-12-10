@@ -1797,7 +1797,6 @@ def _playoutone_duration(value: Any) -> int | None:
 
 async def handle_playoutone_client(reader: asyncio.StreamReader, writer: asyncio.StreamWriter, source: dict[str, Any]) -> None:
     """Receive one bounded PlayoutONE Pro XML metadata message over TCP."""
-    source = get_input(str(source.get("id") or "")) or source
     raw = bytearray()
     try:
         while len(raw) <= 65536:
