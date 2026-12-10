@@ -85,21 +85,10 @@ class AuthCredentials(BaseModel):
         return value
 
 class ApplicationSettingsUpdate(BaseModel):
-    application_name: str | None = Field(default=None, min_length=1, max_length=80)
     default_poll_interval_seconds: int | None = Field(default=None, ge=1, le=300)
     dashboard_refresh_seconds: int | None = Field(default=None, ge=10, le=300)
     artwork_fallback_url: str | None = Field(default=None, max_length=2048)
     artwork_provider_order: list[Literal["itunes", "deezer"]] | None = None
-
-    @field_validator("application_name")
-    @classmethod
-    def normalize_application_name(cls, value: str | None) -> str | None:
-        if value is None:
-            return value
-        value = value.strip()
-        if not value:
-            raise ValueError("Application name cannot be blank.")
-        return value
 
     @field_validator("artwork_fallback_url")
     @classmethod
