@@ -1423,7 +1423,10 @@ async def read_openweather_input(client: httpx.AsyncClient, source: dict[str, An
         if record_history:
             result["metadata_changed"] = record_now_playing(result, received_at)
     except (httpx.HTTPError, ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
-        result["error"] = str(exc)
+        error = str(exc)
+        if api_key:
+            error = error.replace(api_key, "[redacted]")
+        result["error"] = error
     return result
 
 
