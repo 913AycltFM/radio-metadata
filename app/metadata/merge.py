@@ -56,7 +56,7 @@ def merge_metadata(
     # Preserve station identity and operational metadata from the first source
     # without allowing them to override the field-level merge above.
     if sources:
-        for field in ("id", "name", "shortcode", "input_type", "online", "is_live", "dj", "listeners", "received_at", "program_name", "program_format", "program_id", "description", "program_start", "program_end"):
+        for field in ("id", "name", "shortcode", "input_type", "online", "is_live", "dj", "listeners", "received_at", "program_name", "program_format", "program_id", "description", "program_start", "program_end", "asset_type", "temperature", "weather_condition", "humidity", "wind_speed", "weather_location"):
             if field in sources[0]:
                 result[field] = sources[0][field]
     result["field_sources"] = provenance
