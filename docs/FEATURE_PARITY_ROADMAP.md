@@ -39,10 +39,10 @@ with every vendor.
 | Generic metadata inputs | AzuraCast, HTTP/HTTPS JSON (GET/POST, Basic/Bearer, headers, nested mapping), RSS/Atom field mapping, newline-delimited JSON over TCP, and local JSON files are implemented with polling and test connection. Vendor-specific automation adapters, retries, SSRF hardening, and production integration tests remain |
 | HTTP/TCP/UDP/Icecast/SHOUTcast metadata outputs | HTTP GET/POST, TCP/UDP, Icecast `/admin/metadata` mount updates with Basic authentication and positive response parsing, SHOUTcast `admin.cgi` stream updates, bounded retries for transient failures, automatic dispatch, test sends, secret-safe API responses, and delivery logs are implemented; real-server interoperability and reliability testing remain |
 | Song history and delivery logs | Baseline implemented; retention and failure-path tests remain |
-| RDS/RBDS profile CRUD and preview | Implemented; preview only, no live encoder dispatch |
-| TCP, UDP and serial byte transports | Implemented primitives; no encoder protocol framing |
-| Timed scheduled messages | One-time and weekly recurring station messages, IANA time zones, overnight windows, station/global scope, persistence/API/UI, and live dispatch are implemented for the generic HTTP metadata output path; timed RDS PS/RadioText and streaming-server-specific scheduling remain |
-| Manual live overrides | Persistent per-station live overrides, enable/disable, expiry, clear/restore, and dispatch priority are implemented for the current HTTP output path; RDS encoder and streaming-server delivery remain |
+| RDS/RBDS profile CRUD and preview | Implemented; enabled profiles now feed the initial UECP PS/RadioText output path |
+| TCP, UDP and serial byte transports | Implemented primitives and initial UECP framing/dispatch; model-specific hardware verification remains |
+| Timed scheduled messages | One-time and weekly recurring station messages, IANA time zones, overnight windows, station/global scope, persistence/API/UI, and live dispatch are implemented for generic HTTP outputs and matching enabled UECP RDS outputs; streaming-server-specific scheduling remains |
+| Manual live overrides | Persistent per-station live overrides, enable/disable, expiry, clear/restore, and dispatch priority are implemented for generic HTTP outputs and matching enabled UECP RDS outputs; streaming-server-specific delivery remains |
 | Per-field metadata merge | Explicit source groups, per-field priorities, fallbacks, persistence/API/UI, preview, and live dispatch integrated; unavailable-source failover and overlapping-profile semantics need hardening |
 | Data Rules | Persistence, API, dashboard create/edit/list/delete, sample-metadata preview, deterministic transforms/filters, and live dispatch integrated; advanced conditions and broader integration coverage remain |
 | Input scheduling | Weekly recurrence, IANA time zones, overnight windows, included/excluded calendar-date exceptions, priority-based online failover, persistence/API/UI, and live metadata source selection implemented; broader integration tests remain |
@@ -52,7 +52,7 @@ with every vendor.
 | Manual live overrides | Persistent per-station live overrides, enable/disable, expiry, clear/restore, and dispatch priority are implemented for the current HTTP output path; RDS encoder and streaming-server delivery remain |
 | RT+ message builder/tagging | RDS profile RT+ settings exist; initial UECP MEC PS/RT builders exist with unit tests. RT+ tagging, complete standards verification, and live encoder transmission remain |
 | UECP encoder protocol | UECP frame encoding/decoding, CRC, escaping, and initial MEC builders have unit tests; verify MEC layouts against the applicable standard and test with physical encoders before claiming hardware support |
-| Live RDS encoder dispatch | Not implemented |
+| Live RDS encoder dispatch | Initial station-bound UECP PS and dynamic RadioText delivery over TCP, UDP, and serial is implemented with sequence counters and delivery logs; PI/PTY/AF/TP/TA/MS/RT+, additional MEC groups, and physical encoder verification remain |
 | Additional internet-radio providers and streaming-server outputs | Icecast and SHOUTcast DNAS metadata API outputs implemented; additional provider adapters and real-server interoperability testing remain |
 | Authentication and role management | Not implemented |
 | Database migrations and backup/restore | Incomplete |
