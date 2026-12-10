@@ -201,4 +201,4 @@ Before enabling HTTPS:
 - If a DNS proxy is enabled (for example, Cloudflare), temporarily use DNS-only mode while Let's Encrypt performs HTTP validation.
 - The feature currently supports Ubuntu/Debian systems using apt, Nginx, and Certbot.
 
-Certificate renewal is handled by the Certbot systemd timer. The Settings panel can display the certificate's expiry and renewal-timer status. Enabling HTTPS changes the app listener to localhost behind Nginx. Do not run the setup against a domain already serving another website on the same Nginx virtual host.
+Certificate renewal is handled by the Certbot systemd timer. The Settings panel verifies the certificate and domain, displays expiry and renewal-timer status, and can configure or renew the certificate. Enabling HTTPS changes the app listener to localhost behind Nginx. The Nginx site is dedicated to Radio Metadata and removes any separate Nginx Basic Authentication prompt; the application's own private administrator login remains in place. Do not run the setup against a domain already serving another website on the same Nginx virtual host.
