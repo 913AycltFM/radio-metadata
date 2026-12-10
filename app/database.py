@@ -310,6 +310,13 @@ def initialize_database() -> None:
                 updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             )
         """)
+        scheduled_message_columns = {row["name"] for row in connection.execute("PRAGMA table_info(scheduled_messages)").fetchall()}
+        for column, statement in {
+            "recurrence_days_json": "ALTER TABLE scheduled_messages ADD COLUMN recurrence_days_json TEXT NOT NULL DEFAULT '[]'",
+            "recurrence_timezone": "ALTER TABLE scheduled_messages ADD COLUMN recurrence_timezone TEXT NOT NULL DEFAULT 'UTC'",
+        }.items():
+            if column not in scheduled_message_columns:
+                connection.execute(statement)
         connection.execute(
             "CREATE INDEX IF NOT EXISTS idx_scheduled_messages_window "
             "ON scheduled_messages(enabled, starts_at, ends_at)"
@@ -651,7 +658,13 @@ def list_scheduled_messages() -> list[dict[str, Any]]:
         rows = connection.execute(
             "SELECT * FROM scheduled_messages ORDER BY starts_at ASC, name COLLATE NOCASE"
         ).fetchall()
-    return [{**dict(row), "enabled": bool(row["enabled"])} for row in rows]
+    result = []
+    for row in rows:
+        item = dict(row)
+        item["recurrence_days"] = json.loads(item.pop("recurrence_days_json", "[]") or "[]")
+        item["enabled"] = bool(item["enabled"])
+        result.append(item)
+    return result
 
 
 def get_scheduled_message(message_id: str) -> dict[str, Any] | None:
@@ -667,17 +680,20 @@ def save_scheduled_message(item: dict[str, Any]) -> dict[str, Any]:
         connection.execute("""
             INSERT INTO scheduled_messages
                 (id, name, station_id, artist, title, album, artwork_url,
-                 starts_at, ends_at, enabled)
+                 starts_at, ends_at, recurrence_days_json, recurrence_timezone, enabled)
             VALUES
                 (:id, :name, :station_id, :artist, :title, :album, :artwork_url,
-                 :starts_at, :ends_at, :enabled)
+                 :starts_at, :ends_at, :recurrence_days_json, :recurrence_timezone, :enabled)
             ON CONFLICT(id) DO UPDATE SET
                 name=excluded.name, station_id=excluded.station_id,
                 artist=excluded.artist, title=excluded.title, album=excluded.album,
                 artwork_url=excluded.artwork_url, starts_at=excluded.starts_at,
-                ends_at=excluded.ends_at, enabled=excluded.enabled,
+                ends_at=excluded.ends_at, recurrence_days_json=excluded.recurrence_days_json,
+                recurrence_timezone=excluded.recurrence_timezone, enabled=excluded.enabled,
                 updated_at=CURRENT_TIMESTAMP
-        """, {**item, "enabled": int(bool(item["enabled"]))})
+        """, {**item, "recurrence_days_json": json.dumps(sorted(set(item.get("recurrence_days", [])))),
+              "recurrence_timezone": item.get("recurrence_timezone", "UTC"),
+              "enabled": int(bool(item["enabled"]))})
     return get_scheduled_message(item["id"]) or item
 
 
@@ -689,16 +705,55 @@ def delete_scheduled_message(message_id: str) -> bool:
     return cursor.rowcount > 0
 
 
+def _scheduled_message_is_active(item: dict[str, Any], now_utc: Any) -> bool:
+    from datetime import datetime, timezone
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+    try:
+        zone = ZoneInfo(item.get("recurrence_timezone") or "UTC")
+        starts = datetime.fromisoformat(item["starts_at"]).astimezone(zone)
+        ends = datetime.fromisoformat(item["ends_at"]).astimezone(zone)
+        current = now_utc.astimezone(zone)
+        if not starts.date() <= current.date() <= ends.date():
+            return False
+        days = item.get("recurrence_days") or []
+        if not days:
+            return starts <= current < ends
+        start_time = starts.timetz().replace(tzinfo=None)
+        end_time = ends.timetz().replace(tzinfo=None)
+        current_time = current.timetz().replace(tzinfo=None)
+        if end_time > start_time:
+            return current.weekday() in days and start_time <= current_time < end_time
+        if current_time >= start_time:
+            return current.weekday() in days
+        previous_day = (current.weekday() - 1) % 7
+        return current_time < end_time and previous_day in days
+    except (KeyError, TypeError, ValueError, ZoneInfoNotFoundError):
+        return False
+
+
 def get_active_scheduled_message(station_id: str, now: str) -> dict[str, Any] | None:
+    from datetime import datetime, timezone
+    try:
+        now_utc = datetime.fromisoformat(now)
+        if now_utc.tzinfo is None or now_utc.utcoffset() is None:
+            now_utc = now_utc.replace(tzinfo=timezone.utc)
+        now_utc = now_utc.astimezone(timezone.utc)
+    except ValueError:
+        return None
     with db_connection() as connection:
-        row = connection.execute("""
+        rows = connection.execute("""
             SELECT * FROM scheduled_messages
             WHERE enabled = 1 AND station_id IN (?, '*')
-              AND starts_at <= ? AND ends_at > ?
             ORDER BY CASE WHEN station_id = ? THEN 0 ELSE 1 END, starts_at DESC
-            LIMIT 1
-        """, (station_id, now, now, station_id)).fetchone()
-    return {**dict(row), "enabled": bool(row["enabled"])} if row else None
+        """, (station_id, station_id)).fetchall()
+    for row in rows:
+        item = dict(row)
+        item["recurrence_days"] = json.loads(item.pop("recurrence_days_json", "[]") or "[]")
+        item["enabled"] = bool(item["enabled"])
+        if _scheduled_message_is_active(item, now_utc):
+            return item
+    return None
 
 
 def list_live_overrides() -> list[dict[str, Any]]:
