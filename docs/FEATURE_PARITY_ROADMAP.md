@@ -91,3 +91,74 @@ test is not hardware certification.
   code is not copied.
 - FM RDS/RBDS and internet-radio streaming metadata remain separate output
   pipelines sharing a normalized metadata model.
+
+
+## Reference input compatibility targets
+
+The following list is preserved as a reference for the input and radio-automation
+compatibility scope that Radio Metadata aims to evaluate and progressively
+implement. It is based on the systems listed by MetaRadio. **This is a roadmap
+reference, not a claim that Radio Metadata currently supports every listed
+system.** Each connector must be implemented against a documented interface,
+tested, and reflected accurately in the implementation-status table before it
+is advertised as supported.
+
+- ACRCloud
+- Aeron Studio
+- Arrakis Apex
+- AudioVault
+- AxelTech DJ Pro
+- AzuraCast
+- BreakawayCD
+- BSI OpX
+- Dalet 5.1e (Update 22)
+- Dalet Galaxy
+- DJB Automation
+- ENCO DAD & ENCO PADapult
+- Generic File, TCP and HTTP
+- Genesys
+- iAutomate
+- Icecast Metadata Input
+- iMediaTouch
+- Jazler RadioStar 2 and Jazler SOHO
+- Live365
+- mAirList
+- MegaSeg
+- Myriad OCP
+- NextKast OnAir
+- NowPlaying2
+- NPR Composer 2
+- NPR PRSS MetaPub
+- OmniPlayer
+- OpenWeather
+- OtsAV Radio
+- PlayIt Live
+- PlayoutONE Pro
+- PlayoutONE Standard (free)
+- ProppFrexx OnAir
+- Radio.Cloud
+- RadioBOSS
+- RadioDJ
+- RCS NexGen
+- RCS Zetta
+- Rivendell
+- RSS Feed
+- SAM Broadcaster
+- Scott Studio SS32
+- Simian Pro 2.3
+- Smarts Broadcast Systems Skylla
+- Spinitron
+- StationPlaylist Studio
+- Virtual DJ
+- WestwoodOne Satellite
+- WideOrbit Radio Automation
+- Xdevel X-Automation
+- ZaraRadio 1.6.2
+- Zeno.FM
+- Zenon Media
+
+MetaRadio's published compatibility information also invites requests for
+additional systems and points to generic templates for custom automation
+integrations. Radio Metadata will pursue equivalent extensibility through
+documented generic file, TCP, and HTTP interfaces where practical. Reference:
+[MetaRadio input compatibility](https://mediarealm.com.au/contact/).
