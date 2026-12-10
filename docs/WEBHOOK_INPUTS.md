@@ -66,6 +66,23 @@ curl -X POST "https://RADIO-METADATA-HOST/api/webhooks/INPUT_ID" \
 
 A successful request returns `accepted: true` and indicates whether the metadata changed. Duplicate artist/title values are accepted but do not create duplicate history entries or trigger another output dispatch.
 
+## Reverse proxy authentication
+
+If the dashboard is protected by HTTP Basic Authentication at Nginx or another reverse proxy, exempt only the webhook path from that outer login. The webhook endpoint has its own per-input bearer token. For Nginx, place a location like this inside the HTTPS server block, before the general application location:
+
+```nginx
+location ^~ /api/webhooks/ {
+    auth_basic off;
+    proxy_pass http://127.0.0.1:8000;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+Keep the rest of the dashboard and API protected by the outer authentication layer. Do not disable authentication for the entire `/api/` path.
+
 ## Limits and security
 
 - Maximum request body: 64 KiB.
