@@ -31,6 +31,7 @@ Playout and automation systems can provide metadata to either workflow. FM encod
 - Automatic output delivery on observed track changes and manual test sends.
 - Persistent output delivery logs.
 - Metadata placeholders for artist, title, album, artwork, station, duration, and observed time.
+- Automatic missing-artwork lookup through the public iTunes Search API, with exact-match validation and persistent positive/negative caching; see [automatic artwork lookup](docs/AUTOMATIC_ARTWORK.md).
 - Linux systemd installer and persistent database storage.
 - RDS/RBDS profile CRUD, validation, and preview (not live transmission).
 - Raw TCP, UDP, and optional serial byte-transport primitives (not complete encoder protocols).
