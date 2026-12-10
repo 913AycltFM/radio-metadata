@@ -17,7 +17,7 @@ if [[ "${EUID}" -ne 0 ]]; then
 fi
 
 apt-get update
-apt-get install -y git python3 python3-venv python3-pip sudo ffmpeg
+apt-get install -y git python3 python3-venv python3-pip sudo ffmpeg nginx
 
 if ! id "${APP_USER}" >/dev/null 2>&1; then
   useradd --system --home-dir "${APP_DIR}" --create-home --shell /usr/sbin/nologin "${APP_USER}"
@@ -45,6 +45,41 @@ fi
 install -d -o "${APP_USER}" -g "${APP_USER}" /var/lib/radio-metadata
 chown "${APP_USER}:${APP_USER}" .env
 chmod 640 .env
+
+# Public web traffic enters through Nginx on standard HTTP/HTTPS ports.
+# Uvicorn remains private on loopback; HTTPS can be enabled below with Let's Encrypt.
+if grep -q '^APP_HOST=' "$APP_DIR/.env"; then
+  sed -i 's/^APP_HOST=.*/APP_HOST=127.0.0.1/' "$APP_DIR/.env"
+else
+  printf '\nAPP_HOST=127.0.0.1\n' >> "$APP_DIR/.env"
+fi
+APP_PORT_VALUE="$(awk -F= '$1 == "APP_PORT" {gsub(/[[:space:]]/, "", $2); print $2}' "$APP_DIR/.env" | tail -n1)"
+APP_PORT_VALUE="${APP_PORT_VALUE:-8000}"
+cat >/etc/nginx/sites-available/radio-metadata <<NGINX
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    server_name _;
+    client_max_body_size 10m;
+    location / {
+        proxy_pass http://127.0.0.1:$APP_PORT_VALUE;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection "upgrade";
+    }
+}
+NGINX
+ln -sfn /etc/nginx/sites-available/radio-metadata /etc/nginx/sites-enabled/radio-metadata
+# Disable only the stock Nginx welcome-site link; preserve its configuration file.
+if [[ -L /etc/nginx/sites-enabled/default ]]; then
+  rm -f /etc/nginx/sites-enabled/default
+fi
+nginx -t
+systemctl enable --now nginx
 
 python3 -m venv .venv
 .venv/bin/pip install --upgrade pip
@@ -282,7 +317,7 @@ def main():
     config = f"""server {{
     listen 80;
     listen [::]:80;
-    server_name {domain};
+    server_name {domain} _;
     client_max_body_size 1m;
     location / {{
         proxy_pass http://127.0.0.1:{port};
@@ -382,7 +417,7 @@ if [[ "$ENABLE_LETSENCRYPT" =~ ^(1|yes|true|y)$ || -n "$RADIO_METADATA_DOMAIN" ]
 server {
     listen 80;
     listen [::]:80;
-    server_name $RADIO_METADATA_DOMAIN;
+    server_name $RADIO_METADATA_DOMAIN _;
 
     client_max_body_size 1m;
 
@@ -430,6 +465,6 @@ echo "Logs:   sudo journalctl -u radio-metadata -f"
 if [[ "$HTTPS_RESULT" == https://* ]]; then
   echo "URL:    $HTTPS_RESULT"
 else
-  echo "URL:    http://<server-ip>:${APP_PORT:-8000}"
+  echo "URL:    http://<server-ip> (port 80)"
   echo "HTTPS:  $HTTPS_RESULT"
 fi
