@@ -334,7 +334,17 @@ server {{
     listen 80;
     listen [::]:80;
     server_name {domain};
-    return 301 https://{domain}$request_uri;
+    client_max_body_size 10m;
+    location / {{
+        proxy_pass http://127.0.0.1:{port};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+    }}
 }}
 """
     NGINX_ENABLED.parent.mkdir(parents=True, exist_ok=True)
@@ -443,7 +453,19 @@ server {
     listen 80;
     listen [::]:80;
     server_name $RADIO_METADATA_DOMAIN;
-    return 301 https://$RADIO_METADATA_DOMAIN\$request_uri;
+
+    client_max_body_size 10m;
+
+    location / {
+        proxy_pass http://127.0.0.1:$APP_PORT_VALUE;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection "upgrade";
+    }
 }
 NGINX
     ln -sfn /etc/nginx/sites-available/radio-metadata /etc/nginx/sites-enabled/radio-metadata
