@@ -145,6 +145,7 @@ async def lifespan(_: FastAPI):
         {
             "id": item["id"], "name": item["name"], "input_type": "azuracast",
             "base_url": DEFAULT_BASE_URL, "station_shortcode": item["station_shortcode"],
+            "poll_interval_seconds": POLL_INTERVAL,
         }
         for item in DEFAULT_STATIONS
     ])
