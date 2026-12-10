@@ -23,7 +23,7 @@ from app.database import (
     delete_input, get_song_history, initialize_database, list_inputs,
     record_now_playing, save_input, seed_inputs,
     delete_output, get_output, list_outputs, save_output,
-    get_output_logs, record_output_log,
+    get_output_logs, record_output_log, list_rds_profiles, get_rds_profile, save_rds_profile,
 )
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -53,6 +53,50 @@ class InputCreate(BaseModel):
 
 class InputUpdate(InputCreate):
     pass
+
+
+class RDSProfile(BaseModel):
+    station_name: str = Field(min_length=1, max_length=100)
+    region: Literal["rds", "rbds"] = "rbds"
+    pi_code: str = Field(default="0000", pattern=r"^[0-9A-Fa-f]{4}$")
+    ps_name: str = Field(default="RADIO", min_length=1, max_length=8)
+    pty_code: int = Field(default=0, ge=0, le=31)
+    radio_text: str = Field(default="", max_length=64)
+    rt_plus_enabled: bool = False
+    tp: bool = False
+    ta: bool = False
+    ms: bool = True
+    af_frequencies: list[float] = Field(default_factory=list, max_length=25)
+    enabled: bool = False
+
+    @field_validator("ps_name")
+    @classmethod
+    def normalize_ps(cls, value: str) -> str:
+        value = value.upper()
+        if not value.isascii() or any(ord(char) < 32 for char in value):
+            raise ValueError("PS must contain printable ASCII characters only")
+        return value.ljust(8)
+
+    @field_validator("pi_code")
+    @classmethod
+    def normalize_pi(cls, value: str) -> str:
+        return value.upper()
+
+    @field_validator("radio_text")
+    @classmethod
+    def validate_radio_text(cls, value: str) -> str:
+        if not value.isascii() or any(ord(char) < 32 and char not in "\\r\\n\\t" for char in value):
+            raise ValueError("RadioText must contain printable ASCII characters")
+        return value
+
+    @field_validator("af_frequencies")
+    @classmethod
+    def validate_af(cls, values: list[float]) -> list[float]:
+        if any(not 87.5 <= value <= 108.0 for value in values):
+            raise ValueError("AF frequencies must be between 87.5 and 108.0 MHz")
+        if len(set(values)) != len(values):
+            raise ValueError("AF frequencies must not contain duplicates")
+        return values
 
 
 class OutputCreate(BaseModel):
@@ -252,6 +296,35 @@ async def remove_input(input_id: str) -> Response:
     if not delete_input(input_id):
         raise HTTPException(status_code=404, detail="Input not found")
     return Response(status_code=204)
+
+
+@app.get("/api/rds")
+async def rds_profiles() -> dict[str, Any]:
+    profiles = list_rds_profiles()
+    return {"count": len(profiles), "profiles": profiles}
+
+
+@app.put("/api/rds/{station_id}")
+async def update_rds_profile(station_id: str, item: RDSProfile) -> dict[str, Any]:
+    payload = item.model_dump()
+    payload["station_id"] = station_id
+    saved = save_rds_profile(payload)
+    return {"profile": saved}
+
+
+@app.get("/api/rds/{station_id}/preview")
+async def preview_rds_profile(station_id: str) -> dict[str, Any]:
+    profile = get_rds_profile(station_id)
+    if not profile:
+        raise HTTPException(status_code=404, detail="RDS profile not found")
+    return {"station_id": station_id, "preview": {
+        "region": profile["region"], "pi": profile["pi_code"],
+        "ps": profile["ps_name"], "pty": profile["pty_code"],
+        "radio_text": profile["radio_text"], "rt_plus_enabled": profile["rt_plus_enabled"],
+        "tp": profile["tp"], "ta": profile["ta"], "ms": profile["ms"],
+        "af_frequencies": profile["af_frequencies"],
+        "transmission": "Preview only — no encoder is connected."
+    }}
 
 
 @app.get("/api/outputs")
