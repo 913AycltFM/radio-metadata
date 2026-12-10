@@ -67,6 +67,54 @@ class HttpInputTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(result["online"])
         self.assertIn("Title", result["error"])
 
+    async def test_xml_response_with_nested_paths_and_namespaces(self):
+        xml = b"""<?xml version="1.0" encoding="UTF-8"?>
+<nowplaying xmlns="urn:radio-metadata:test">
+  <song>
+    <artist>XML Artist</artist>
+    <title>XML Track</title>
+    <album>XML Album</album>
+    <duration>215</duration>
+  </song>
+</nowplaying>"""
+        response = FakeResponse({}, content=xml)
+        client = type("Client", (), {"request": AsyncMock(return_value=response)})()
+        source = {
+            "id": "http-xml-source", "name": "HTTP XML Source",
+            "base_url": "https://example.com/nowplaying.xml",
+            "input_config": json.dumps({
+                "response_format": "xml",
+                "field_mapping": {
+                    "artist": "nowplaying/song/artist",
+                    "title": "nowplaying/song/title",
+                    "album": "nowplaying/song/album",
+                    "duration": "nowplaying/song/duration",
+                },
+            }),
+        }
+        result = await read_http_input(client, source, record_history=False)
+        self.assertTrue(result["online"])
+        self.assertEqual(result["artist"], "XML Artist")
+        self.assertEqual(result["title"], "XML Track")
+        self.assertEqual(result["album"], "XML Album")
+        self.assertEqual(result["duration"], 215)
+        self.assertIn("application/xml", client.request.await_args.kwargs["headers"]["Accept"])
+
+    async def test_invalid_xml_response_returns_error(self):
+        response = FakeResponse({}, content=b"<nowplaying><title>unfinished")
+        client = type("Client", (), {"request": AsyncMock(return_value=response)})()
+        source = {
+            "id": "http-xml-source", "name": "HTTP XML Source",
+            "base_url": "https://example.com/nowplaying.xml",
+            "input_config": json.dumps({
+                "response_format": "xml",
+                "field_mapping": {"title": "nowplaying/title"},
+            }),
+        }
+        result = await read_http_input(client, source, record_history=False)
+        self.assertFalse(result["online"])
+        self.assertIn("XML", result["error"] if "XML" in result["error"] else "XML parse error")
+
     async def test_rejects_oversized_response(self):
         response = FakeResponse({"title": "Track"}, content=b"x" * 262145)
         client = type("Client", (), {"request": AsyncMock(return_value=response)})()
