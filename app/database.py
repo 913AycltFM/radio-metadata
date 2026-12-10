@@ -138,6 +138,25 @@ def initialize_database() -> None:
         """)
 
         connection.execute("""
+            CREATE TABLE IF NOT EXISTS data_rules (
+                id TEXT PRIMARY KEY,
+                station_id TEXT NOT NULL DEFAULT '*',
+                name TEXT NOT NULL,
+                field TEXT NOT NULL,
+                action TEXT NOT NULL,
+                find_text TEXT NOT NULL DEFAULT '',
+                replace_text TEXT NOT NULL DEFAULT '',
+                value TEXT NOT NULL DEFAULT '',
+                max_length INTEGER NOT NULL DEFAULT 0,
+                priority INTEGER NOT NULL DEFAULT 100,
+                enabled INTEGER NOT NULL DEFAULT 1,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        connection.execute("CREATE INDEX IF NOT EXISTS idx_data_rules_order ON data_rules(station_id, enabled, priority)")
+
+        connection.execute("""
             CREATE TABLE IF NOT EXISTS scheduled_messages (
                 id TEXT PRIMARY KEY,
                 name TEXT NOT NULL,
@@ -479,3 +498,37 @@ def save_merge_profile(item: dict[str, Any]) -> dict[str, Any]:
             json.dumps(item.get("fallback", {}), separators=(",", ":")),
         ))
     return get_merge_profile(item["station_id"]) or item
+
+
+def list_data_rules(station_id: str | None = None) -> list[dict[str, Any]]:
+    with db_connection() as connection:
+        if station_id is None:
+            rows = connection.execute("SELECT * FROM data_rules ORDER BY priority, name COLLATE NOCASE").fetchall()
+        else:
+            rows = connection.execute("SELECT * FROM data_rules WHERE station_id IN (?, '*') ORDER BY priority, name COLLATE NOCASE", (station_id,)).fetchall()
+    return [{**dict(row), "enabled": bool(row["enabled"])} for row in rows]
+
+
+def get_data_rule(rule_id: str) -> dict[str, Any] | None:
+    with db_connection() as connection:
+        row = connection.execute("SELECT * FROM data_rules WHERE id = ?", (rule_id,)).fetchone()
+    return {**dict(row), "enabled": bool(row["enabled"])} if row else None
+
+
+def save_data_rule(item: dict[str, Any]) -> dict[str, Any]:
+    with db_connection() as connection:
+        connection.execute("""
+            INSERT INTO data_rules (id, station_id, name, field, action, find_text, replace_text, value, max_length, priority, enabled)
+            VALUES (:id, :station_id, :name, :field, :action, :find_text, :replace_text, :value, :max_length, :priority, :enabled)
+            ON CONFLICT(id) DO UPDATE SET station_id=excluded.station_id, name=excluded.name,
+                field=excluded.field, action=excluded.action, find_text=excluded.find_text,
+                replace_text=excluded.replace_text, value=excluded.value, max_length=excluded.max_length,
+                priority=excluded.priority, enabled=excluded.enabled, updated_at=CURRENT_TIMESTAMP
+        """, {**item, "enabled": int(bool(item["enabled"]))})
+    return get_data_rule(item["id"]) or item
+
+
+def delete_data_rule(rule_id: str) -> bool:
+    with db_connection() as connection:
+        cursor = connection.execute("DELETE FROM data_rules WHERE id = ?", (rule_id,))
+    return cursor.rowcount > 0
