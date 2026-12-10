@@ -796,7 +796,7 @@ async def read_file_input(source: dict[str, Any], *, record_history: bool = True
         })
         if record_history:
             result["metadata_changed"] = record_now_playing(result, result["received_at"])
-    except (OSError, UnicodeDecodeError, ValueError, TypeError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, ValueError, TypeError, ET.ParseError, json.JSONDecodeError) as exc:
         result["error"] = str(exc)
     return result
 
