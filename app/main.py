@@ -39,8 +39,10 @@ from app.database import (
     list_input_schedules, get_input_schedule, save_input_schedule, delete_input_schedule,
     get_application_settings, save_application_settings,
     list_rds_outputs, get_rds_output, save_rds_output, delete_rds_output,
+    list_artwork_entries, get_artwork_entry, save_artwork_entry, delete_artwork_entry,
 )
 from app.metadata.scheduling import resolve_input_schedule
+from app.metadata.artwork import apply_artwork, preview_artwork
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -126,6 +128,48 @@ class WebhookMetadata(BaseModel):
         if value is not None and (value.tzinfo is None or value.utcoffset() is None):
             raise ValueError("played_at must include a timezone.")
         return value
+
+
+class ArtworkEntry(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    station_id: str = Field(default="*", min_length=1, max_length=120)
+    artist_match: str = Field(default="", max_length=300)
+    album_match: str = Field(default="", max_length=300)
+    match_type: Literal["exact", "contains"] = "exact"
+    artwork_url: str = Field(min_length=8, max_length=2048)
+    priority: int = Field(default=100, ge=0, le=10000)
+    replace_existing: bool = False
+    enabled: bool = True
+
+    @field_validator("station_id")
+    @classmethod
+    def validate_artwork_station(cls, value: str) -> str:
+        if value != "*" and not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", value):
+            raise ValueError("Station ID may contain only letters, numbers, dots, underscores, and hyphens.")
+        return value
+
+    @field_validator("artist_match", "album_match")
+    @classmethod
+    def normalize_artwork_match(cls, value: str) -> str:
+        return value.strip()
+
+    @model_validator(mode="after")
+    def validate_artwork_match_fields(self) -> "ArtworkEntry":
+        if not self.artist_match and not self.album_match:
+            raise ValueError("Enter an artist match, an album match, or both.")
+        parsed = urlsplit(self.artwork_url)
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+            raise ValueError("Artwork URL must be an absolute HTTP or HTTPS URL.")
+        if parsed.username or parsed.password:
+            raise ValueError("Artwork URL cannot contain embedded credentials.")
+        self.name = self.name.strip()
+        self.artwork_url = self.artwork_url.strip()
+        return self
+
+
+class ArtworkPreview(BaseModel):
+    station_id: str = "preview"
+    metadata: dict[str, Any]
 
 
 class RDSProfile(BaseModel):
@@ -408,6 +452,7 @@ async def dispatch_metadata(metadata: dict[str, Any]) -> None:
             "scheduled_message_id": active["id"],
             "scheduled_message_name": active["name"],
         }
+    metadata = apply_artwork(metadata, list_artwork_entries())
     metadata, accepted, applied_rules = apply_data_rules(metadata, list_data_rules(station_key or "*"), station_key or "*")
     if not accepted:
         logger.info("Metadata filtered by data rule(s): %s", ", ".join(applied_rules))
@@ -1000,6 +1045,43 @@ async def preview_data_rules(item: DataRulePreview) -> dict[str, Any]:
     transformed, accepted, applied = apply_data_rules(item.metadata, rules, item.station_id)
     return {"metadata": transformed, "accepted": accepted, "applied_rule_ids": applied, "preview_only": True}
 
+
+
+
+@app.get("/api/artwork")
+async def artwork_library() -> dict[str, Any]:
+    entries = list_artwork_entries()
+    return {"count": len(entries), "entries": entries}
+
+
+@app.post("/api/artwork", status_code=201)
+async def create_artwork_entry(item: ArtworkEntry) -> dict[str, Any]:
+    payload = item.model_dump()
+    payload["id"] = re.sub(r"[^a-z0-9]+", "-", item.name.lower()).strip("-") or str(uuid4())
+    if get_artwork_entry(payload["id"]):
+        payload["id"] = f"{payload['id']}-{uuid4().hex[:6]}"
+    return {"entry": save_artwork_entry(payload)}
+
+
+@app.put("/api/artwork/{entry_id}")
+async def update_artwork_entry(entry_id: str, item: ArtworkEntry) -> dict[str, Any]:
+    if not get_artwork_entry(entry_id):
+        raise HTTPException(status_code=404, detail="Artwork entry not found.")
+    return {"entry": save_artwork_entry({**item.model_dump(), "id": entry_id})}
+
+
+@app.delete("/api/artwork/{entry_id}")
+async def remove_artwork_entry(entry_id: str) -> dict[str, Any]:
+    if not delete_artwork_entry(entry_id):
+        raise HTTPException(status_code=404, detail="Artwork entry not found.")
+    return {"deleted": True, "entry_id": entry_id}
+
+
+@app.post("/api/artwork/preview")
+async def preview_artwork_match(item: ArtworkPreview) -> dict[str, Any]:
+    metadata = dict(item.metadata)
+    metadata.setdefault("station_id", item.station_id)
+    return preview_artwork(metadata, list_artwork_entries())
 
 @app.get("/api/rds")
 async def rds_profiles() -> dict[str, Any]:
