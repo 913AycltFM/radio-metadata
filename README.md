@@ -20,7 +20,7 @@ Playout and automation systems can provide metadata to either workflow. FM encod
 ## Current capabilities
 
 - FastAPI dashboard and JSON API.
-- Configurable AzuraCast, HTTP/HTTPS JSON, RSS/Atom, generic TCP JSON, and local JSON/XML-file inputs, stored persistently in SQLite.
+- Configurable AzuraCast, HTTP/HTTPS JSON or XML, RSS/Atom, generic TCP JSON, and local JSON/XML-file inputs, stored persistently in SQLite.
 - Background polling, current now-playing metadata, DJ status, listener count, and next track.
 - Automatic SQLite song-history capture when an observed track changes.
 - Input enable/disable, edit, and delete controls.
@@ -81,13 +81,13 @@ HTTPS is optional. If it is not selected, the existing HTTP/LAN installation beh
 
 ## Configure
 
-The first-run configuration is station-neutral; no station is preconfigured. Add a supported input in the dashboard. Available polling connectors include AzuraCast, HTTP/HTTPS JSON APIs, RSS/Atom feeds, newline-delimited JSON over TCP, and local JSON or XML files. XML files use configurable element paths. StationPlaylist Studio can generate a custom XML now-playing file; see [StationPlaylist Studio integration](docs/STATIONPLAYLIST_STUDIO.md). Configure HTTP, TCP/UDP, Icecast, or SHOUTcast destinations for the internet-metadata output path. Icecast requires an absolute server base URL, mountpoint, and credentials. SHOUTcast requires the DNAS base URL, stream ID, and admin password. Use HTTPS when available; SHOUTcast DNAS authentication places its password in the request query string, which may be recorded by server/proxy logs. Icecast metadata updates are subject to Icecast mount and codec support. RDS/RBDS profiles can be configured and previewed, but live encoder control is not yet available.
+The first-run configuration is station-neutral; no station is preconfigured. Add a supported input in the dashboard. Available polling connectors include AzuraCast, HTTP/HTTPS JSON or XML APIs, RSS/Atom feeds, newline-delimited JSON over TCP, and local JSON or XML files. HTTP XML supports configurable, namespace-tolerant element paths. XML files use configurable element paths. StationPlaylist Studio can generate a custom XML now-playing file; see [StationPlaylist Studio integration](docs/STATIONPLAYLIST_STUDIO.md). Configure HTTP, TCP/UDP, Icecast, or SHOUTcast destinations for the internet-metadata output path. Icecast requires an absolute server base URL, mountpoint, and credentials. SHOUTcast requires the DNAS base URL, stream ID, and admin password. Use HTTPS when available; SHOUTcast DNAS authentication places its password in the request query string, which may be recorded by server/proxy logs. Icecast metadata updates are subject to Icecast mount and codec support. RDS/RBDS profiles can be configured and previewed, but live encoder control is not yet available.
 
 ## API
 
 - `GET /api/health` — application health and version.
 - `GET /api/inputs` — list configured inputs.
-- `POST /api/inputs` — add an AzuraCast, HTTP/HTTPS JSON, RSS/Atom, generic TCP JSON, local JSON/XML-file, or webhook input.
+- `POST /api/inputs` — add an AzuraCast, HTTP/HTTPS JSON or XML, RSS/Atom, generic TCP JSON, local JSON/XML-file, or webhook input.
 - `POST /api/inputs/test` — test a polling input without saving it.
 - `PUT /api/inputs/{input_id}` — update an input.
 - `DELETE /api/inputs/{input_id}` — delete an input.
