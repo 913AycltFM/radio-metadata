@@ -174,6 +174,12 @@ class InputCreate(BaseModel):
     metapub_service_id: str = Field(default="streams", max_length=80)
     metapub_api_key: str = Field(default="", max_length=512)
     metapub_timezone: str = Field(default="America/Chicago", max_length=80)
+    weather_api_key: str = Field(default="", max_length=512)
+    weather_location: str = Field(default="", max_length=160)
+    weather_latitude: float | None = Field(default=None, ge=-90, le=90)
+    weather_longitude: float | None = Field(default=None, ge=-180, le=180)
+    weather_units: Literal["standard", "metric", "imperial"] = "imperial"
+    weather_language: str = Field(default="en", min_length=2, max_length=16)
     enabled: bool = True
     poll_interval_seconds: int = Field(default=15, ge=1, le=300)
 
@@ -196,6 +202,17 @@ class InputCreate(BaseModel):
                 ZoneInfo(self.metapub_timezone.strip())
             except ZoneInfoNotFoundError as exc:
                 raise ValueError("Enter a valid IANA timezone, such as America/Chicago.") from exc
+        elif self.input_type == "openweather":
+            if not self.weather_api_key.strip():
+                raise ValueError("OpenWeather requires an API key from your OpenWeather account.")
+            if not self.weather_location.strip():
+                raise ValueError("Enter a station/location name for this weather source.")
+            if self.weather_latitude is None or self.weather_longitude is None:
+                raise ValueError("OpenWeather requires latitude and longitude coordinates.")
+            if self.base_url is not None and (self.base_url.scheme != "https" or self.base_url.host != "api.openweathermap.org"):
+                raise ValueError("OpenWeather must use the official HTTPS api.openweathermap.org host.")
+            if not re.fullmatch(r"[a-z]{2,3}(?:_[A-Z]{2})?", self.weather_language.strip()):
+                raise ValueError("Enter a valid OpenWeather language code, such as en.")
         elif self.input_type == "nprcomposer":
             if not re.fullmatch(r"[A-Fa-f0-9]{24}", self.station_shortcode.strip()):
                 raise ValueError("NPR Composer 2 requires the 24-character hexadecimal UCS / widget ID.")
@@ -690,11 +707,11 @@ def input_payload(
         "id": safe_id,
         "name": item.name.strip(),
         "input_type": item.input_type,
-        "base_url": (f"tcp://{item.tcp_host.strip()}:{item.tcp_port}" if item.input_type == "tcp" else item.file_path.strip() if item.input_type in {"file", "stationplaylist", "radiodj", "myriadocp", "omniplayer"} else str(item.audio_url).rstrip("/") if item.input_type == "acrcloud" and item.audio_url else str(item.base_url).rstrip("/") if item.base_url else "https://contentdepot.prss.org" if item.input_type == "nprmetapub" else ""),
+        "base_url": (f"tcp://{item.tcp_host.strip()}:{item.tcp_port}" if item.input_type == "tcp" else item.file_path.strip() if item.input_type in {"file", "stationplaylist", "radiodj", "myriadocp", "omniplayer"} else str(item.audio_url).rstrip("/") if item.input_type == "acrcloud" and item.audio_url else str(item.base_url).rstrip("/") if item.base_url else "https://contentdepot.prss.org" if item.input_type == "nprmetapub" else "https://api.openweathermap.org/data/2.5/weather" if item.input_type == "openweather" else ""),
         "station_shortcode": item.station_shortcode.strip(),
         "station_id": item.station_id.strip(),
         "webhook_secret_hash": webhook_secret_hash,
-        "input_config": json.dumps({"request_method":item.request_method,"response_format":item.response_format,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"icecast_mountpoint":item.icecast_mountpoint.strip(),"radiodj_separator":item.radiodj_separator,"file_path":item.file_path,"file_format":("xml" if item.input_type in {"stationplaylist", "myriadocp", "omniplayer"} else item.file_format),"field_mapping":item.field_mapping,"acrcloud_host":item.acrcloud_host.strip(),"acrcloud_access_key":item.acrcloud_access_key.strip(),"acrcloud_access_secret":item.acrcloud_access_secret,"acrcloud_sample_seconds":item.acrcloud_sample_seconds,"metapub_service_id":item.metapub_service_id.strip(),"metapub_api_key":item.metapub_api_key.strip(),"metapub_timezone":item.metapub_timezone.strip()}),
+        "input_config": json.dumps({"request_method":item.request_method,"response_format":item.response_format,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"icecast_mountpoint":item.icecast_mountpoint.strip(),"radiodj_separator":item.radiodj_separator,"file_path":item.file_path,"file_format":("xml" if item.input_type in {"stationplaylist", "myriadocp", "omniplayer"} else item.file_format),"field_mapping":item.field_mapping,"acrcloud_host":item.acrcloud_host.strip(),"acrcloud_access_key":item.acrcloud_access_key.strip(),"acrcloud_access_secret":item.acrcloud_access_secret,"acrcloud_sample_seconds":item.acrcloud_sample_seconds,"metapub_service_id":item.metapub_service_id.strip(),"metapub_api_key":item.metapub_api_key.strip(),"metapub_timezone":item.metapub_timezone.strip(),"weather_api_key":item.weather_api_key.strip(),"weather_location":item.weather_location.strip(),"weather_latitude":item.weather_latitude,"weather_longitude":item.weather_longitude,"weather_units":item.weather_units,"weather_language":item.weather_language.strip()}),
         "enabled": item.enabled,
         "poll_interval_seconds": item.poll_interval_seconds,
     }
