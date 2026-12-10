@@ -218,7 +218,7 @@ class RDSProfile(BaseModel):
 
 class RDSOutput(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    connection_type: Literal["ethernet", "serial_rs232", "usb", "builtin"] = "ethernet"
+    connection_type: Literal["ethernet", "serial_rs232", "usb", "builtin"] | None = None
     transport: Literal["tcp", "udp", "serial"] = "tcp"
     host: str = Field(default="", max_length=253)
     port: int | None = Field(default=None, ge=1, le=65535)
@@ -228,6 +228,8 @@ class RDSOutput(BaseModel):
 
     @model_validator(mode="after")
     def validate_transport(self) -> "RDSOutput":
+        if self.connection_type is None:
+            self.connection_type = "serial_rs232" if self.transport == "serial" else "ethernet"
         if self.connection_type == "ethernet" and self.transport not in {"tcp", "udp"}:
             raise ValueError("Ethernet connections require TCP or UDP.")
         if self.connection_type in {"serial_rs232", "usb"} and self.transport != "serial":
