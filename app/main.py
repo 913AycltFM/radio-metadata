@@ -335,6 +335,8 @@ async def rds_profiles() -> dict[str, Any]:
 
 @app.put("/api/rds/{station_id}")
 async def update_rds_profile(station_id: str, item: RDSProfile) -> dict[str, Any]:
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", station_id):
+        raise HTTPException(status_code=400, detail="Station ID may contain only letters, numbers, dots, underscores, and hyphens.")
     payload = item.model_dump()
     payload["station_id"] = station_id
     saved = save_rds_profile(payload)
