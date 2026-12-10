@@ -86,6 +86,43 @@ async def deliver_output(destination: dict[str, Any], metadata: dict[str, Any]) 
         except (OSError, asyncio.TimeoutError) as exc:
             return {"success": False, "status_code": None, "message": str(exc)[:500] or "UDP delivery failed."}
 
+    if transport in {"icecast", "shoutcast"}:
+        base_url = str(destination.get("url") or "").rstrip("/")
+        username = str(destination.get("server_username") or "admin")
+        password = str(destination.get("server_password") or "")
+        artist = str(metadata.get("artist") or "").strip()
+        title = str(metadata.get("title") or "").strip()
+        song = f"{artist} - {title}" if artist and title else artist or title
+        if not base_url or not password or not song:
+            return {"success": False, "status_code": None, "message": "Streaming-server URL, password, and track title are required."}
+        if transport == "icecast":
+            mount = str(destination.get("mount") or "").strip()
+            if not mount.startswith("/") or any(ord(c) < 32 for c in mount):
+                return {"success": False, "status_code": None, "message": "Icecast mountpoint must start with /."}
+            endpoint = base_url + "/admin/metadata"
+            params = {"mount": mount, "mode": "updinfo", "song": song, "charset": "UTF-8"}
+            auth = (username or "admin", password)
+        else:
+            try:
+                stream_id = int(destination.get("stream_id") or 1)
+                if stream_id < 1:
+                    raise ValueError
+            except (TypeError, ValueError):
+                return {"success": False, "status_code": None, "message": "SHOUTcast stream ID must be a positive integer."}
+            endpoint = base_url + "/admin.cgi"
+            params = {"sid": str(stream_id), "mode": "updinfo", "song": song, "pass": password}
+            auth = None
+        try:
+            async with httpx.AsyncClient(timeout=httpx.Timeout(10.0, connect=5.0), follow_redirects=False) as client:
+                response = await client.get(endpoint, params=params, auth=auth)
+            return {
+                "success": response.is_success and "error" not in response.text.lower(),
+                "status_code": response.status_code,
+                "message": "Streaming-server metadata update accepted" if response.is_success else f"Streaming server returned HTTP {response.status_code}",
+            }
+        except httpx.HTTPError as exc:
+            return {"success": False, "status_code": None, "message": str(exc)[:500]}
+
     method = destination["method"].upper()
     url = render_template(destination["url"], metadata, url=True)
     headers = {"Accept": "application/json, text/plain, */*"}
