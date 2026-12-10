@@ -5,6 +5,7 @@ import logging
 import os
 import re
 import json
+import xml.etree.ElementTree as ET
 import subprocess
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timezone
@@ -79,7 +80,7 @@ class ApplicationSettingsUpdate(BaseModel):
 
 class InputCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    input_type: Literal["azuracast", "webhook", "http"] = "azuracast"
+    input_type: Literal["azuracast", "webhook", "http", "rss"] = "azuracast"
     base_url: HttpUrl | None = None
     request_method: Literal["GET", "POST"] = "GET"
     auth_type: Literal["none", "bearer", "basic"] = "none"
@@ -602,9 +603,49 @@ async def read_http_input(client: httpx.AsyncClient, source: dict[str, Any], *, 
     return result
 
 
+async def read_rss_input(client: httpx.AsyncClient, source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
+    config = json.loads(source.get("input_config") or "{}")
+    result = {"id": source["id"], "name": source["name"], "shortcode": source["id"], "input_type": "rss", "online": False}
+    try:
+        response = await client.get(source["base_url"], headers={"Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml"})
+        response.raise_for_status()
+        if len(response.content) > 262144:
+            raise ValueError("RSS response exceeds 256 KiB.")
+        root = ET.fromstring(response.content)
+        entries = [node for node in root.iter() if node.tag.rsplit("}", 1)[-1].lower() in {"item", "entry"}]
+        if not entries:
+            raise ValueError("The feed contains no RSS items or Atom entries.")
+        entry = entries[0]
+        fields = {}
+        for node in list(entry):
+            name = node.tag.rsplit("}", 1)[-1].lower()
+            value = "".join(node.itertext()).strip()
+            if value and name not in fields:
+                fields[name] = value
+        mapping = config.get("field_mapping") or {"title": "title"}
+        values = {key: fields.get(str(path).rsplit(".", 1)[-1].lower(), "") for key, path in mapping.items()}
+        title = str(values.get("title") or "").strip()
+        if not title:
+            raise ValueError("Mapped RSS Title field is empty or missing.")
+        result.update({
+            "online": True, "title": title, "artist": str(values.get("artist") or ""),
+            "album": str(values.get("album") or ""), "art": str(values.get("art") or ""),
+            "duration": values.get("duration"), "dj": values.get("dj"),
+            "listeners": values.get("listeners"), "next_title": str(values.get("next_title") or ""),
+            "received_at": datetime.now(timezone.utc).isoformat(),
+        })
+        if record_history:
+            result["metadata_changed"] = record_now_playing(result, result["received_at"])
+    except (httpx.HTTPError, ET.ParseError, ValueError, TypeError) as exc:
+        result["error"] = str(exc)
+    return result
+
+
 async def read_station(client: httpx.AsyncClient, source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
     if source.get("input_type") == "http":
         return await read_http_input(client, source, record_history=record_history)
+    if source.get("input_type") == "rss":
+        return await read_rss_input(client, source, record_history=record_history)
     endpoint = f"{source['base_url'].rstrip('/')}/api/nowplaying/{source['station_shortcode']}"
     result: dict[str, Any] = {
         "id": source["id"], "name": source["name"],
@@ -646,7 +687,7 @@ async def poll_sources(due_only: bool = False) -> list[dict[str, Any]]:
     global latest_stations, last_polled
     async with poll_lock:
         all_enabled_inputs = [item for item in list_inputs() if item["enabled"]]
-        sources = [item for item in all_enabled_inputs if item["input_type"] in {"azuracast", "http"}]
+        sources = [item for item in all_enabled_inputs if item["input_type"] in {"azuracast", "http", "rss"}]
         active_ids = {item["id"] for item in all_enabled_inputs}
         latest_by_id = {item["id"]: item for item in latest_stations if item["id"] in active_ids}
         now = asyncio.get_running_loop().time()
