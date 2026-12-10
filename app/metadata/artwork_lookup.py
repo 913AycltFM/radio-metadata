@@ -138,14 +138,16 @@ async def lookup_artwork(metadata: dict[str, Any], client: httpx.AsyncClient | N
     try:
         match = None
         source = "iTunes Search"
-        song_results = await _search(http, f"{artist} {title}", "song")
-        match = _best_match(song_results, artist, title)
-
-        if not match and album:
-            album_results = await _search(http, f"{artist} {album}", "album")
-            match = _best_album_match(album_results, artist, album)
-            if match:
-                source = "iTunes Album Search"
+        try:
+            song_results = await _search(http, f"{artist} {title}", "song")
+            match = _best_match(song_results, artist, title)
+            if not match and album:
+                album_results = await _search(http, f"{artist} {album}", "album")
+                match = _best_album_match(album_results, artist, album)
+                if match:
+                    source = "iTunes Album Search"
+        except (httpx.HTTPError, ValueError, TypeError, KeyError):
+            match = None
 
         artwork_url = ""
         if match:
