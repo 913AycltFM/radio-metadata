@@ -1,6 +1,6 @@
 # Automatic album artwork lookup
 
-Radio Metadata can fill a missing artwork URL using the public Apple iTunes Search API. This is an automatic fallback after the manually curated Artwork Library rules have been applied.
+Radio Metadata can fill a missing artwork URL using Apple iTunes Search, with Deezer as a secondary exact-match provider. This is an automatic fallback after the manually curated Artwork Library rules have been applied.
 
 ## How it works
 
@@ -31,7 +31,7 @@ The feature requires outbound HTTPS access to `itunes.apple.com`. It does not re
 
 ## Current scope
 
-Apple iTunes Search is currently the automatic artwork provider. It supports strict normalized song matching followed by an exact album-level fallback; it is not yet a multi-provider artwork engine and does not download or host image files locally. The returned HTTPS image URL is forwarded through the existing metadata output template as `{artwork_url}`. Additional providers, configurable provider priority, configurable fallback artwork, and managed local image caching remain roadmap work.
+Automatic lookup checks Apple iTunes Search first, including exact album-level fallback, then Deezer for an exact normalized artist and track-title match. Provider results are cached with source attribution. The lookup does not download or host image files locally. The returned HTTPS image URL is forwarded through the existing metadata output template as `{artwork_url}`. Additional providers, configurable provider priority, configurable fallback artwork, and managed local image caching remain roadmap work.
 
 ## Manual artwork
 
