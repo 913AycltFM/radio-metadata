@@ -360,6 +360,7 @@ def get_application_settings() -> dict[str, Any]:
         "application_name": "Radio Metadata",
         "default_poll_interval_seconds": 15,
         "dashboard_refresh_seconds": 30,
+        "artwork_fallback_url": "",
     }
     with db_connection() as connection:
         rows = connection.execute(
@@ -370,6 +371,7 @@ def get_application_settings() -> dict[str, Any]:
         "application_name": values.get("application_name", defaults["application_name"]),
         "default_poll_interval_seconds": int(values.get("default_poll_interval_seconds", defaults["default_poll_interval_seconds"])),
         "dashboard_refresh_seconds": int(values.get("dashboard_refresh_seconds", defaults["dashboard_refresh_seconds"])),
+        "artwork_fallback_url": values.get("artwork_fallback_url", defaults["artwork_fallback_url"]),
     }
 
 
