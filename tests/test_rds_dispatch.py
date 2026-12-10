@@ -1,0 +1,98 @@
+import os
+import tempfile
+import unittest
+from unittest.mock import AsyncMock, Mock, patch
+
+from app import main
+from app.database import get_rds_output, initialize_database, save_rds_output
+from app.rds.dispatch import build_now_playing_frame, to_rds_ascii
+from app.rds.mec import build_ps_element, build_rt_element
+from app.rds.uecp import decode_frame
+
+
+class RDSDispatchTests(unittest.IsolatedAsyncioTestCase):
+    def test_builds_uecp_frame_with_static_ps_and_dynamic_radio_text(self):
+        profile = {"ps_name": "AYCLTFM "}
+        metadata = {"artist": "Beyoncé", "title": "Café"}
+        frame = decode_frame(build_now_playing_frame(
+            profile, metadata, site_address=12, encoder_address=4, sequence=9,
+        ))
+        self.assertEqual((frame.site_address, frame.encoder_address, frame.sequence), (12, 4, 9))
+        self.assertEqual(frame.message, build_ps_element("AYCLTFM ") + build_rt_element("Beyonce - Cafe"))
+
+    def test_ascii_transliteration_is_bounded_and_printable(self):
+        self.assertEqual(to_rds_ascii("Beyoncé — Café"), "Beyonce - Cafe")
+        self.assertEqual(to_rds_ascii("x" * 80), "x" * 64)
+
+    async def test_dispatch_sends_to_matching_enabled_uecp_output(self):
+        output = {
+            "id": "encoder-main", "name": "Main encoder", "station_id": "main",
+            "transport": "tcp", "host": "127.0.0.1", "port": 10001,
+            "enabled": True, "site_address": 0, "encoder_address": 0,
+        }
+        sender = AsyncMock()
+        transport = Mock()
+        transport.send = sender
+        with (
+            patch.object(main, "get_rds_profile", return_value={"enabled": True, "ps_name": "AYCLTFM "}),
+            patch.object(main, "list_rds_outputs", return_value=[output]),
+            patch.object(main, "TCPTransport", return_value=transport),
+            patch.object(main, "record_output_log") as record,
+        ):
+            main.last_rds_sequence.pop("encoder-main", None)
+            await main.dispatch_rds_metadata({"id": "main", "artist": "Test Artist", "title": "Test Song"})
+        sender.assert_awaited_once()
+        sent_frame = decode_frame(sender.await_args.args[0])
+        self.assertEqual(sent_frame.sequence, 0)
+        record.assert_called_once()
+        self.assertTrue(record.call_args.args[2]["success"])
+
+    async def test_dispatch_skips_other_stations_and_disabled_profiles(self):
+        output = {
+            "id": "encoder-hd2", "name": "HD2 encoder", "station_id": "hd2",
+            "transport": "tcp", "host": "127.0.0.1", "port": 10001,
+            "enabled": True, "site_address": 0, "encoder_address": 0,
+        }
+        with (
+            patch.object(main, "get_rds_profile", return_value={"enabled": True, "ps_name": "AYCLTFM "}),
+            patch.object(main, "list_rds_outputs", return_value=[output]),
+            patch.object(main, "TCPTransport") as sender,
+        ):
+            await main.dispatch_rds_metadata({"id": "main", "artist": "A", "title": "B"})
+            sender.assert_not_called()
+        with (
+            patch.object(main, "get_rds_profile", return_value={"enabled": False, "ps_name": "AYCLTFM "}),
+            patch.object(main, "list_rds_outputs", return_value=[dict(output, station_id="main")]),
+            patch.object(main, "TCPTransport") as sender,
+        ):
+            await main.dispatch_rds_metadata({"id": "main", "artist": "A", "title": "B"})
+            sender.assert_not_called()
+
+
+class RDSOutputDatabaseTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.env = patch.dict(os.environ, {"RADIO_METADATA_DB": os.path.join(self.temp.name, "rds.sqlite3")})
+        self.env.start()
+        initialize_database()
+
+    def tearDown(self):
+        self.env.stop()
+        self.temp.cleanup()
+
+    def test_station_protocol_and_addresses_round_trip(self):
+        item = {
+            "id": "main-uecp", "name": "Main UECP", "station_id": "main", "protocol": "uecp",
+            "connection_type": "ethernet", "transport": "tcp", "host": "127.0.0.1",
+            "port": 10001, "serial_port": "", "baud_rate": 9600,
+            "site_address": 12, "encoder_address": 4, "enabled": True,
+        }
+        saved = save_rds_output(item)
+        self.assertEqual(saved["station_id"], "main")
+        self.assertEqual(saved["protocol"], "uecp")
+        self.assertEqual(saved["site_address"], 12)
+        self.assertEqual(get_rds_output("main-uecp")["encoder_address"], 4)
+
+
+if __name__ == "__main__":
+    unittest.main()
