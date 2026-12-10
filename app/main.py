@@ -2,47 +2,70 @@ from __future__ import annotations
 
 import asyncio
 import os
-from contextlib import asynccontextmanager
+import re
+from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
+from uuid import uuid4
 
 import httpx
-from fastapi import FastAPI, Query
+from fastapi import FastAPI, HTTPException, Query, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field, HttpUrl
 
-from app.database import get_song_history, initialize_database, record_now_playing
-
-ROOT = Path(__file__).resolve().parent.parent
-AZURACAST_BASE_URL = os.getenv("AZURACAST_BASE_URL", "https://radio.913aycltfm.com").rstrip("/")
-STATIONS = [
-    {"id": "main", "name": "91.3 Ayclt FM", "shortcode": os.getenv("STATION_MAIN", "91.3_ayclt_fm")},
-    {"id": "hd2", "name": "91.3 Ayclt FM HD2", "shortcode": os.getenv("STATION_HD2", "91.3_ayclt_fm_hd2")},
-    {"id": "hd3", "name": "91.3 Ayclt FM HD3", "shortcode": os.getenv("STATION_HD3", "91.3_ayclt_fm_hd3")},
-    {"id": "hd4", "name": "91.3 Ayclt FM HD4", "shortcode": os.getenv("STATION_HD4", "91.3_ayclt_fm_hd4")},
-]
-
-
-@asynccontextmanager
-async def lifespan(_: FastAPI):
-    initialize_database()
-    yield
-
-
-app = FastAPI(
-    title="Radio Metadata",
-    description="Radio metadata management and integration API.",
-    version="0.2.0",
-    lifespan=lifespan,
+from app.database import (
+    delete_input, get_song_history, initialize_database, list_inputs,
+    record_now_playing, save_input, seed_inputs,
 )
 
+ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_BASE_URL = os.getenv("AZURACAST_BASE_URL", "https://radio.913aycltfm.com").rstrip("/")
+DEFAULT_STATIONS = [
+    {"id": "main", "name": "91.3 Ayclt FM", "station_shortcode": os.getenv("STATION_MAIN", "91.3_ayclt_fm")},
+    {"id": "hd2", "name": "91.3 Ayclt FM HD2", "station_shortcode": os.getenv("STATION_HD2", "91.3_ayclt_fm_hd2")},
+    {"id": "hd3", "name": "91.3 Ayclt FM HD3", "station_shortcode": os.getenv("STATION_HD3", "91.3_ayclt_fm_hd3")},
+    {"id": "hd4", "name": "91.3 Ayclt FM HD4", "station_shortcode": os.getenv("STATION_HD4", "91.3_ayclt_fm_hd4")},
+]
+POLL_INTERVAL = max(5, min(int(os.getenv("POLL_INTERVAL_SECONDS", "15")), 300))
+poll_task: asyncio.Task | None = None
+poll_lock = asyncio.Lock()
+latest_stations: list[dict[str, Any]] = []
 
-async def read_station(client: httpx.AsyncClient, station: dict[str, str]) -> dict[str, Any]:
-    endpoint = f"{AZURACAST_BASE_URL}/api/nowplaying/{station['shortcode']}"
+
+class InputCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    input_type: Literal["azuracast"] = "azuracast"
+    base_url: HttpUrl
+    station_shortcode: str = Field(min_length=1, max_length=120)
+    enabled: bool = True
+    poll_interval_seconds: int = Field(default=15, ge=5, le=300)
+
+
+class InputUpdate(InputCreate):
+    pass
+
+
+def input_payload(item: InputCreate, input_id: str | None = None) -> dict[str, Any]:
+    safe_id = input_id or re.sub(r"[^a-z0-9]+", "-", item.name.lower()).strip("-") or str(uuid4())
+    return {
+        "id": safe_id,
+        "name": item.name.strip(),
+        "input_type": item.input_type,
+        "base_url": str(item.base_url).rstrip("/"),
+        "station_shortcode": item.station_shortcode.strip(),
+        "enabled": item.enabled,
+        "poll_interval_seconds": item.poll_interval_seconds,
+    }
+
+
+async def read_station(client: httpx.AsyncClient, source: dict[str, Any]) -> dict[str, Any]:
+    endpoint = f"{source['base_url'].rstrip('/')}/api/nowplaying/{source['station_shortcode']}"
     result: dict[str, Any] = {
-        "id": station["id"], "name": station["name"],
-        "shortcode": station["shortcode"], "online": False,
+        "id": source["id"], "name": source["name"],
+        "shortcode": source["station_shortcode"], "input_type": source["input_type"],
+        "online": False,
     }
     try:
         response = await client.get(endpoint)
@@ -75,16 +98,97 @@ async def read_station(client: httpx.AsyncClient, station: dict[str, str]) -> di
     return result
 
 
+async def poll_once() -> list[dict[str, Any]]:
+    global latest_stations
+    if poll_lock.locked():
+        return latest_stations
+    async with poll_lock:
+        sources = [item for item in list_inputs() if item["enabled"]]
+        if not sources:
+            latest_stations = []
+            return latest_stations
+        timeout = httpx.Timeout(8.0, connect=4.0)
+        async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
+            latest_stations = await asyncio.gather(*(read_station(client, item) for item in sources))
+        return latest_stations
+
+
+async def polling_loop() -> None:
+    while True:
+        try:
+            await poll_once()
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            # Keep the service alive; the failure is available in the service logs.
+            pass
+        await asyncio.sleep(POLL_INTERVAL)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    global poll_task
+    initialize_database()
+    seed_inputs([
+        {
+            "id": item["id"], "name": item["name"], "input_type": "azuracast",
+            "base_url": DEFAULT_BASE_URL, "station_shortcode": item["station_shortcode"],
+        }
+        for item in DEFAULT_STATIONS
+    ])
+    poll_task = asyncio.create_task(polling_loop(), name="radio-metadata-poller")
+    yield
+    if poll_task:
+        poll_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await poll_task
+
+
+app = FastAPI(
+    title="Radio Metadata",
+    description="Radio metadata management and integration API.",
+    version="0.3.0",
+    lifespan=lifespan,
+)
+
+
 @app.get("/api/health")
 async def health() -> dict[str, str]:
     return {"status": "ok", "application": "radio-metadata", "version": app.version}
 
 
+@app.get("/api/inputs")
+async def inputs() -> dict[str, Any]:
+    items = list_inputs()
+    return {"count": len(items), "inputs": items}
+
+
+@app.post("/api/inputs", status_code=201)
+async def create_input(item: InputCreate) -> dict[str, Any]:
+    payload = input_payload(item)
+    if any(existing["id"] == payload["id"] for existing in list_inputs()):
+        payload["id"] = f"{payload['id']}-{uuid4().hex[:6]}"
+    return {"input": save_input(payload)}
+
+
+@app.put("/api/inputs/{input_id}")
+async def update_input(input_id: str, item: InputUpdate) -> dict[str, Any]:
+    from app.database import get_input
+    if not get_input(input_id):
+        raise HTTPException(status_code=404, detail="Input not found")
+    return {"input": save_input(input_payload(item, input_id))}
+
+
+@app.delete("/api/inputs/{input_id}", status_code=204)
+async def remove_input(input_id: str) -> Response:
+    if not delete_input(input_id):
+        raise HTTPException(status_code=404, detail="Input not found")
+    return Response(status_code=204)
+
+
 @app.get("/api/stations")
 async def get_stations() -> dict[str, Any]:
-    timeout = httpx.Timeout(8.0, connect=4.0)
-    async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
-        values = await asyncio.gather(*(read_station(client, station) for station in STATIONS))
+    values = await poll_once()
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "station_count": len(values),
@@ -95,7 +199,7 @@ async def get_stations() -> dict[str, Any]:
 @app.get("/api/history")
 async def history(
     limit: int = Query(default=50, ge=1, le=500),
-    station_id: str | None = Query(default=None, pattern=r"^(main|hd2|hd3|hd4)$"),
+    station_id: str | None = Query(default=None, max_length=120),
 ) -> dict[str, Any]:
     entries = get_song_history(limit=limit, station_id=station_id)
     return {"count": len(entries), "history": entries}
