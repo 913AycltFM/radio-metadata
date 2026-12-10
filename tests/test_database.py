@@ -50,6 +50,12 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(len(database.get_song_history(limit=1)), 1)
         self.assertEqual(len(database.get_song_history(station_id="hd2")), 1)
 
+    def test_clear_song_history_removes_all_entries(self):
+        database.record_now_playing(self.station(), "2026-12-10T12:00:00+00:00")
+        database.record_now_playing(self.station("hd2"), "2026-12-10T12:01:00+00:00")
+        self.assertEqual(database.clear_song_history(), 2)
+        self.assertEqual(database.get_song_history(), [])
+
     def test_rds_profile_round_trip(self):
         profile = {
             "station_id": "station-a", "station_name": "Example FM", "region": "rbds",
