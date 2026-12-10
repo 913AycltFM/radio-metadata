@@ -184,3 +184,31 @@ A protocol family does not automatically certify every device that implements it
 - No FM RF generation or replacement for transmitter/encoder hardware.
 - No claim of universal compatibility without evidence.
 - No bundling of paid third-party services as if their usage were free. Optional providers such as ACRCloud may require user-supplied credentials and separate provider terms.
+
+
+## Appendix A — Complete supplied compatibility reference
+
+This appendix preserves the names supplied for the product-planning reference. These are **research and planning targets**, not a claim that Radio Metadata currently integrates with them. Some entries may be vendors, products, protocols, platforms, or services rather than a single adapter. Before implementation, identify the exact product/version, direction (input/output), protocol, licensing/credential requirements, and test method. Track each independently using the status policy above.
+
+### A1. General supported-systems reference
+
+Omnia; Zetta; iMediaTouch; Arrakis Apex; Axia Pathfinder; HD Radio; AxelTech DJPro; Inovonics; TundraCast; AudioVault; WordPress; iono.fm; Nullsoft Shoutcast; Rivendell; Westwood One; Solidyne RDS; Skylla; Stereo Tool; Genesys; Aeron Studio; mAirlist; DJB Automation; All In Media; Tune In; Stream Guys; NPR; DTS AutoStage; Xdevel – CasterX and XAutomation; Live365; Myriad 5 Playout; AEV RDS; Securenet; Triton Digital; BW Broadcast; Audessence; RDS Pira; ProppFrexx; XAutomation; ACR Cloud; Dalet; StreamS; SamBroadcaster; OmniPlayer; Spinitron; NextKast; BUTT; Open Digital Radio ODR-PadEnc; Station Playlist; BSI; BSI OpX; IceCast; BreakawayOne; Studiio; ENCO DAD; DreamEncoder; RDS; OtsAV; iAutomate; Telos Zip Stream; 2wcom; Futuri Streaming; MegaSeg; Nautel; Playout One; OpenWeather API; Jazler; RadioDJ; Deva Broadcast; Zenon Media; Zeno.fm; ZaraRadio; Paneda; Radioplayer; AzuraCast; Radio.Cloud; WideOrbit; PlayIt Software; Orban; SiriusXm; Fraunhofer.
+
+### A2. Input systems and sources
+
+ACRCloud; Aeron Studio; Arrakis Apex; AudioVault; AxelTech DJ Pro; AzuraCast; BreakawayCD; BSI OpX; Dalet 5.1e (Update 22); Dalet Galaxy; DJB Automation; ENCO DAD & ENCO PADapult; Generic File, TCP and HTTP; Genesys; iAutomate; Icecast Metadata Input; iMediaTouch; Jazler RadioStar 2 and Jazler SOHO; Live365; mAirList; MegaSeg; Myriad OCP; NextKast OnAir; NowPlaying2; NPR Composer 2; NPR PRSS MetaPub; OmniPlayer; OpenWeather; OtsAV Radio; PlayIt Live; PlayoutONE Pro; PlayoutONE Standard (free); ProppFrexx OnAir; Radio.Cloud; RadioBOSS; RadioDJ; RCS NexGen; RCS Zetta; Rivendell; RSS Feed; SAM Broadcaster; Scott Studio SS32; Simian Pro 2.3; Smarts Broadcast Systems Skylla; Spinitron; StationPlaylist Studio; Virtual DJ; WestwoodOne Satellite; WideOrbit Radio Automation; Xdevel X-Automation; ZaraRadio 1.6.2; Zeno.FM; Zenon Media.
+
+### A3. Output systems and destinations
+
+**WordPress and RDS/encoder outputs:** MetaRadio WordPress Plugin; UECP RDS Encoders; 2wcom C02 RDS Encoder; AEV Evo RDS Encoder (SNMP); Audemat FMB80 & FMB50; Audessence RDS Encoder; BreakawayOne RDS Encoder; Deva SmartGen RDS Encoders; Ecreso RDS Encoder; Inovonics RDS Encoder; Pira RDS Encoders; Thimeo StereoTool RDS Encoder; Nautel RDS Encoder; Omnia9sg; Omnia9XE; Omnia7; Omnia 9 RDS; Omnia Forza; Omnia for Nautel; Orban Optimod; Solidyne; Custom RDS ASCII Output.
+
+**Other outputs and services:** Aiir CMS; All In Media Radio App API; BreakawayOne HD Cores; BUTT Streaming Encoder; CBAA Community Radio Plus App; CBAA Digital Radio Project; Cirrus Streaming; Custom TCP & UDP Output; Custom Text Files (+ FTP Upload); DreamEncoder; DTS AutoStage; Futuri Streaming; Fraunhofer DAB/DRM ContentServer; HTTP GET & POST Endpoints; Icecast; Iono.fm; JSON files (+ FTP Upload); NPR Composer (Add to Playlist); ODR-PadEnc & ITEL DAB and DAB+ encoders; Omnia.9 Streaming; Omnia.9s Streaming; Orban Opticodec; Pathfinder Core (Memory Slots); Paneda DAB; Radioplayer; SecureNet DCS; Shoutcast; SiriusXM; Spinitron; Streamguys Icecast; StereoTool Streaming; StreamS; Studiio; Telos Z/IP Stream; Thimeo StereoTool Streaming; Track History XML & HTML Song History; Triton Digital Station Manager; Triton Digital Icecast; TundraCast; TuneIn Radio; Xdevel CasterX; Xperi/iBiquity HD Radio; Xperi HD Radio Artist Experience; Xperi HD Radio PSD.
+
+### A4. Interpretation and tracking rules
+
+- Preserve source spelling and product naming in this reference; normalize names only in a separate vendor/product registry so aliases remain traceable.
+- A repeated name in more than one section does not imply one shared adapter. Record input and output capabilities separately.
+- Generic protocols (HTTP, TCP, UDP, files, RSS, XML, FTP) are reusable integration mechanisms, not automatic certification of every vendor using them.
+- “Supported systems” in this appendix means “included in the supplied research scope” until an individual compatibility-matrix entry reaches **implemented** or **verified**.
+- OpenWeather and ACRCloud are external data/service integrations, not radio automation systems. ACRCloud remains optional and may require separate provider credentials and terms.
+- HD Radio, DAB/DAB+, DRM, and FM RDS/RBDS require separate output adapters and verification; listing a platform does not imply Radio Metadata generates or transmits RF/audio.
