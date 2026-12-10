@@ -20,13 +20,16 @@ class MergeProfileDatabaseTests(unittest.TestCase):
     def test_profile_round_trip_and_update(self):
         saved = save_merge_profile({
             "station_id": "station_a",
+            "source_ids": ["source_a", "source_b", "artwork"],
             "priorities": {"artist": ["source_a", "source_b"]},
             "fallback": {"title": "Station ID"},
         })
+        self.assertEqual(saved["source_ids"], ["source_a", "source_b", "artwork"])
         self.assertEqual(saved["priorities"]["artist"], ["source_a", "source_b"])
         self.assertEqual(get_merge_profile("station_a")["fallback"]["title"], "Station ID")
         save_merge_profile({"station_id": "station_a", "priorities": {"title": ["source_b"]}, "fallback": {}})
         self.assertEqual(get_merge_profile("station_a")["priorities"], {"title": ["source_b"]})
+        self.assertEqual(get_merge_profile("station_a")["source_ids"], [])
 
     def test_list_profiles(self):
         save_merge_profile({"station_id": "one", "priorities": {}, "fallback": {}})
