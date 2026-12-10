@@ -83,7 +83,7 @@ class AuthCredentials(BaseModel):
 
 class ApplicationSettingsUpdate(BaseModel):
     application_name: str | None = Field(default=None, min_length=1, max_length=80)
-    default_poll_interval_seconds: int | None = Field(default=None, ge=5, le=300)
+    default_poll_interval_seconds: int | None = Field(default=None, ge=1, le=300)
     dashboard_refresh_seconds: int | None = Field(default=None, ge=10, le=300)
 
     @field_validator("application_name")
@@ -142,7 +142,7 @@ class InputCreate(BaseModel):
     station_shortcode: str = Field(default="", max_length=120)
     station_id: str = Field(default="", max_length=120)
     enabled: bool = True
-    poll_interval_seconds: int = Field(default=15, ge=5, le=300)
+    poll_interval_seconds: int = Field(default=15, ge=1, le=300)
 
     @model_validator(mode="after")
     def validate_connector(self) -> "InputCreate":
