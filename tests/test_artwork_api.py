@@ -158,6 +158,43 @@ class ArtworkApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.json()["matched"])
 
+    def test_artwork_library_search_and_status_filter(self):
+        entries = [self.entry, {**self.entry, "id": "disabled", "name": "Other", "enabled": False}]
+        with patch("app.main.list_artwork_entries", return_value=entries):
+            response = self.client.get("/api/artwork?q=test&enabled=true")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([item["id"] for item in response.json()["entries"]], ["test-cover"])
+
+    def test_artwork_duplicate_detection(self):
+        entries = [self.entry, {**self.entry, "id": "second", "name": "Second"}]
+        with patch("app.main.list_artwork_entries", return_value=entries):
+            response = self.client.get("/api/artwork/duplicates")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["count"], 1)
+        self.assertEqual(len(response.json()["groups"][0]["entries"]), 2)
+
+    def test_artwork_export(self):
+        with patch("app.main.list_artwork_entries", return_value=[self.entry]):
+            response = self.client.get("/api/artwork/export")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["format"], "radio-metadata-artwork-library")
+        self.assertEqual(response.json()["entries"][0]["id"], "test-cover")
+
+    def test_artwork_bulk_import_skips_existing_ids_and_reports_invalid_rows(self):
+        with patch("app.main.get_artwork_entry", side_effect=lambda entry_id: self.entry if entry_id == "test-cover" else None), patch(
+            "app.main.save_artwork_entry", side_effect=lambda value: value
+        ) as save:
+            response = self.client.post("/api/artwork/import", json={"entries": [
+                {k: v for k, v in self.entry.items() if k != "id"},
+                {"name": "Invalid", "artwork_url": "file:///invalid"},
+                {**{k: v for k, v in self.entry.items() if k != "id"}, "name": "New Entry"},
+            ]})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["created"], 1)
+        self.assertEqual(response.json()["skipped"], 1)
+        self.assertEqual(len(response.json()["errors"]), 1)
+        save.assert_called_once()
+
 
 if __name__ == "__main__":
     unittest.main()
