@@ -469,24 +469,33 @@ class DataRulePreview(BaseModel):
 
 class OutputCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    transport: Literal["http", "tcp", "udp"] = "http"
+    transport: Literal["http", "tcp", "udp", "icecast", "shoutcast"] = "http"
     method: Literal["GET", "POST"] = "POST"
     url: str = Field(default="", max_length=2048)
     host: str = Field(default="", max_length=253)
     port: int | None = Field(default=None, ge=1, le=65535)
     append_newline: bool = True
+    server_username: str = Field(default="admin", max_length=300)
+    server_password: str = Field(default="", max_length=2048)
+    mount: str = Field(default="", max_length=255)
+    stream_id: int = Field(default=1, ge=1, le=10000)
     content_type: Literal["application/json", "text/plain", "application/x-www-form-urlencoded"] = "application/json"
     payload_template: str = Field(default=DEFAULT_TEMPLATE, max_length=20000)
     enabled: bool = True
 
     @model_validator(mode="after")
     def validate_destination(self) -> "OutputCreate":
-        if self.transport == "http":
+        if self.transport in {"http", "icecast", "shoutcast"}:
             parsed = urlsplit(self.url)
             if parsed.scheme not in {"http", "https"} or not parsed.hostname:
-                raise ValueError("HTTP output URL must be an absolute HTTP or HTTPS URL.")
-            if parsed.username or parsed.password:
-                raise ValueError("Do not put credentials in the URL.")
+                raise ValueError("HTTP and streaming-server URLs must be absolute HTTP or HTTPS URLs.")
+            if parsed.username or parsed.password or parsed.query or parsed.fragment:
+                raise ValueError("Server URL must not contain credentials, query parameters, or a fragment.")
+            if self.transport == "icecast":
+                if not self.mount.strip().startswith("/") or not self.server_password:
+                    raise ValueError("Icecast requires a mountpoint beginning with / and a password.")
+            if self.transport == "shoutcast" and not self.server_password:
+                raise ValueError("SHOUTcast requires the DNAS admin password.")
         elif not self.host.strip() or self.port is None:
             raise ValueError("TCP and UDP outputs require a host and port.")
         return self
@@ -498,6 +507,8 @@ def output_payload(item: OutputCreate, output_id: str | None = None) -> dict[str
         "id": safe_id, "name": item.name.strip(), "transport": item.transport,
         "method": item.method, "url": item.url.strip(), "host": item.host.strip(),
         "port": item.port, "append_newline": item.append_newline,
+        "server_username": item.server_username.strip(), "server_password": item.server_password,
+        "mount": item.mount.strip(), "stream_id": item.stream_id,
         "content_type": item.content_type, "payload_template": item.payload_template,
         "enabled": item.enabled,
     }
@@ -1593,14 +1604,24 @@ async def create_output(item: OutputCreate) -> dict[str, Any]:
     payload = output_payload(item)
     if any(existing["id"] == payload["id"] for existing in list_outputs()):
         payload["id"] = f"{payload['id']}-{uuid4().hex[:6]}"
-    return {"output": save_output(payload)}
+    saved = save_output(payload)
+    saved.pop("server_password", None)
+    saved["password_configured"] = bool(payload.get("server_password"))
+    return {"output": saved}
 
 
 @app.put("/api/outputs/{output_id}")
 async def update_output(output_id: str, item: OutputCreate) -> dict[str, Any]:
     if not get_output(output_id):
         raise HTTPException(status_code=404, detail="Output not found")
-    return {"output": save_output(output_payload(item, output_id))}
+    payload = output_payload(item, output_id)
+    existing = get_output(output_id) or {}
+    if not payload.get("server_password"):
+        payload["server_password"] = existing.get("server_password", "")
+    saved = save_output(payload)
+    saved.pop("server_password", None)
+    saved["password_configured"] = bool(payload.get("server_password"))
+    return {"output": saved}
 
 
 @app.delete("/api/outputs/{output_id}", status_code=204)
