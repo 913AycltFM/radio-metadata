@@ -95,7 +95,7 @@ class OpenWeatherInputTests(unittest.TestCase):
 
     def test_redacts_api_key_from_unexpected_http_errors(self):
         client = AsyncMock()
-        client.get.return_value = self.make_response({"message": "server error"}, status=500)
+        client.get.return_value = httpx.Response(500, json={"message": "server error"}, request=httpx.Request("GET", self.source["base_url"], params={"appid": "test-openweather-key"}))
         result = asyncio.run(main.read_openweather_input(client, self.source, record_history=False))
         self.assertFalse(result["online"])
         self.assertNotIn("test-openweather-key", result["error"])
