@@ -10,7 +10,11 @@ from app.rds.uecp import encode_frame
 
 def to_rds_ascii(value: Any, *, max_length: int = 64) -> str:
     """Transliterate metadata to printable ASCII for the initial UECP text path."""
-    normalized = unicodedata.normalize("NFKD", str(value or ""))
+    punctuation = str(value or "").translate(str.maketrans({
+        "—": "-", "–": "-", "‑": "-", "“": '"', "”": '"',
+        "‘": "'", "’": "'", "…": "...",
+    }))
+    normalized = unicodedata.normalize("NFKD", punctuation)
     ascii_text = normalized.encode("ascii", "ignore").decode("ascii")
     printable = "".join(char if 0x20 <= ord(char) <= 0x7E else " " for char in ascii_text)
     return " ".join(printable.split())[:max_length]
