@@ -28,7 +28,7 @@ from app.metadata.rules import apply_data_rules, RULE_FIELDS, RULE_ACTIONS
 from app.version import __version__
 
 from app.database import (
-    delete_input, get_song_history, clear_song_history, initialize_database, list_inputs,
+    delete_input, get_song_history, clear_song_history, initialize_database, list_inputs, get_input,
     record_now_playing, save_input, get_webhook_input,
     delete_output, get_output, list_outputs, save_output,
     get_output_logs, record_output_log, list_rds_profiles, get_rds_profile, save_rds_profile, delete_rds_profile,
@@ -658,7 +658,13 @@ async def poll_sources(due_only: bool = False) -> list[dict[str, Any]]:
         if sources_to_read:
             timeout = httpx.Timeout(8.0, connect=4.0)
             async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
-                values = await asyncio.gather(*(read_station(client, item) for item in sources_to_read))
+                # Public input listings deliberately omit connector secrets. Load the
+                # private configuration only for the internal polling operation.
+                configured_sources = [
+                    {**item, **(get_input(item["id"]) or {})}
+                    for item in sources_to_read
+                ]
+                values = await asyncio.gather(*(read_station(client, item) for item in configured_sources))
             for item, value in zip(sources_to_read, values):
                 if value.get("metadata_changed") and value.get("online"):
                     changed_ids.add(value["id"])
