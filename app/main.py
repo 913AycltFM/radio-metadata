@@ -10,13 +10,16 @@ from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
+import hashlib
+import hmac
+import secrets
 from uuid import uuid4
 
 import httpx
-from fastapi import FastAPI, HTTPException, Query, Response
+from fastapi import FastAPI, HTTPException, Query, Response, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field, HttpUrl, field_validator
+from pydantic import BaseModel, Field, HttpUrl, field_validator, model_validator
 from urllib.parse import urlsplit
 
 from app.outputs import DEFAULT_TEMPLATE, deliver_output
@@ -26,7 +29,7 @@ from app.version import __version__
 
 from app.database import (
     delete_input, get_song_history, initialize_database, list_inputs,
-    record_now_playing, save_input,
+    record_now_playing, save_input, get_webhook_input,
     delete_output, get_output, list_outputs, save_output,
     get_output_logs, record_output_log, list_rds_profiles, get_rds_profile, save_rds_profile,
     list_scheduled_messages, get_scheduled_message, save_scheduled_message,
@@ -52,15 +55,38 @@ GITHUB_REPO = "913AycltFM/radio-metadata"
 
 class InputCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    input_type: Literal["azuracast"] = "azuracast"
-    base_url: HttpUrl
-    station_shortcode: str = Field(min_length=1, max_length=120)
+    input_type: Literal["azuracast", "webhook"] = "azuracast"
+    base_url: HttpUrl | None = None
+    station_shortcode: str = Field(default="", max_length=120)
+    station_id: str = Field(default="", max_length=120)
     enabled: bool = True
     poll_interval_seconds: int = Field(default=15, ge=5, le=300)
+
+    @model_validator(mode="after")
+    def validate_connector(self) -> "InputCreate":
+        if self.input_type == "azuracast":
+            if self.base_url is None or not self.station_shortcode.strip():
+                raise ValueError("AzuraCast inputs require a server URL and station shortcode.")
+        elif not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", self.station_id.strip()):
+            raise ValueError("Webhook inputs require a station ID using letters, numbers, dots, underscores, or hyphens.")
+        return self
 
 
 class InputUpdate(InputCreate):
     pass
+
+
+class WebhookMetadata(BaseModel):
+    artist: str = Field(default="", max_length=300)
+    title: str = Field(min_length=1, max_length=500)
+    album: str = Field(default="", max_length=300)
+    artwork_url: str = Field(default="", max_length=2048)
+    duration: int | None = Field(default=None, ge=0, le=86400)
+    is_live: bool = False
+    dj: str | None = Field(default=None, max_length=200)
+    listeners: int | None = Field(default=None, ge=0, le=10000000)
+    next_title: str = Field(default="", max_length=500)
+    played_at: datetime | None = None
 
 
 class RDSProfile(BaseModel):
@@ -291,14 +317,18 @@ def output_payload(item: OutputCreate, output_id: str | None = None) -> dict[str
     }
 
 
-def input_payload(item: InputCreate, input_id: str | None = None) -> dict[str, Any]:
+def input_payload(
+    item: InputCreate, input_id: str | None = None, webhook_secret_hash: str | None = None,
+) -> dict[str, Any]:
     safe_id = input_id or re.sub(r"[^a-z0-9]+", "-", item.name.lower()).strip("-") or str(uuid4())
     return {
         "id": safe_id,
         "name": item.name.strip(),
         "input_type": item.input_type,
-        "base_url": str(item.base_url).rstrip("/"),
+        "base_url": str(item.base_url).rstrip("/") if item.base_url else "",
         "station_shortcode": item.station_shortcode.strip(),
+        "station_id": item.station_id.strip(),
+        "webhook_secret_hash": webhook_secret_hash,
         "enabled": item.enabled,
         "poll_interval_seconds": item.poll_interval_seconds,
     }
@@ -383,7 +413,7 @@ async def read_station(client: httpx.AsyncClient, source: dict[str, Any], *, rec
 async def poll_sources(due_only: bool = False) -> list[dict[str, Any]]:
     global latest_stations, last_polled
     async with poll_lock:
-        sources = [item for item in list_inputs() if item["enabled"]]
+        sources = [item for item in list_inputs() if item["enabled"] and item["input_type"] == "azuracast"]
         active_ids = {item["id"] for item in sources}
         latest_by_id = {item["id"]: item for item in latest_stations if item["id"] in active_ids}
         now = asyncio.get_running_loop().time()
@@ -639,7 +669,14 @@ async def create_input(item: InputCreate) -> dict[str, Any]:
     payload = input_payload(item)
     if any(existing["id"] == payload["id"] for existing in list_inputs()):
         payload["id"] = f"{payload['id']}-{uuid4().hex[:6]}"
-    return {"input": save_input(payload)}
+    response: dict[str, Any] = {"input": None}
+    if item.input_type == "webhook":
+        token = secrets.token_urlsafe(32)
+        payload["webhook_secret_hash"] = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        response["webhook_token"] = token
+        response["webhook_url"] = f"/api/webhooks/{payload['id']}"
+    response["input"] = save_input(payload)
+    return response
 
 
 @app.put("/api/inputs/{input_id}")
@@ -648,6 +685,66 @@ async def update_input(input_id: str, item: InputUpdate) -> dict[str, Any]:
     if not get_input(input_id):
         raise HTTPException(status_code=404, detail="Input not found")
     return {"input": save_input(input_payload(item, input_id))}
+
+
+@app.post("/api/inputs/{input_id}/rotate-secret")
+async def rotate_webhook_secret(input_id: str) -> dict[str, Any]:
+    source = get_webhook_input(input_id)
+    if not source:
+        raise HTTPException(status_code=404, detail="Webhook input not found")
+    token = secrets.token_urlsafe(32)
+    from app.database import save_input as persist_input
+    existing = next((item for item in list_inputs() if item["id"] == input_id), None)
+    if not existing:
+        raise HTTPException(status_code=404, detail="Input not found")
+    payload = {**existing, "webhook_secret_hash": hashlib.sha256(token.encode("utf-8")).hexdigest()}
+    saved = persist_input(payload)
+    return {"input": saved, "webhook_token": token, "webhook_url": f"/api/webhooks/{input_id}"}
+
+
+@app.post("/api/webhooks/{input_id}")
+async def receive_webhook(input_id: str, request: Request) -> dict[str, Any]:
+    source = get_webhook_input(input_id)
+    if not source or not source["enabled"]:
+        raise HTTPException(status_code=404, detail="Webhook input not found or disabled")
+    supplied = request.headers.get("x-radio-metadata-token", "")
+    authorization = request.headers.get("authorization", "")
+    if authorization.lower().startswith("bearer "):
+        supplied = authorization[7:].strip()
+    expected = source.get("webhook_secret_hash") or ""
+    actual = hashlib.sha256(supplied.encode("utf-8")).hexdigest() if supplied else ""
+    if not supplied or not hmac.compare_digest(actual, expected):
+        raise HTTPException(status_code=401, detail="Invalid webhook token")
+    if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
+        raise HTTPException(status_code=415, detail="Content-Type must be application/json")
+    raw = await request.body()
+    if len(raw) > 65536:
+        raise HTTPException(status_code=413, detail="Webhook payload exceeds 64 KiB")
+    try:
+        item = WebhookMetadata.model_validate_json(raw)
+    except Exception as exc:
+        raise HTTPException(status_code=422, detail="Invalid metadata payload") from exc
+    received_at = datetime.now(timezone.utc)
+    played_at = item.played_at or received_at
+    metadata = {
+        "id": source["id"], "name": source["name"],
+        "shortcode": source.get("station_id") or source["id"],
+        "input_type": "webhook", "online": True,
+        "artist": item.artist.strip(), "title": item.title.strip(),
+        "album": item.album.strip(), "art": item.artwork_url.strip(),
+        "duration": item.duration, "is_live": item.is_live,
+        "dj": item.dj, "listeners": item.listeners,
+        "next_title": item.next_title.strip(),
+        "received_at": received_at.isoformat(),
+        "played_at": played_at.astimezone(timezone.utc).isoformat(),
+    }
+    changed = record_now_playing(metadata, metadata["received_at"])
+    metadata["metadata_changed"] = changed
+    latest_stations[:] = [value for value in latest_stations if value.get("id") != source["id"]]
+    latest_stations.append(metadata)
+    if changed:
+        await dispatch_metadata(metadata)
+    return {"accepted": True, "metadata_changed": changed, "station_id": metadata["shortcode"]}
 
 
 @app.delete("/api/inputs/{input_id}", status_code=204)
