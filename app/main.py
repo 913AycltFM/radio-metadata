@@ -41,7 +41,7 @@ from app.database import (
     list_merge_profiles, get_merge_profile, save_merge_profile,
     list_data_rules, get_data_rule, save_data_rule, delete_data_rule,
     list_input_schedules, get_input_schedule, save_input_schedule, delete_input_schedule,
-    get_application_settings, save_application_settings,
+    get_application_settings, save_application_settings, get_station_artwork_settings, save_station_artwork_settings,
     list_rds_outputs, get_rds_output, save_rds_output, delete_rds_output,
     list_artwork_entries, get_artwork_entry, save_artwork_entry, delete_artwork_entry,
 )
@@ -87,6 +87,7 @@ class ApplicationSettingsUpdate(BaseModel):
     default_poll_interval_seconds: int | None = Field(default=None, ge=1, le=300)
     dashboard_refresh_seconds: int | None = Field(default=None, ge=10, le=300)
     artwork_fallback_url: str | None = Field(default=None, max_length=2048)
+    artwork_provider_order: list[Literal["itunes", "deezer"]] | None = None
 
     @field_validator("application_name")
     @classmethod
@@ -109,6 +110,27 @@ class ApplicationSettingsUpdate(BaseModel):
         parsed = urlsplit(value)
         if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
             raise ValueError("Fallback artwork URL must be a valid HTTPS URL without embedded credentials.")
+        return value
+
+    @field_validator("artwork_provider_order")
+    @classmethod
+    def validate_artwork_provider_order(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return value
+        if len(value) != 2 or set(value) != {"itunes", "deezer"}:
+            raise ValueError("Choose each artwork provider exactly once.")
+        return value
+
+
+class StationArtworkSettingsUpdate(BaseModel):
+    fallback_url: str | None = Field(default=None, max_length=2048)
+    provider_order: list[Literal["itunes", "deezer"]] | None = None
+
+    @field_validator("provider_order")
+    @classmethod
+    def validate_provider_order(cls, value: list[str] | None) -> list[str] | None:
+        if value is not None and (len(value) != 2 or set(value) != {"itunes", "deezer"}):
+            raise ValueError("Choose each artwork provider exactly once.")
         return value
 
 
@@ -739,7 +761,10 @@ async def dispatch_metadata(metadata: dict[str, Any]) -> None:
             }
     metadata = apply_artwork(metadata, list_artwork_entries())
     artwork_settings = get_application_settings()
-    metadata = await lookup_artwork(metadata, fallback_url=artwork_settings.get("artwork_fallback_url", ""))
+    station_artwork = get_station_artwork_settings(station_key) if station_key else {}
+    fallback_url = station_artwork.get("fallback_url") or artwork_settings.get("artwork_fallback_url", "")
+    provider_order = station_artwork.get("provider_order") or artwork_settings.get("artwork_provider_order", ["itunes", "deezer"])
+    metadata = await lookup_artwork(metadata, fallback_url=fallback_url, provider_order=provider_order)
     metadata, accepted, applied_rules = apply_data_rules(metadata, list_data_rules(station_key or "*"), station_key or "*")
     if not accepted:
         logger.info("Metadata filtered by data rule(s): %s", ", ".join(applied_rules))
@@ -1263,6 +1288,32 @@ async def update_application_settings(item: ApplicationSettingsUpdate) -> dict[s
         raise HTTPException(status_code=400, detail="No settings were provided.")
     settings = save_application_settings(payload)
     return {"settings": settings, "message": "Application settings saved."}
+
+
+@app.get("/api/artwork/settings/{station_id}")
+async def get_station_artwork_configuration(station_id: str) -> dict[str, Any]:
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", station_id):
+        raise HTTPException(status_code=400, detail="Invalid station ID.")
+    settings = get_station_artwork_settings(station_id)
+    return {"settings": settings, "defaults": get_application_settings()}
+
+
+@app.put("/api/artwork/settings/{station_id}")
+async def update_station_artwork_configuration(station_id: str, item: StationArtworkSettingsUpdate) -> dict[str, Any]:
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", station_id):
+        raise HTTPException(status_code=400, detail="Invalid station ID.")
+    payload = item.model_dump(exclude_unset=True)
+    if not payload:
+        raise HTTPException(status_code=400, detail="No station artwork settings were provided.")
+    if "fallback_url" in payload:
+        value = str(payload["fallback_url"] or "").strip()
+        if value:
+            parsed = urlsplit(value)
+            if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+                raise HTTPException(status_code=422, detail="Station fallback artwork URL must be a valid HTTPS URL without embedded credentials.")
+        payload["fallback_url"] = value
+    settings = save_station_artwork_settings(station_id, payload)
+    return {"settings": settings, "message": "Station artwork settings saved."}
 
 
 HTTPS_HELPER = Path(os.getenv("RADIO_METADATA_HTTPS_HELPER", "/usr/local/sbin/radio-metadata-https"))
