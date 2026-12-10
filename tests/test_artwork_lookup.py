@@ -75,6 +75,27 @@ class ArtworkLookupTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["artwork_source"], "iTunes Album Search")
         self.assertEqual(save.call_args.args[0]["source"], "iTunes Album Search")
 
+    async def test_deezer_is_used_when_itunes_has_no_exact_match(self):
+        async def handler(request):
+            if request.url.host == "itunes.apple.com":
+                return httpx.Response(200, json={"results": []})
+            self.assertEqual(request.url.host, "api.deezer.com")
+            return httpx.Response(200, json={"data": [{
+                "title": "Example Song",
+                "artist": {"name": "Example Artist"},
+                "album": {"cover_xl": "https://cdn-images.dzcdn.net/images/cover/example/1000x1000-000000-80-0-0.jpg"},
+            }]})
+
+        client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        with patch("app.metadata.artwork_lookup.get_artwork_cache", return_value=None), patch(
+            "app.metadata.artwork_lookup.save_artwork_cache"
+        ) as save:
+            result = await lookup_artwork({"artist": "Example Artist", "title": "Example Song", "art": ""}, client)
+        await client.aclose()
+        self.assertEqual(result["art"], "https://cdn-images.dzcdn.net/images/cover/example/1000x1000-000000-80-0-0.jpg")
+        self.assertEqual(result["artwork_source"], "Deezer Search")
+        self.assertEqual(save.call_args.args[0]["source"], "Deezer Search")
+
     async def test_configured_fallback_is_used_when_song_and_album_do_not_match(self):
         async def handler(request):
             return httpx.Response(200, json={"results": []})
