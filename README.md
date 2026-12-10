@@ -34,6 +34,7 @@ Playout and automation systems can provide metadata to either workflow. FM encod
 - Generic timed metadata override prototype for the current HTTP output path.
 - Initial metadata merge profiles, per-field source priorities, preview, and live dispatch integration.
 - Data Rules with persistence, API, baseline dashboard create/list/delete, deterministic transformations/filters, and live dispatch application.
+- Weekly Input Scheduling with IANA time zones, overnight windows, priority ordering, online-source failover, and live metadata source selection.
 - Terminal operation commands and a dashboard updater workflow.
 
 These are alpha capabilities. See the release plan for the verification still required before 1.0.0.
@@ -68,6 +69,11 @@ The first-run configuration is station-neutral; no station is preconfigured. Add
 - `POST /api/inputs` — add an AzuraCast input.
 - `PUT /api/inputs/{input_id}` — update an input.
 - `DELETE /api/inputs/{input_id}` — delete an input.
+- `GET /api/input-schedules` — list weekly input schedules.
+- `POST /api/input-schedules` — create an input schedule.
+- `PUT /api/input-schedules/{schedule_id}` — update an input schedule.
+- `DELETE /api/input-schedules/{schedule_id}` — delete an input schedule.
+- `GET /api/input-schedules/resolve/{station_id}` — preview the currently selected source and failover candidates.
 - `GET /api/messages` — list scheduled station messages.
 - `POST /api/messages` — create a scheduled metadata message.
 - `PUT /api/messages/{message_id}` — update a scheduled message.
