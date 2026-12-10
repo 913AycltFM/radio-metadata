@@ -39,6 +39,37 @@ class ApplicationSettingsApiTests(unittest.TestCase):
         response = self.client.put("/api/settings", json={"artwork_fallback_url": "http://example.com/default.jpg"})
         self.assertEqual(response.status_code, 422)
 
+    def test_update_settings_accepts_artwork_provider_priority(self):
+        order = ["deezer", "itunes"]
+        with patch("app.main.save_application_settings", return_value={**self.settings, "artwork_provider_order": order}) as save:
+            response = self.client.put("/api/settings", json={"artwork_provider_order": order})
+        self.assertEqual(response.status_code, 200, response.text)
+        save.assert_called_once_with({"artwork_provider_order": order})
+
+    def test_update_settings_rejects_duplicate_artwork_providers(self):
+        response = self.client.put("/api/settings", json={"artwork_provider_order": ["itunes", "itunes"]})
+        self.assertEqual(response.status_code, 422)
+
+    def test_station_artwork_settings_can_be_saved_and_loaded(self):
+        settings = {"station_id": "main_fm", "fallback_url": "https://cdn.example.com/main.jpg", "provider_order": ["deezer", "itunes"]}
+        with patch("app.main.save_station_artwork_settings", return_value=settings) as save:
+            response = self.client.put("/api/artwork/settings/main_fm", json={"fallback_url": settings["fallback_url"], "provider_order": settings["provider_order"]})
+        self.assertEqual(response.status_code, 200, response.text)
+        save.assert_called_once_with("main_fm", {"fallback_url": settings["fallback_url"], "provider_order": settings["provider_order"]})
+
+    def test_station_artwork_settings_can_be_read(self):
+        settings = {"station_id": "main_fm", "fallback_url": "", "provider_order": None}
+        with patch("app.main.get_station_artwork_settings", return_value=settings):
+            response = self.client.get("/api/artwork/settings/main_fm")
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["settings"], settings)
+
+    def test_station_artwork_settings_reject_invalid_station_or_url(self):
+        invalid_id = self.client.get("/api/artwork/settings/bad%2Fid")
+        invalid_url = self.client.put("/api/artwork/settings/main_fm", json={"fallback_url": "http://example.com/cover.jpg"})
+        self.assertEqual(invalid_id.status_code, 400)
+        self.assertEqual(invalid_url.status_code, 422)
+
     def test_update_settings_accepts_one_second_poll_interval(self):
         settings = {**self.settings, "default_poll_interval_seconds": 1}
         with patch("app.main.save_application_settings", return_value=settings) as save:
