@@ -18,7 +18,9 @@ An independent, open-source radio metadata platform for Linux radio stations. It
 - Persistent output delivery logs with HTTP status, result, destination, and track details.
 - Metadata placeholders for artist, title, album, artwork, station, duration, and observed time.
 - JSON-safe template rendering and URL-encoded GET placeholders.
-- Linux systemd installer and persistent database storage.\n- Initial RDS/RBDS profile storage and preview API.\n- Foundational TCP, UDP, and optional RS-232/USB serial byte transports for future encoder adapters; these are not yet connected to live RDS transmission.
+- Linux systemd installer and persistent database storage.
+- Initial RDS/RBDS profile storage and preview API.
+- Foundational TCP, UDP, and optional RS-232/USB serial byte transports for future encoder adapters; these are not yet connected to live RDS transmission.
 
 ## Requirements
 
@@ -113,6 +115,30 @@ For GET requests, placeholders in the URL are URL-encoded. POST supports JSON, p
 ```
 
 Only configure destinations you trust. Output URLs can point to private LAN services, which supports local radio automation and station systems.
+
+## Terminal commands
+
+After cloning the repository, run these commands from its directory:
+
+```bash
+./install
+./update
+./status
+./restart
+./logs
+./version
+./uninstall
+```
+
+- `./install` installs or refreshes the Linux service.
+- `./update` downloads the latest `main` branch, installs dependencies, and restarts the service.
+- `./status` displays systemd service status.
+- `./restart` restarts the service.
+- `./logs` follows the service journal.
+- `./version` displays the installed commit and application version.
+- `./uninstall` removes the application but preserves the database and saved environment. `./uninstall --purge` explicitly deletes persistent data too.
+
+The commands use `/opt/radio-metadata` for the installed application and `/var/lib/radio-metadata` for persistent data. The installer restores a previously saved environment file after an uninstall.
 
 ## Updating from the dashboard
 

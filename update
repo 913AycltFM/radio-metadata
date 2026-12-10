@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ ! -x /usr/local/sbin/radio-metadata-update ]]; then echo "Updater is not installed. Run ./install first."; exit 1; fi
+exec sudo /usr/local/sbin/radio-metadata-update

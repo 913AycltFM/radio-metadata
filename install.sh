@@ -29,7 +29,11 @@ fi
 
 cd "${APP_DIR}"
 if [[ ! -f .env ]]; then
-  cp .env.example .env
+  if [[ -f /var/lib/radio-metadata/app.env ]]; then
+    cp /var/lib/radio-metadata/app.env .env
+  else
+    cp .env.example .env
+  fi
 fi
 
 install -d -o "${APP_USER}" -g "${APP_USER}" /var/lib/radio-metadata

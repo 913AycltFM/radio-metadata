@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+APP_DIR="/opt/radio-metadata"
+DATA_DIR="/var/lib/radio-metadata"
+if [[ "${EUID}" -ne 0 ]]; then exec sudo bash "$0" "$@"; fi
+PURGE=false
+if [[ "${1:-}" == "--purge" ]]; then PURGE=true; fi
+echo "This removes the application and service. Persistent settings are preserved."
+if [[ "$PURGE" == true ]]; then echo "--purge will also delete the database and saved environment."; fi
+read -r -p "Continue? [y/N] " answer
+[[ "$answer" =~ ^[Yy]$ ]] || { echo "Cancelled."; exit 0; }
+if [[ -f "$APP_DIR/.env" ]]; then install -d -m 750 -o radiometa -g radiometa "$DATA_DIR"; install -m 600 -o radiometa -g radiometa "$APP_DIR/.env" "$DATA_DIR/app.env"; fi
+systemctl disable --now radio-metadata 2>/dev/null || true
+rm -f /etc/systemd/system/radio-metadata.service /etc/sudoers.d/radio-metadata-update /usr/local/sbin/radio-metadata-update
+systemctl daemon-reload
+rm -rf "$APP_DIR"
+if [[ "$PURGE" == true ]]; then rm -rf "$DATA_DIR"; userdel radiometa 2>/dev/null || true; echo "Application and persistent data removed."; else echo "Application removed. Database and environment preserved at $DATA_DIR."; fi

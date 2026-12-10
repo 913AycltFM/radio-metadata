@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+APP_DIR="/opt/radio-metadata"
+if [[ ! -d "$APP_DIR/.git" ]]; then echo "Radio Metadata is not installed."; exit 1; fi
+printf 'Commit: '
+git -C "$APP_DIR" rev-parse --short HEAD
+grep -m1 -E 'FastAPI\(.*version=' "$APP_DIR/app/main.py" || true
