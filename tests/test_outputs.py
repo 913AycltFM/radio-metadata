@@ -79,6 +79,23 @@ class OutputDatabaseTests(unittest.TestCase):
         self.assertTrue(logs[1]["success"])
         self.assertEqual(logs[1]["title"], "Test Track")
 
+    def test_streaming_server_credentials_are_available_only_to_internal_dispatch(self):
+        database.save_output({
+            "id": "icecast", "name": "Icecast", "method": "GET",
+            "url": "https://radio.example", "transport": "icecast",
+            "host": "", "port": None, "append_newline": True,
+            "server_username": "admin", "server_password": "private-secret",
+            "mount": "/live.mp3", "stream_id": 1,
+            "content_type": "application/json", "payload_template": DEFAULT_TEMPLATE,
+            "enabled": True,
+        })
+        public_item = next(x for x in database.list_outputs() if x["id"] == "icecast")
+        self.assertNotIn("server_password", public_item)
+        self.assertTrue(public_item["password_configured"])
+        internal_item = next(x for x in database.list_outputs(include_secrets=True) if x["id"] == "icecast")
+        self.assertEqual(internal_item["server_password"], "private-secret")
+        self.assertEqual(database.get_output("icecast")["server_password"], "private-secret")
+
     def test_create_update_list_and_delete_output(self):
         item = {
             "id": "website", "name": "Website Now Playing", "method": "POST",
