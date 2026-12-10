@@ -99,7 +99,7 @@ async def _search_deezer(http: httpx.AsyncClient, artist: str, title: str) -> di
     return None
 
 
-async def lookup_artwork(metadata: dict[str, Any], client: httpx.AsyncClient | None = None, *, fallback_url: str = "") -> dict[str, Any]:
+async def lookup_artwork(metadata: dict[str, Any], client: httpx.AsyncClient | None = None, *, fallback_url: str = "", provider_order: list[str] | None = None) -> dict[str, Any]:
     """Fill missing artwork using exact normalized song matching, then exact album fallback."""
     if str(metadata.get("art") or "").strip():
         return metadata
@@ -136,38 +136,38 @@ async def lookup_artwork(metadata: dict[str, Any], client: httpx.AsyncClient | N
         follow_redirects=False,
     )
     try:
-        match = None
-        source = "iTunes Search"
-        try:
-            song_results = await _search(http, f"{artist} {title}", "song")
-            match = _best_match(song_results, artist, title)
-            if not match and album:
-                album_results = await _search(http, f"{artist} {album}", "album")
-                match = _best_album_match(album_results, artist, album)
-                if match:
-                    source = "iTunes Album Search"
-        except (httpx.HTTPError, ValueError, TypeError, KeyError):
-            match = None
-
         artwork_url = ""
-        if match:
-            candidate = str(
-                match.get("artworkUrl100")
-                or match.get("artworkUrl60")
-                or match.get("artworkUrl")
-                or ""
-            ).strip()
-            parsed = urlsplit(candidate)
-            if parsed.scheme == "https" and parsed.hostname and not parsed.username and not parsed.password:
-                artwork_url = _large_artwork_url(candidate)
-        if not artwork_url:
-            try:
-                deezer_match = await _search_deezer(http, artist, title)
-                if deezer_match:
-                    artwork_url = deezer_match["artwork_url"]
-                    source = deezer_match["source"]
-            except (httpx.HTTPError, ValueError, TypeError, KeyError):
-                pass
+        source = ""
+        order = provider_order if isinstance(provider_order, list) and len(provider_order) == 2 and set(provider_order) == {"itunes", "deezer"} else ["itunes", "deezer"]
+        for provider in order:
+            if provider == "itunes":
+                try:
+                    song_results = await _search(http, f"{artist} {title}", "song")
+                    match = _best_match(song_results, artist, title)
+                    match_source = "iTunes Search"
+                    if not match and album:
+                        album_results = await _search(http, f"{artist} {album}", "album")
+                        match = _best_album_match(album_results, artist, album)
+                        if match:
+                            match_source = "iTunes Album Search"
+                    if match:
+                        candidate = str(match.get("artworkUrl100") or match.get("artworkUrl60") or match.get("artworkUrl") or "").strip()
+                        parsed = urlsplit(candidate)
+                        if parsed.scheme == "https" and parsed.hostname and not parsed.username and not parsed.password:
+                            artwork_url = _large_artwork_url(candidate)
+                            source = match_source
+                except (httpx.HTTPError, ValueError, TypeError, KeyError):
+                    pass
+            elif provider == "deezer":
+                try:
+                    deezer_match = await _search_deezer(http, artist, title)
+                    if deezer_match:
+                        artwork_url = deezer_match["artwork_url"]
+                        source = deezer_match["source"]
+                except (httpx.HTTPError, ValueError, TypeError, KeyError):
+                    pass
+            if artwork_url:
+                break
 
         ttl = timedelta(days=POSITIVE_CACHE_DAYS) if artwork_url else timedelta(hours=NEGATIVE_CACHE_HOURS)
         save_artwork_cache({
