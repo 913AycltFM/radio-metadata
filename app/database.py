@@ -424,6 +424,12 @@ def get_song_history(limit: int = 50, station_id: str | None = None) -> list[dic
     return [dict(row) for row in rows]
 
 
+def clear_song_history() -> int:
+    with db_connection() as connection:
+        cursor = connection.execute("DELETE FROM song_history")
+    return cursor.rowcount
+
+
 
 def list_outputs() -> list[dict[str, Any]]:
     with db_connection() as connection:
