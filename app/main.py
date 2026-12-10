@@ -27,6 +27,8 @@ from app.database import (
     record_now_playing, save_input,
     delete_output, get_output, list_outputs, save_output,
     get_output_logs, record_output_log, list_rds_profiles, get_rds_profile, save_rds_profile,
+    list_scheduled_messages, get_scheduled_message, save_scheduled_message,
+    delete_scheduled_message, get_active_scheduled_message,
 )
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -96,6 +98,32 @@ class RDSProfile(BaseModel):
         return values
 
 
+class ScheduledMessage(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    station_id: str = Field(default="*", min_length=1, max_length=120)
+    artist: str = Field(default="", max_length=300)
+    title: str = Field(min_length=1, max_length=500)
+    album: str = Field(default="", max_length=300)
+    artwork_url: str = Field(default="", max_length=2048)
+    starts_at: datetime
+    ends_at: datetime
+    enabled: bool = True
+
+    @field_validator("station_id")
+    @classmethod
+    def validate_station_id(cls, value: str) -> str:
+        if value != "*" and not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", value):
+            raise ValueError("Station ID may contain only letters, numbers, dots, underscores, and hyphens.")
+        return value
+
+    @field_validator("starts_at", "ends_at")
+    @classmethod
+    def require_timezone(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("Schedule times must include a timezone.")
+        return value.astimezone(timezone.utc)
+
+
 class OutputCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     method: Literal["GET", "POST"] = "POST"
@@ -139,6 +167,20 @@ def input_payload(item: InputCreate, input_id: str | None = None) -> dict[str, A
 
 
 async def dispatch_metadata(metadata: dict[str, Any]) -> None:
+    active = get_active_scheduled_message(
+        str(metadata.get("id") or ""),
+        datetime.now(timezone.utc).isoformat(),
+    )
+    if active:
+        metadata = {
+            **metadata,
+            "artist": active["artist"],
+            "title": active["title"],
+            "album": active["album"],
+            "art": active["artwork_url"],
+            "scheduled_message_id": active["id"],
+            "scheduled_message_name": active["name"],
+        }
     destinations = [item for item in list_outputs() if item["enabled"]]
     if not destinations:
         return
@@ -356,6 +398,50 @@ async def preview_rds_profile(station_id: str) -> dict[str, Any]:
         "af_frequencies": profile["af_frequencies"],
         "transmission": "Preview only — no encoder is connected."
     }}
+
+
+def scheduled_message_payload(item: ScheduledMessage, message_id: str | None = None) -> dict[str, Any]:
+    return {
+        "id": message_id or str(uuid4()),
+        "name": item.name.strip(),
+        "station_id": item.station_id,
+        "artist": item.artist.strip(),
+        "title": item.title.strip(),
+        "album": item.album.strip(),
+        "artwork_url": item.artwork_url.strip(),
+        "starts_at": item.starts_at.isoformat(),
+        "ends_at": item.ends_at.isoformat(),
+        "enabled": item.enabled,
+    }
+
+
+@app.get("/api/messages")
+async def messages() -> dict[str, Any]:
+    values = list_scheduled_messages()
+    return {"count": len(values), "messages": values}
+
+
+@app.post("/api/messages", status_code=201)
+async def create_message(item: ScheduledMessage) -> dict[str, Any]:
+    if item.ends_at <= item.starts_at:
+        raise HTTPException(status_code=422, detail="End time must be later than start time.")
+    return {"message": save_scheduled_message(scheduled_message_payload(item))}
+
+
+@app.put("/api/messages/{message_id}")
+async def update_message(message_id: str, item: ScheduledMessage) -> dict[str, Any]:
+    if not get_scheduled_message(message_id):
+        raise HTTPException(status_code=404, detail="Scheduled message not found")
+    if item.ends_at <= item.starts_at:
+        raise HTTPException(status_code=422, detail="End time must be later than start time.")
+    return {"message": save_scheduled_message(scheduled_message_payload(item, message_id))}
+
+
+@app.delete("/api/messages/{message_id}", status_code=204)
+async def remove_message(message_id: str) -> Response:
+    if not delete_scheduled_message(message_id):
+        raise HTTPException(status_code=404, detail="Scheduled message not found")
+    return Response(status_code=204)
 
 
 @app.get("/api/outputs")
