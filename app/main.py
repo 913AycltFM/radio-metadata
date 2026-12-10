@@ -171,6 +171,9 @@ class InputCreate(BaseModel):
     radiodj_separator: str = Field(default=" - ", min_length=1, max_length=30)
     station_shortcode: str = Field(default="", max_length=120)
     station_id: str = Field(default="", max_length=120)
+    metapub_service_id: str = Field(default="streams", max_length=80)
+    metapub_api_key: str = Field(default="", max_length=512)
+    metapub_timezone: str = Field(default="America/Chicago", max_length=80)
     enabled: bool = True
     poll_interval_seconds: int = Field(default=15, ge=1, le=300)
 
