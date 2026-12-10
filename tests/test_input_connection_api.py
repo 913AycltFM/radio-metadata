@@ -86,6 +86,29 @@ class InputConnectionTestApiTests(unittest.TestCase):
         self.assertFalse(response.json()["success"])
         self.assertEqual(response.json()["message"], "The API responded, but the station reports that it is offline.")
 
+    def test_connection_test_accepts_one_second_poll_interval(self):
+        payload = self.payload()
+        payload["poll_interval_seconds"] = 1
+        fake_result = {
+            "id": "connection-test",
+            "name": "Test station",
+            "shortcode": "example_fm",
+            "input_type": "azuracast",
+            "online": True,
+            "artist": "Example Artist",
+            "title": "Example Track",
+            "received_at": datetime.now(timezone.utc).isoformat(),
+        }
+        with patch.object(main, "read_station", new=AsyncMock(return_value=fake_result)):
+            response = self.client.post("/api/inputs/test", json=payload)
+        self.assertEqual(response.status_code, 200, response.text)
+
+    def test_connection_test_rejects_poll_interval_below_one_second(self):
+        payload = self.payload()
+        payload["poll_interval_seconds"] = 0
+        response = self.client.post("/api/inputs/test", json=payload)
+        self.assertEqual(response.status_code, 422)
+
     def test_connection_test_validates_input_configuration(self):
         payload = self.payload()
         payload["base_url"] = "not-a-url"
