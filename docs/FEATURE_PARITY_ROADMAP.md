@@ -44,7 +44,7 @@ with every vendor.
 | Timed generic metadata override | Alpha prototype for HTTP outputs; not complete RDS or streaming-server scheduling |
 | Per-field metadata merge | Explicit source groups, per-field priorities, fallbacks, persistence/API/UI, preview, and live dispatch integrated; unavailable-source failover and overlapping-profile semantics need hardening |
 | Data Rules | Persistence, API, dashboard create/edit/list/delete, sample-metadata preview, deterministic transforms/filters, and live dispatch integrated; advanced conditions and broader integration coverage remain |
-| Input scheduling | Weekly recurrence, IANA time zones, overnight windows, priority-based online failover, persistence/API/UI, and live metadata source selection implemented; date exceptions and broader integration tests remain |
+| Input scheduling | Weekly recurrence, IANA time zones, overnight windows, included/excluded calendar-date exceptions, priority-based online failover, persistence/API/UI, and live metadata source selection implemented; broader integration tests remain |
 | Generic vendor-specific automation adapters | Not implemented; connector framework and vendor protocol adapters remain a major next milestone |
 | StationPlaylist integration | Not implemented |
 | Artwork library/cache | Artwork match rules and manual artwork URL management are implemented; remote lookup providers, download/cache lifecycle, and fallback policy remain |
@@ -60,8 +60,8 @@ with every vendor.
 
 1. Stabilize current merge and Data Rules features with API tests, clear station
    grouping, editing, previews, and reliable live-dispatch behavior.
-2. Harden Input Scheduling with date/holiday exceptions, API failure-path coverage,
-   and end-to-end verification of schedule transitions and source failover.
+2. Harden Input Scheduling with API failure-path coverage and end-to-end
+   verification of schedule transitions and source failover.
 3. Complete manual and timed overrides separately for RDS/RBDS and internet metadata.
 4. Harden the AzuraCast input and HTTP output paths with integration tests, retries,
    timeouts, duplicate suppression, and secret-safe logs.
@@ -70,7 +70,7 @@ with every vendor.
    an actual hardware compatibility test matrix.
 7. Add documented playout/automation integrations, including StationPlaylist where
    its documented interface permits.
-8. Build artwork caching, lookup/import, and fallback policies.
+8. Expand artwork providers, managed local caching, and fallback policies.
 9. Validate Icecast and SHOUTcast against real server versions, then expand internet-radio provider/output adapters and end-to-end tests.
 10. Complete authentication, migrations, backup/restore, updater hardening, and
     installation/platform tests before stable 1.0.0.
