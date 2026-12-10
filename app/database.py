@@ -102,6 +102,16 @@ def initialize_database() -> None:
                 updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             )
         """)
+        output_columns = {row["name"] for row in connection.execute("PRAGMA table_info(outputs)").fetchall()}
+        output_migrations = {
+            "transport": "ALTER TABLE outputs ADD COLUMN transport TEXT NOT NULL DEFAULT 'http'",
+            "host": "ALTER TABLE outputs ADD COLUMN host TEXT NOT NULL DEFAULT ''",
+            "port": "ALTER TABLE outputs ADD COLUMN port INTEGER",
+            "append_newline": "ALTER TABLE outputs ADD COLUMN append_newline INTEGER NOT NULL DEFAULT 1",
+        }
+        for column, statement in output_migrations.items():
+            if column not in output_columns:
+                connection.execute(statement)
         connection.execute(
             "CREATE INDEX IF NOT EXISTS idx_outputs_enabled ON outputs(enabled)"
         )
@@ -359,7 +369,7 @@ def get_webhook_input(input_id: str) -> dict[str, Any] | None:
             "FROM inputs WHERE id = ? AND input_type = 'webhook'",
             (input_id,),
         ).fetchone()
-    return {**dict(row), "enabled": bool(row["enabled"])} if row else None
+    return {**dict(row), "enabled": bool(row["enabled"]), "append_newline": bool(row["append_newline"])} if row else None
 
 
 def save_input(item: dict[str, Any]) -> dict[str, Any]:
@@ -451,16 +461,16 @@ def clear_song_history() -> int:
 def list_outputs() -> list[dict[str, Any]]:
     with db_connection() as connection:
         rows = connection.execute(
-            "SELECT id, name, method, url, content_type, payload_template, enabled, created_at, updated_at "
+            "SELECT id, name, method, url, transport, host, port, append_newline, content_type, payload_template, enabled, created_at, updated_at "
             "FROM outputs ORDER BY name COLLATE NOCASE"
         ).fetchall()
-    return [{**dict(row), "enabled": bool(row["enabled"])} for row in rows]
+    return [{**dict(row), "enabled": bool(row["enabled"]), "append_newline": bool(row["append_newline"])} for row in rows]
 
 
 def get_output(output_id: str) -> dict[str, Any] | None:
     with db_connection() as connection:
         row = connection.execute(
-            "SELECT id, name, method, url, content_type, payload_template, enabled, created_at, updated_at "
+            "SELECT id, name, method, url, transport, host, port, append_newline, content_type, payload_template, enabled, created_at, updated_at "
             "FROM outputs WHERE id = ?", (output_id,)
         ).fetchone()
     return {**dict(row), "enabled": bool(row["enabled"])} if row else None
@@ -469,13 +479,15 @@ def get_output(output_id: str) -> dict[str, Any] | None:
 def save_output(item: dict[str, Any]) -> dict[str, Any]:
     with db_connection() as connection:
         connection.execute("""
-            INSERT INTO outputs (id, name, method, url, content_type, payload_template, enabled)
-            VALUES (:id, :name, :method, :url, :content_type, :payload_template, :enabled)
+            INSERT INTO outputs (id, name, method, url, transport, host, port, append_newline, content_type, payload_template, enabled)
+            VALUES (:id, :name, :method, :url, :transport, :host, :port, :append_newline, :content_type, :payload_template, :enabled)
             ON CONFLICT(id) DO UPDATE SET
                 name=excluded.name, method=excluded.method, url=excluded.url,
+                transport=excluded.transport, host=excluded.host, port=excluded.port,
+                append_newline=excluded.append_newline,
                 content_type=excluded.content_type, payload_template=excluded.payload_template,
                 enabled=excluded.enabled, updated_at=CURRENT_TIMESTAMP
-        """, {**item, "enabled": int(bool(item["enabled"]))})
+        """, {**item, "transport": item.get("transport", "http"), "host": item.get("host", ""), "port": item.get("port"), "append_newline": int(bool(item.get("append_newline", True))), "enabled": int(bool(item["enabled"]))})
     return get_output(item["id"]) or item
 
 
