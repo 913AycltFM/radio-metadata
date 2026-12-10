@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import re
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, quote_plus
 
 import httpx
 
@@ -11,7 +11,7 @@ PLACEHOLDER = re.compile(r"\{(artist|title|album|artwork_url|station|duration|pl
 DEFAULT_TEMPLATE = '{"artist":"{artist}","title":"{title}","album":"{album}","artwork_url":"{artwork_url}","station":"{station}","duration":{duration},"played_at":"{played_at}"}'
 
 
-def render_template(template: str, metadata: dict[str, Any], *, url: bool = False, json_mode: bool = False) -> str:
+def render_template(template: str, metadata: dict[str, Any], *, url: bool = False, json_mode: bool = False, form_mode: bool = False) -> str:
     values = {
         "artist": str(metadata.get("artist") or ""),
         "title": str(metadata.get("title") or ""),
@@ -25,6 +25,8 @@ def render_template(template: str, metadata: dict[str, Any], *, url: bool = Fals
         value = str(values[match.group(1)])
         if url:
             return quote(value, safe="")
+        if form_mode:
+            return quote_plus(value, safe="")
         if json_mode and match.group(1) != "duration":
             return json.dumps(value)[1:-1]
         return value
@@ -36,7 +38,7 @@ async def deliver_output(destination: dict[str, Any], metadata: dict[str, Any]) 
     url = render_template(destination["url"], metadata, url=True)
     headers = {"Accept": "application/json, text/plain, */*"}
     content_type = destination.get("content_type") or "application/json"
-    body = render_template(destination.get("payload_template") or DEFAULT_TEMPLATE, metadata, json_mode=content_type == "application/json")
+    body = render_template(destination.get("payload_template") or DEFAULT_TEMPLATE, metadata, json_mode=content_type == "application/json", form_mode=content_type == "application/x-www-form-urlencoded")
     timeout = httpx.Timeout(10.0, connect=5.0)
     try:
         async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
