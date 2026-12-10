@@ -188,6 +188,7 @@ class InputCreate(BaseModel):
     otsav_csv_delimiter: Literal[",", ";", "\\t", "|"] = ","
     otsav_csv_mapping: dict[str, str] = Field(default_factory=lambda: {"artist":"artist", "title":"title"})
     otsav_text_pattern: str = Field(default="", max_length=1000)
+    otsav_timezone: str = Field(default="UTC", min_length=1, max_length=100)
     enabled: bool = True
     poll_interval_seconds: int = Field(default=15, ge=1, le=300)
 
@@ -222,6 +223,10 @@ class InputCreate(BaseModel):
                     raise ValueError("OtsAV TXT pattern is not a valid regular expression.") from exc
                 if not {"artist", "title"}.issubset(compiled.groupindex):
                     raise ValueError("OtsAV TXT pattern must define named groups (?P<artist>...) and (?P<title>...).")
+            try:
+                ZoneInfo(self.otsav_timezone.strip())
+            except ZoneInfoNotFoundError as exc:
+                raise ValueError("Enter a valid IANA timezone for OtsAV log timestamps, such as America/Chicago.") from exc
             if not {"artist", "title"}.issubset(self.otsav_csv_mapping):
                 raise ValueError("OtsAV CSV mapping must define artist and title fields.")
             if any(not str(value).strip() for value in self.otsav_csv_mapping.values()):
@@ -733,7 +738,7 @@ def input_payload(
         "station_shortcode": item.station_shortcode.strip(),
         "station_id": item.station_id.strip(),
         "webhook_secret_hash": webhook_secret_hash,
-        "input_config": json.dumps({"request_method":item.request_method,"response_format":item.response_format,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"icecast_mountpoint":item.icecast_mountpoint.strip(),"radiodj_separator":item.radiodj_separator,"file_path":item.file_path,"file_format":("xml" if item.input_type in {"stationplaylist", "myriadocp", "omniplayer"} else item.file_format),"field_mapping":item.field_mapping,"acrcloud_host":item.acrcloud_host.strip(),"acrcloud_access_key":item.acrcloud_access_key.strip(),"acrcloud_access_secret":item.acrcloud_access_secret,"acrcloud_sample_seconds":item.acrcloud_sample_seconds,"metapub_service_id":item.metapub_service_id.strip(),"metapub_api_key":item.metapub_api_key.strip(),"metapub_timezone":item.metapub_timezone.strip(),"weather_api_key":item.weather_api_key.strip(),"weather_location":item.weather_location.strip(),"weather_latitude":item.weather_latitude,"weather_longitude":item.weather_longitude,"weather_units":item.weather_units,"weather_language":item.weather_language.strip(),"otsav_path":item.otsav_path.strip(),"otsav_format":item.otsav_format,"otsav_csv_has_header":item.otsav_csv_has_header,"otsav_csv_delimiter":item.otsav_csv_delimiter,"otsav_csv_mapping":item.otsav_csv_mapping,"otsav_text_pattern":item.otsav_text_pattern.strip()}),
+        "input_config": json.dumps({"request_method":item.request_method,"response_format":item.response_format,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"icecast_mountpoint":item.icecast_mountpoint.strip(),"radiodj_separator":item.radiodj_separator,"file_path":item.file_path,"file_format":("xml" if item.input_type in {"stationplaylist", "myriadocp", "omniplayer"} else item.file_format),"field_mapping":item.field_mapping,"acrcloud_host":item.acrcloud_host.strip(),"acrcloud_access_key":item.acrcloud_access_key.strip(),"acrcloud_access_secret":item.acrcloud_access_secret,"acrcloud_sample_seconds":item.acrcloud_sample_seconds,"metapub_service_id":item.metapub_service_id.strip(),"metapub_api_key":item.metapub_api_key.strip(),"metapub_timezone":item.metapub_timezone.strip(),"weather_api_key":item.weather_api_key.strip(),"weather_location":item.weather_location.strip(),"weather_latitude":item.weather_latitude,"weather_longitude":item.weather_longitude,"weather_units":item.weather_units,"weather_language":item.weather_language.strip(),"otsav_path":item.otsav_path.strip(),"otsav_format":item.otsav_format,"otsav_csv_has_header":item.otsav_csv_has_header,"otsav_csv_delimiter":item.otsav_csv_delimiter,"otsav_csv_mapping":item.otsav_csv_mapping,"otsav_text_pattern":item.otsav_text_pattern.strip(),"otsav_timezone":item.otsav_timezone.strip()}),
         "enabled": item.enabled,
         "poll_interval_seconds": item.poll_interval_seconds,
     }
@@ -1545,7 +1550,15 @@ async def read_otsav_input(source: dict[str, Any], *, record_history: bool = Tru
             raise ValueError("The latest OtsAV play-log record has no mapped title. Check your CSV columns or TXT pattern.")
         if not artist:
             raise ValueError("The latest OtsAV play-log record has no mapped artist. Check your CSV columns or TXT pattern.")
-        timestamp = _spi_datetime(str(values.get("timestamp") or "").strip())
+        timestamp_value = str(values.get("timestamp") or "").strip()
+        timestamp = None
+        if timestamp_value:
+            try:
+                timestamp = datetime.fromisoformat(timestamp_value.replace("Z", "+00:00"))
+                if timestamp.tzinfo is None or timestamp.utcoffset() is None:
+                    timestamp = timestamp.replace(tzinfo=ZoneInfo(str(config.get("otsav_timezone") or "UTC")))
+            except ValueError:
+                timestamp = None
         received_at = timestamp.isoformat() if timestamp else datetime.now(timezone.utc).isoformat()
         duration_value = values.get("duration")
         duration = None
