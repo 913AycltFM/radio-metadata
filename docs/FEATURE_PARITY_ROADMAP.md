@@ -37,7 +37,7 @@ with every vendor.
 | Feature | Current status |
 |---|---|
 | Generic metadata inputs | AzuraCast, HTTP/HTTPS JSON (GET/POST, Basic/Bearer, headers, nested mapping), RSS/Atom field mapping, newline-delimited JSON over TCP, and local JSON files are implemented with polling and test connection. Vendor-specific automation adapters, retries, SSRF hardening, and production integration tests remain |
-| HTTP/TCP/UDP/Icecast/SHOUTcast metadata outputs | HTTP GET/POST, TCP/UDP, Icecast `/admin/metadata` mount updates with Basic authentication, SHOUTcast `admin.cgi` stream updates, automatic dispatch, test sends, secret-safe API responses, and delivery logs are implemented; real-server interoperability, retry policies, and reliability testing remain |
+| HTTP/TCP/UDP/Icecast/SHOUTcast metadata outputs | HTTP GET/POST, TCP/UDP, Icecast `/admin/metadata` mount updates with Basic authentication and positive response parsing, SHOUTcast `admin.cgi` stream updates, bounded retries for transient failures, automatic dispatch, test sends, secret-safe API responses, and delivery logs are implemented; real-server interoperability and reliability testing remain |
 | Song history and delivery logs | Baseline implemented; retention and failure-path tests remain |
 | RDS/RBDS profile CRUD and preview | Implemented; preview only, no live encoder dispatch |
 | TCP, UDP and serial byte transports | Implemented primitives; no encoder protocol framing |
