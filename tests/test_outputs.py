@@ -89,6 +89,18 @@ class OutputDatabaseTests(unittest.TestCase):
         created = database.save_output(item)
         self.assertEqual(created["id"], "website")
         self.assertTrue(created["enabled"])
+        self.assertEqual(created["transport"], "http")
+        self.assertTrue(created["append_newline"])
+        tcp = database.save_output({
+            "id": "tcp-output", "name": "TCP Output", "method": "POST", "url": "",
+            "transport": "tcp", "host": "127.0.0.1", "port": 5000,
+            "append_newline": True, "content_type": "text/plain",
+            "payload_template": "{artist} - {title}", "enabled": True,
+        })
+        self.assertEqual(tcp["transport"], "tcp")
+        self.assertEqual(tcp["host"], "127.0.0.1")
+        self.assertEqual(tcp["port"], 5000)
+        self.assertTrue(tcp["append_newline"])
         updated = database.save_output(dict(item, name="Updated Website", enabled=False))
         self.assertEqual(updated["name"], "Updated Website")
         self.assertFalse(updated["enabled"])
