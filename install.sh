@@ -84,6 +84,15 @@ if [[ "${EUID}" -ne 0 ]]; then
   echo "This updater must run as root." >&2
   exit 1
 fi
+
+# Run outside the application service cgroup. Restarting the application from
+# a child process inside its own cgroup would kill the updater before it can
+# write the final update status.
+if [[ "${RADIO_METADATA_UPDATE_WORKER:-0}" != "1" ]]; then
+  systemd-run --unit=radio-metadata-update --collect --property=Type=oneshot /usr/bin/env RADIO_METADATA_UPDATE_WORKER=1 /usr/local/sbin/radio-metadata-update
+  exit 0
+fi
+
 exec >>"$LOG" 2>&1
 echo "===== Radio Metadata update started $(date -u +%Y-%m-%dT%H:%M:%SZ) ====="
 
