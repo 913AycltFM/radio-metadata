@@ -54,8 +54,9 @@ class RecurringScheduledMessageTests(unittest.TestCase):
 
     def test_empty_recurrence_days_preserves_one_time_behavior(self):
         self.save(recurrence_days=[])
-        self.assertIsNone(get_active_scheduled_message("main", "2026-12-14T14:30:00+00:00"))
-        self.assertEqual(get_active_scheduled_message("main", "2026-12-07T14:30:00+00:00")["id"], "weekly-promo")
+        self.assertIsNone(get_active_scheduled_message("main", "2026-12-07T13:30:00+00:00"))
+        self.assertEqual(get_active_scheduled_message("main", "2026-12-14T14:30:00+00:00")["id"], "weekly-promo")
+        self.assertIsNone(get_active_scheduled_message("main", "2027-01-04T14:30:00+00:00"))
 
 
 if __name__ == "__main__":
