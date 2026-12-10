@@ -2,7 +2,7 @@
 
 ## Goal
 
-Build Radio Metadata as a station-independent **FM Radio Data System (RDS/RBDS) controller**. The product scope is FM RDS only: playout/automation integrations are metadata sources, and compatible FM RDS encoders are the output target. DAB, internet-radio streaming metadata distribution, and FM audio transmission are out of scope. It must support European RDS and North American Radio Broadcast Data System (RBDS) profiles, with settings stored separately for every station.
+Build a station-independent **FM Radio Data System (RDS/RBDS) controller** as one part of Radio Metadata. This document covers the FM RDS/RBDS workflow only. The application also supports a separate internet-radio metadata workflow; streaming metadata APIs are not RDS and must not be treated as encoder protocols. DAB and FM audio transmission are out of scope. It must support European RDS and North American Radio Broadcast Data System (RBDS) profiles, with settings stored separately for every station.
 
 This document distinguishes implemented groundwork from features that are not yet available. A configured profile or transport primitive does not mean an encoder is currently being controlled.
 
