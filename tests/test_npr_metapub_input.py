@@ -16,7 +16,7 @@ class NPRMetaPubInputTests(unittest.TestCase):
             'id': 'npr-metapub-main',
             'name': 'NPR PRSS MetaPub',
             'input_type': 'nprmetapub',
-            'base_url': 'https://radiodns.prss.org',
+            'base_url': 'https://contentdepot.prss.org',
             'station_shortcode': 'radiodns.prss.org',
             'station_id': 'main_fm',
             'input_config': json.dumps({
@@ -27,7 +27,7 @@ class NPRMetaPubInputTests(unittest.TestCase):
         }
 
     def make_response(self, xml, status=200):
-        return httpx.Response(status, text=xml, headers={'content-type': 'application/xml'}, request=httpx.Request('GET', 'https://radiodns.prss.org/test'))
+        return httpx.Response(status, text=xml, headers={'content-type': 'application/xml'}, request=httpx.Request('GET', 'https://contentdepot.prss.org/test'))
 
     def test_reads_active_programme_event_and_next_event(self):
         now = datetime.now(timezone.utc)
@@ -109,7 +109,7 @@ class NPRMetaPubInputTests(unittest.TestCase):
     def test_input_configuration_requires_key_and_approved_https_host(self):
         base = {
             'name': 'NPR MetaPub', 'input_type': 'nprmetapub',
-            'base_url': 'https://radiodns.prss.org',
+            'base_url': 'https://contentdepot.prss.org',
             'station_shortcode': 'radiodns.prss.org', 'station_id': 'main_fm',
             'metapub_service_id': 'streams', 'metapub_api_key': 'test-key',
             'metapub_timezone': 'America/Chicago',
