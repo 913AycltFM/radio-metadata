@@ -210,7 +210,15 @@ def initialize_database() -> None:
                 "UPDATE rds_outputs SET connection_type = CASE "
                 "WHEN transport = 'serial' THEN 'serial_rs232' ELSE 'ethernet' END"
             )
-        connection.execute("CREATE INDEX IF NOT EXISTS idx_rds_outputs_enabled ON rds_outputs(enabled)")
+        for column, statement in {
+            "station_id": "ALTER TABLE rds_outputs ADD COLUMN station_id TEXT NOT NULL DEFAULT '*'",
+            "protocol": "ALTER TABLE rds_outputs ADD COLUMN protocol TEXT NOT NULL DEFAULT 'uecp'",
+            "site_address": "ALTER TABLE rds_outputs ADD COLUMN site_address INTEGER NOT NULL DEFAULT 0",
+            "encoder_address": "ALTER TABLE rds_outputs ADD COLUMN encoder_address INTEGER NOT NULL DEFAULT 0",
+        }.items():
+            if column not in rds_output_columns:
+                connection.execute(statement)
+        connection.execute("CREATE INDEX IF NOT EXISTS idx_rds_outputs_enabled ON rds_outputs(enabled, station_id)")
 
         connection.execute("""
             CREATE TABLE IF NOT EXISTS output_logs (
@@ -978,14 +986,18 @@ def save_rds_output(item: dict[str, Any]) -> dict[str, Any]:
     with db_connection() as connection:
         connection.execute("""
             INSERT INTO rds_outputs
-                (id, name, connection_type, transport, host, port, serial_port, baud_rate, enabled)
+                (id, name, station_id, protocol, connection_type, transport, host, port,
+                 serial_port, baud_rate, site_address, encoder_address, enabled)
             VALUES
-                (:id, :name, :connection_type, :transport, :host, :port, :serial_port, :baud_rate, :enabled)
+                (:id, :name, :station_id, :protocol, :connection_type, :transport, :host, :port,
+                 :serial_port, :baud_rate, :site_address, :encoder_address, :enabled)
             ON CONFLICT(id) DO UPDATE SET
-                name=excluded.name, connection_type=excluded.connection_type,
-                transport=excluded.transport, host=excluded.host, port=excluded.port,
-                serial_port=excluded.serial_port, baud_rate=excluded.baud_rate,
-                enabled=excluded.enabled, updated_at=CURRENT_TIMESTAMP
+                name=excluded.name, station_id=excluded.station_id, protocol=excluded.protocol,
+                connection_type=excluded.connection_type, transport=excluded.transport,
+                host=excluded.host, port=excluded.port, serial_port=excluded.serial_port,
+                baud_rate=excluded.baud_rate, site_address=excluded.site_address,
+                encoder_address=excluded.encoder_address, enabled=excluded.enabled,
+                updated_at=CURRENT_TIMESTAMP
         """, {**item, "enabled": int(bool(item["enabled"]))})
     return get_rds_output(item["id"]) or item
 
