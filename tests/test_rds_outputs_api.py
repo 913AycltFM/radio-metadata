@@ -1,0 +1,32 @@
+import unittest
+from unittest.mock import patch
+
+from fastapi import HTTPException
+from app import main
+
+
+class RDSOutputAPITests(unittest.IsolatedAsyncioTestCase):
+    async def test_requires_host_and_port_for_tcp(self):
+        with self.assertRaises(Exception):
+            main.RDSOutput(name="Encoder", transport="tcp")
+
+    async def test_serial_requires_device_path(self):
+        with self.assertRaises(Exception):
+            main.RDSOutput(name="Encoder", transport="serial")
+
+    async def test_create_generates_unique_id(self):
+        item = main.RDSOutput(name="Studio Encoder", transport="tcp", host="127.0.0.1", port=10001)
+        with patch.object(main, "get_rds_output", return_value=None), patch.object(main, "save_rds_output", side_effect=lambda p: p):
+            result = await main.create_rds_output(item)
+        self.assertEqual(result["output"]["id"], "studio-encoder")
+        self.assertEqual(result["output"]["transport"], "tcp")
+
+    async def test_delete_missing_output_returns_404(self):
+        with patch.object(main, "delete_rds_output", return_value=False):
+            with self.assertRaises(HTTPException) as raised:
+                await main.remove_rds_output("missing")
+        self.assertEqual(raised.exception.status_code, 404)
+
+
+if __name__ == "__main__":
+    unittest.main()
