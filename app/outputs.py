@@ -36,6 +36,45 @@ def render_template(template: str, metadata: dict[str, Any], *, url: bool = Fals
     return PLACEHOLDER.sub(replace, template)
 
 
+async def check_streaming_server(destination: dict[str, Any]) -> dict[str, Any]:
+    """Check the public HTTP listener without authenticating or changing metadata."""
+    transport = str(destination.get("transport") or "").lower()
+    if transport not in {"icecast", "shoutcast"}:
+        return {"success": False, "reachable": False, "status_code": None,
+                "message": "Connection checks are available only for Icecast and SHOUTcast outputs."}
+    base_url = str(destination.get("url") or "").rstrip("/")
+    if not base_url:
+        return {"success": False, "reachable": False, "status_code": None,
+                "message": "Streaming-server URL is not configured."}
+    try:
+        async with httpx.AsyncClient(
+            timeout=httpx.Timeout(8.0, connect=4.0), follow_redirects=False
+        ) as client:
+            response = await client.get(base_url, headers={"Accept": "text/html,application/xml"})
+        status = response.status_code
+        if status < 500:
+            if status in {401, 403}:
+                message = (
+                    f"Server is reachable (HTTP {status}) and requires authorization. "
+                    "This safe check does not verify credentials or send metadata."
+                )
+            else:
+                message = (
+                    f"Server responded with HTTP {status}. Network reachability is confirmed; "
+                    "admin credentials, mount permissions, and metadata updates are not tested."
+                )
+            return {"success": True, "reachable": True, "status_code": status, "message": message}
+        return {
+            "success": False, "reachable": True, "status_code": status,
+            "message": f"Server is reachable but returned HTTP {status}; check the streaming service or reverse proxy.",
+        }
+    except httpx.HTTPError:
+        return {
+            "success": False, "reachable": False, "status_code": None,
+            "message": "Could not reach the streaming server. Check the URL, DNS, firewall, port, and TLS certificate.",
+        }
+
+
 async def deliver_output(destination: dict[str, Any], metadata: dict[str, Any]) -> dict[str, Any]:
     transport = str(destination.get("transport") or "http").lower()
     body_template = destination.get("payload_template") or DEFAULT_TEMPLATE
