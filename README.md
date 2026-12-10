@@ -24,6 +24,7 @@ Playout and automation systems can provide metadata to either workflow. FM encod
 - Background polling, current now-playing metadata, DJ status, listener count, and next track.
 - Automatic SQLite song-history capture when an observed track changes.
 - Input enable/disable, edit, and delete controls.
+- Test an AzuraCast connection from the input form before saving; the test does not create an input or add a song-history entry.
 - Configurable HTTP GET and POST output destinations, persisted in SQLite.
 - Automatic output delivery on observed track changes and manual test sends.
 - Persistent output delivery logs.
@@ -67,6 +68,7 @@ The first-run configuration is station-neutral; no station is preconfigured. Add
 - `GET /api/health` — application health and version.
 - `GET /api/inputs` — list configured inputs.
 - `POST /api/inputs` — add an AzuraCast input.
+- `POST /api/inputs/test` — test an AzuraCast connection without saving it.
 - `PUT /api/inputs/{input_id}` — update an input.
 - `DELETE /api/inputs/{input_id}` — delete an input.
 - `GET /api/input-schedules` — list weekly input schedules.
