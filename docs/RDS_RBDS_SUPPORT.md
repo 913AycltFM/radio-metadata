@@ -14,7 +14,9 @@ This document distinguishes implemented groundwork from features that are not ye
 - UECP data-link frame encoding and decoding are implemented in `app/rds/uecp.py`, including address packing, sequence counter, message-length validation, CRC-16, and reserved-byte stuffing.
 - UECP message builders in `app/rds/mec.py` now construct Program Service (MEC 0x02) and RadioText (MEC 0x0A) elements, including data-set/PSN addressing, PS padding, RT buffer-control fields, and buffer clearing. These builders currently restrict text to printable ASCII; extended RDS character tables are not implemented.
 - `build_message_field` joins complete MEC elements while enforcing the 255-byte UECP message-field limit. Unit tests cover PS, RT, validation, and message-field construction.
-- Encoder configuration UI, live metadata dispatch to RDS outputs, encoder acknowledgements, capability discovery, and RDS delivery history are **not implemented yet**.
+- Initial station-bound UECP PS and RadioText live dispatch over TCP, UDP, and serial is implemented with delivery logs; physical encoder verification remains outstanding.
+- RT+ title/artist tagging preview is implemented using the RT+ AID and character-position model. The preview is exposed at `POST /api/rds/{station_id}/rtplus/preview` and reports fields that cannot be tagged after the 64-character RadioText limit.
+- RT+ ODA group 3A identification, application-group bit encoding, and live RT+ transmission are **not implemented yet**. The preview must not be mistaken for transmitted RT+.
 - No encoder has been tested against real hardware. The current preview explicitly reports that no encoder is connected.
 
 ## Protocol direction: UECP first
@@ -97,7 +99,7 @@ Secrets such as encoder passwords must not be returned by list/read APIs after s
 1. Define and test regional RDS/RBDS field models and validation.
 2. Add persistent per-station RDS profiles and dashboard configuration.
 3. Add a read-only preview/simulator for PS, PTY, RT and RT+ output.
-4. Implement UECP frame encoding/decoding and protocol message builders with independent test vectors. **Frame encoding/decoding and initial PS/RT MEC builders are implemented and unit-tested.**
+4. Implement UECP frame encoding/decoding and protocol message builders with independent test vectors. **Frame encoding/decoding, initial PS/RT MEC builders, and RT+ title/artist tagging preview are implemented and unit-tested. RT+ ODA group encoding and live transmission remain open.**
 5. Connect UECP to the TCP, UDP, and serial transports and add encoder configuration.
 6. Add capability discovery, delivery logs, bounded retries, and health status.
 7. Add additional vendor and software encoder adapters based on documented interfaces.
