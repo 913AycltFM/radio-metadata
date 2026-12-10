@@ -1325,6 +1325,8 @@ async def read_npr_metapub_input(client: httpx.AsyncClient, source: dict[str, An
     return result
 
 async def read_station(client: httpx.AsyncClient, source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
+    if source.get("input_type") == "nprmetapub":
+        return await read_npr_metapub_input(client, source, record_history=record_history)
     if source.get("input_type") == "nprcomposer":
         return await read_npr_composer_input(client, source, record_history=record_history)
     if source.get("input_type") == "radiodj":
@@ -1382,7 +1384,7 @@ async def poll_sources(due_only: bool = False) -> list[dict[str, Any]]:
     global latest_stations, last_polled
     async with poll_lock:
         all_enabled_inputs = [item for item in list_inputs() if item["enabled"]]
-        sources = [item for item in all_enabled_inputs if item["input_type"] in {"azuracast", "http", "rss", "tcp", "file", "stationplaylist", "myriadocp", "icecast", "radiodj", "nprcomposer"}]
+        sources = [item for item in all_enabled_inputs if item["input_type"] in {"azuracast", "http", "rss", "tcp", "file", "stationplaylist", "myriadocp", "icecast", "radiodj", "nprcomposer", "nprmetapub"}]
         active_ids = {item["id"] for item in all_enabled_inputs}
         latest_by_id = {item["id"]: item for item in latest_stations if item["id"] in active_ids}
         now = asyncio.get_running_loop().time()
@@ -1800,7 +1802,7 @@ async def run_input_connection_test(source: dict[str, Any]) -> dict[str, Any]:
         "success": bool(result.get("online")),
         "online": bool(result.get("online")),
         "input": summary,
-        "metadata": {key: result.get(key) for key in ("artist", "title", "album", "art", "is_live", "dj", "listeners", "next_title", "program_name", "program_format")},
+        "metadata": {key: result.get(key) for key in ("artist", "title", "album", "art", "is_live", "dj", "listeners", "next_title", "program_name", "program_format", "program_id", "description")},
         "checked_at": result.get("received_at"),
         "message": "Connection successful; station metadata was received." if result.get("online") else "The API responded, but the station reports that it is offline.",
     }
