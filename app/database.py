@@ -285,6 +285,13 @@ def initialize_database() -> None:
                 updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             )
         """)
+        input_schedule_columns = {row["name"] for row in connection.execute("PRAGMA table_info(input_schedules)").fetchall()}
+        for column, statement in {
+            "included_dates_json": "ALTER TABLE input_schedules ADD COLUMN included_dates_json TEXT NOT NULL DEFAULT '[]'",
+            "excluded_dates_json": "ALTER TABLE input_schedules ADD COLUMN excluded_dates_json TEXT NOT NULL DEFAULT '[]'",
+        }.items():
+            if column not in input_schedule_columns:
+                connection.execute(statement)
         connection.execute("CREATE INDEX IF NOT EXISTS idx_input_schedules_station ON input_schedules(station_id, enabled, priority)")
 
         connection.execute("""
@@ -851,6 +858,8 @@ def list_input_schedules(station_id: str | None = None) -> list[dict[str, Any]]:
     for row in rows:
         item = dict(row)
         item["days"] = json.loads(item.pop("days_json"))
+        item["included_dates"] = json.loads(item.pop("included_dates_json", "[]"))
+        item["excluded_dates"] = json.loads(item.pop("excluded_dates_json", "[]"))
         item["enabled"] = bool(item["enabled"])
         result.append(item)
     return result
@@ -865,18 +874,23 @@ def save_input_schedule(item: dict[str, Any]) -> dict[str, Any]:
     with db_connection() as connection:
         connection.execute("""
             INSERT INTO input_schedules
-                (id, station_id, input_id, days_json, start_time, end_time, timezone, priority, enabled)
+                (id, station_id, input_id, days_json, included_dates_json, excluded_dates_json,
+                 start_time, end_time, timezone, priority, enabled)
             VALUES
-                (:id, :station_id, :input_id, :days_json, :start_time, :end_time, :timezone, :priority, :enabled)
+                (:id, :station_id, :input_id, :days_json, :included_dates_json, :excluded_dates_json,
+                 :start_time, :end_time, :timezone, :priority, :enabled)
             ON CONFLICT(id) DO UPDATE SET
                 station_id=excluded.station_id, input_id=excluded.input_id,
-                days_json=excluded.days_json, start_time=excluded.start_time,
+                days_json=excluded.days_json, included_dates_json=excluded.included_dates_json,
+                excluded_dates_json=excluded.excluded_dates_json, start_time=excluded.start_time,
                 end_time=excluded.end_time, timezone=excluded.timezone,
                 priority=excluded.priority, enabled=excluded.enabled,
                 updated_at=CURRENT_TIMESTAMP
         """, {
             **item,
             "days_json": json.dumps(sorted(set(item.get("days", [])))),
+            "included_dates_json": json.dumps(sorted(set(item.get("included_dates", [])))),
+            "excluded_dates_json": json.dumps(sorted(set(item.get("excluded_dates", [])))),
             "enabled": int(bool(item["enabled"])),
         })
     return get_input_schedule(item["id"]) or item
