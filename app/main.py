@@ -1783,7 +1783,7 @@ def _playoutone_duration(value: Any) -> int | None:
     if not raw:
         return None
     try:
-        if re.fullmatch(r"\\d{1,2}:\\d{2}:\\d{2}", raw):
+        if re.fullmatch(r"\d{1,2}:\d{2}:\d{2}", raw):
             hours, minutes, seconds = (int(part) for part in raw.split(":"))
             total = hours * 3600 + minutes * 60 + seconds
         else:
