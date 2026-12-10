@@ -159,7 +159,7 @@ class LetsEncryptRequest(BaseModel):
 
 class InputCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "acrcloud", "icecast"] = "azuracast"
+    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "acrcloud", "icecast", "radiodj"] = "azuracast"
     base_url: HttpUrl | None = None
     request_method: Literal["GET", "POST"] = "GET"
     response_format: Literal["json", "xml"] = "json"
@@ -179,6 +179,7 @@ class InputCreate(BaseModel):
     acrcloud_sample_seconds: int = Field(default=10, ge=8, le=15)
     audio_url: HttpUrl | None = None
     icecast_mountpoint: str = Field(default="", max_length=255)
+    radiodj_separator: str = Field(default=" - ", min_length=1, max_length=30)
     station_shortcode: str = Field(default="", max_length=120)
     station_id: str = Field(default="", max_length=120)
     enabled: bool = True
@@ -198,6 +199,11 @@ class InputCreate(BaseModel):
                 raise ValueError("Enter both ACRCloud credentials, or leave both blank to keep saved credentials when editing.")
             if self.poll_interval_seconds < 30:
                 raise ValueError("ACRCloud polling must be at least 30 seconds to limit recognition requests.")
+        elif self.input_type == "radiodj":
+            if not self.file_path.strip() or not Path(self.file_path).is_absolute():
+                raise ValueError("RadioDJ inputs require an absolute path to the Now Playing Info plugin text-export file.")
+            if "\\n" in self.radiodj_separator or "\\r" in self.radiodj_separator:
+                raise ValueError("RadioDJ artist/title separator cannot contain a line break.")
         elif self.input_type == "icecast":
             if self.base_url is None or self.base_url.scheme not in {"http", "https"}:
                 raise ValueError("Icecast inputs require the HTTP or HTTPS status-json.xsl URL.")
@@ -673,11 +679,11 @@ def input_payload(
         "id": safe_id,
         "name": item.name.strip(),
         "input_type": item.input_type,
-        "base_url": (f"tcp://{item.tcp_host.strip()}:{item.tcp_port}" if item.input_type == "tcp" else item.file_path.strip() if item.input_type in {"file", "stationplaylist"} else str(item.audio_url).rstrip("/") if item.input_type == "acrcloud" and item.audio_url else str(item.base_url).rstrip("/") if item.base_url else ""),
+        "base_url": (f"tcp://{item.tcp_host.strip()}:{item.tcp_port}" if item.input_type == "tcp" else item.file_path.strip() if item.input_type in {"file", "stationplaylist", "radiodj"} else str(item.audio_url).rstrip("/") if item.input_type == "acrcloud" and item.audio_url else str(item.base_url).rstrip("/") if item.base_url else ""),
         "station_shortcode": item.station_shortcode.strip(),
         "station_id": item.station_id.strip(),
         "webhook_secret_hash": webhook_secret_hash,
-        "input_config": json.dumps({"request_method":item.request_method,"response_format":item.response_format,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"icecast_mountpoint":item.icecast_mountpoint.strip(),"file_path":item.file_path,"file_format":("xml" if item.input_type == "stationplaylist" else item.file_format),"field_mapping":item.field_mapping,"acrcloud_host":item.acrcloud_host.strip(),"acrcloud_access_key":item.acrcloud_access_key.strip(),"acrcloud_access_secret":item.acrcloud_access_secret,"acrcloud_sample_seconds":item.acrcloud_sample_seconds}),
+        "input_config": json.dumps({"request_method":item.request_method,"response_format":item.response_format,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"icecast_mountpoint":item.icecast_mountpoint.strip(),"radiodj_separator":item.radiodj_separator,"file_path":item.file_path,"file_format":("xml" if item.input_type == "stationplaylist" else item.file_format),"field_mapping":item.field_mapping,"acrcloud_host":item.acrcloud_host.strip(),"acrcloud_access_key":item.acrcloud_access_key.strip(),"acrcloud_access_secret":item.acrcloud_access_secret,"acrcloud_sample_seconds":item.acrcloud_sample_seconds}),
         "enabled": item.enabled,
         "poll_interval_seconds": item.poll_interval_seconds,
     }
@@ -990,6 +996,38 @@ async def read_file_input(source: dict[str, Any], *, record_history: bool = True
     return result
 
 
+async def read_radiodj_input(source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
+    """Read the plain-text file exported by RadioDJ's Now Playing Info plugin."""
+    config = json.loads(source.get("input_config") or "{}")
+    path = str(config.get("file_path") or source.get("base_url") or "")
+    separator = str(config.get("radiodj_separator") or " - ")
+    result = {"id": source["id"], "name": source["name"], "shortcode": source["id"], "input_type": "radiodj", "online": False}
+    try:
+        if not path or not Path(path).is_absolute():
+            raise ValueError("An absolute RadioDJ now-playing text file path is required.")
+        content = await asyncio.to_thread(Path(path).read_bytes)
+        if len(content) > 65536:
+            raise ValueError("RadioDJ now-playing text file exceeds 64 KiB.")
+        exported_title = content.decode("utf-8-sig").strip().splitlines()
+        if not exported_title or not exported_title[0].strip():
+            raise ValueError("RadioDJ now-playing text file is empty.")
+        line = exported_title[0].strip()
+        artist, title = "", line
+        if separator and separator in line:
+            artist, title = (part.strip() for part in line.split(separator, 1))
+        if not title:
+            raise ValueError("RadioDJ export did not contain a track title.")
+        result.update({
+            "online": True, "title": title, "artist": artist,
+            "received_at": datetime.now(timezone.utc).isoformat(),
+        })
+        if record_history:
+            result["metadata_changed"] = record_now_playing(result, result["received_at"])
+    except (OSError, UnicodeDecodeError, ValueError, TypeError, json.JSONDecodeError) as exc:
+        result["error"] = str(exc)
+    return result
+
+
 async def read_icecast_input(client: httpx.AsyncClient, source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
     config = json.loads(source.get("input_config") or "{}")
     mountpoint = str(config.get("icecast_mountpoint") or "").strip()
@@ -1047,6 +1085,8 @@ async def read_icecast_input(client: httpx.AsyncClient, source: dict[str, Any], 
 
 
 async def read_station(client: httpx.AsyncClient, source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
+    if source.get("input_type") == "radiodj":
+        return await read_radiodj_input(source, record_history=record_history)
     if source.get("input_type") == "icecast":
         return await read_icecast_input(client, source, record_history=record_history)
     if source.get("input_type") == "acrcloud":
@@ -1100,7 +1140,7 @@ async def poll_sources(due_only: bool = False) -> list[dict[str, Any]]:
     global latest_stations, last_polled
     async with poll_lock:
         all_enabled_inputs = [item for item in list_inputs() if item["enabled"]]
-        sources = [item for item in all_enabled_inputs if item["input_type"] in {"azuracast", "http", "rss", "tcp", "file", "stationplaylist", "icecast"}]
+        sources = [item for item in all_enabled_inputs if item["input_type"] in {"azuracast", "http", "rss", "tcp", "file", "stationplaylist", "icecast", "radiodj"}]
         active_ids = {item["id"] for item in all_enabled_inputs}
         latest_by_id = {item["id"]: item for item in latest_stations if item["id"] in active_ids}
         now = asyncio.get_running_loop().time()
