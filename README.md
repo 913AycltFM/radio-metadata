@@ -15,6 +15,7 @@ An independent, open-source radio metadata platform for Linux radio stations. It
 - Input enable/disable, edit, and delete controls.
 - Configurable HTTP GET and POST output destinations, persisted in SQLite.
 - Automatic output delivery when a new track is observed, plus manual test sends.
+- Persistent output delivery logs with HTTP status, result, destination, and track details.
 - Metadata placeholders for artist, title, album, artwork, station, duration, and observed time.
 - JSON-safe template rendering and URL-encoded GET placeholders.
 - Linux systemd installer and persistent database storage.
@@ -75,6 +76,7 @@ sudo systemctl restart radio-metadata
 - `DELETE /api/outputs/{output_id}` — delete a destination.
 - `POST /api/outputs/{output_id}/test` — send a test using current metadata or sample data.
 - `GET /api/stations` — latest station metadata and connection status.
+- `GET /api/logs` — recent output delivery attempts, filterable by output ID.
 - `GET /api/history` — most recent 50 history entries.
 - `GET /api/history?limit=100` — up to 500 entries.
 - `GET /api/history?station_id=main` — history for one input ID.
