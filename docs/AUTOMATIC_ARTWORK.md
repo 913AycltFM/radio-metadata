@@ -36,3 +36,18 @@ Automatic lookup checks Apple iTunes Search first, including exact album-level f
 ## Manual artwork
 
 The Artwork Library remains available for station-specific or global rules. Its manual match takes precedence over automatic lookup, and existing input artwork is preserved.
+
+
+## Managed Artwork Library
+
+The dashboard Artwork Library supports direct JPEG, PNG, GIF, and WebP uploads (8 MB maximum), external HTTP/HTTPS image URLs, station-specific or global rules, artist and album matching, exact or contains matching, priority, and a replace-existing option. Uploaded files are stored under the application's persistent data directory and served from `/artwork/{filename}`.
+
+The library page includes text search across entry name, station, artist, and album, plus enabled/disabled filters. Duplicate match groups are identified by station, match mode, and normalized artist/album criteria; duplicate warnings are informational and do not automatically delete or merge entries.
+
+### JSON backup and restore
+
+- `GET /api/artwork/export` returns a versioned JSON document containing the library entries.
+- `POST /api/artwork/import` accepts that document (or an object with an `entries` array), validates each row, adds up to 500 entries per request, skips IDs that already exist, and reports invalid rows without silently replacing existing records.
+- `GET /api/artwork/duplicates` returns groups with identical normalized match criteria.
+
+Exports include image URLs, not the binary image files themselves. If an entry references an image uploaded to this installation, back up the persistent artwork folder separately when moving the application to another server.
