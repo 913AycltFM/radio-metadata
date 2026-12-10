@@ -141,7 +141,7 @@ python -m unittest discover -s tests -v
 
 ## Roadmap
 
-Next modules include metadata merge and source priority, StationPlaylist integration, data transformations, message and input scheduling, artwork management, live overrides, RadioText+, and delivery logs.
+Next modules include metadata merge and source priority, StationPlaylist integration, data transformations, message and input scheduling, artwork management, live overrides, RadioText+, and universal RDS/RBDS support. The RDS/RBDS implementation plan is documented in [docs/RDS_RBDS_SUPPORT.md](docs/RDS_RBDS_SUPPORT.md).
 
 ## Security
 
