@@ -1101,7 +1101,7 @@ async def https_status(domain: str = Query(min_length=4, max_length=253)) -> dic
     try:
         result = subprocess.run(
             ["sudo", "-n", str(HTTPS_HELPER), "status", normalized],
-            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=15, check=False,
+            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=45, check=False,
         )
         if result.returncode != 0:
             return {"available": True, "configured": False, "message": (result.stderr or result.stdout or "Unable to read certificate status.").strip()[-500:]}
@@ -1118,7 +1118,7 @@ async def enable_https(item: LetsEncryptRequest) -> dict[str, Any]:
     try:
         result = subprocess.run(
             ["sudo", "-n", str(HTTPS_HELPER), "enable", item.domain, item.email],
-            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=300, check=False,
+            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=720, check=False,
         )
     except subprocess.TimeoutExpired as exc:
         raise HTTPException(status_code=504, detail="Let's Encrypt setup timed out. Check the server logs and certificate status before retrying.") from exc
