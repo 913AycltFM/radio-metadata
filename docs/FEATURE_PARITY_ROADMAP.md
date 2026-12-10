@@ -36,7 +36,7 @@ with every vendor.
 
 | Feature | Current status |
 |---|---|
-| AzuraCast input | Alpha implementation; production integration testing remains |
+| AzuraCast input | Alpha polling and CRUD; non-persistent connection test and dashboard test action added; authentication, broader health telemetry, retries, and production integration testing remain |
 | HTTP GET/POST outputs | Alpha implementation; real-destination and reliability testing remains |
 | Song history and delivery logs | Baseline implemented; retention and failure-path tests remain |
 | RDS/RBDS profile CRUD and preview | Implemented; preview only, no live encoder dispatch |
