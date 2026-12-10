@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from app.outputs import deliver_output
+from app.outputs import check_streaming_server, deliver_output
 
 
 class FakeResponse:
@@ -35,6 +35,39 @@ class StreamingServerOutputTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         FakeClient.calls = []
         FakeClient.responses = []
+
+    async def test_connection_check_confirms_reachability_without_sending_credentials(self):
+        FakeClient.responses = [FakeResponse(401, "Unauthorized")]
+        with patch("app.outputs.httpx.AsyncClient", FakeClient):
+            result = await check_streaming_server({
+                "transport": "icecast", "url": "https://radio.example:8443",
+                "server_username": "admin", "server_password": "secret",
+                "mount": "/live.mp3",
+            })
+        self.assertTrue(result["success"])
+        self.assertTrue(result["reachable"])
+        self.assertEqual(result["status_code"], 401)
+        self.assertIn("does not verify credentials", result["message"])
+        url, kwargs = FakeClient.calls[0]
+        self.assertEqual(url, "https://radio.example:8443")
+        self.assertNotIn("auth", kwargs)
+        self.assertNotIn("params", kwargs)
+
+    async def test_connection_check_reports_server_errors_as_reachable_but_unhealthy(self):
+        FakeClient.responses = [FakeResponse(503, "Unavailable")]
+        with patch("app.outputs.httpx.AsyncClient", FakeClient):
+            result = await check_streaming_server({
+                "transport": "shoutcast", "url": "https://radio.example",
+                "server_password": "secret", "stream_id": 1,
+            })
+        self.assertFalse(result["success"])
+        self.assertTrue(result["reachable"])
+        self.assertEqual(result["status_code"], 503)
+
+    async def test_connection_check_rejects_non_streaming_transport(self):
+        result = await check_streaming_server({"transport": "http", "url": "https://example.com"})
+        self.assertFalse(result["success"])
+        self.assertFalse(result["reachable"])
 
     async def test_icecast_uses_mount_metadata_endpoint_and_basic_auth(self):
         with patch("app.outputs.httpx.AsyncClient", FakeClient):
