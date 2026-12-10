@@ -75,6 +75,46 @@ class ArtworkLookupTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["artwork_source"], "iTunes Album Search")
         self.assertEqual(save.call_args.args[0]["source"], "iTunes Album Search")
 
+    async def test_configured_fallback_is_used_when_song_and_album_do_not_match(self):
+        async def handler(request):
+            return httpx.Response(200, json={"results": []})
+
+        client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        with patch("app.metadata.artwork_lookup.get_artwork_cache", return_value=None), patch(
+            "app.metadata.artwork_lookup.save_artwork_cache"
+        ):
+            result = await lookup_artwork({
+                "artist": "Unknown Artist", "title": "Unknown Song", "album": "", "art": "",
+            }, client, fallback_url="https://example.com/station-default.jpg")
+        await client.aclose()
+        self.assertEqual(result["art"], "https://example.com/station-default.jpg")
+        self.assertEqual(result["artwork_source"], "Configured fallback")
+
+    async def test_configured_fallback_is_used_for_cached_negative_result(self):
+        cached = {"artwork_url": "", "expires_at": "2999-01-01T00:00:00+00:00"}
+        with patch("app.metadata.artwork_lookup.get_artwork_cache", return_value=cached), patch(
+            "app.metadata.artwork_lookup.save_artwork_cache"
+        ):
+            result = await lookup_artwork({
+                "artist": "Unknown Artist", "title": "Unknown Song", "art": "",
+            }, fallback_url="https://example.com/default.jpg")
+        self.assertEqual(result["art"], "https://example.com/default.jpg")
+        self.assertEqual(result["artwork_source"], "Configured fallback")
+
+    async def test_invalid_fallback_url_is_ignored(self):
+        async def handler(request):
+            return httpx.Response(200, json={"results": []})
+
+        client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        with patch("app.metadata.artwork_lookup.get_artwork_cache", return_value=None), patch(
+            "app.metadata.artwork_lookup.save_artwork_cache"
+        ):
+            result = await lookup_artwork({
+                "artist": "Unknown Artist", "title": "Unknown Song", "art": "",
+            }, client, fallback_url="http://example.com/default.jpg")
+        await client.aclose()
+        self.assertNotIn("art", result)
+
     async def test_existing_artwork_is_never_replaced(self):
         with patch("app.metadata.artwork_lookup.get_artwork_cache") as cache:
             result = await lookup_artwork({
