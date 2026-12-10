@@ -39,6 +39,27 @@ class DataRuleTests(unittest.TestCase):
         self.assertTrue(accepted)
         self.assertEqual(result["title"], "Clean Ver")
 
+    def test_minimum_duration_filter(self):
+        rules = [{"id": "min-duration", "station_id": "*", "field": "duration", "action": "drop_if_less_than", "value": "30", "priority": 1}]
+        _, accepted_short, applied = apply_data_rules({"title": "Jingle", "duration": 12}, rules, "main")
+        _, accepted_long, _ = apply_data_rules({"title": "Song", "duration": 180}, rules, "main")
+        self.assertFalse(accepted_short)
+        self.assertEqual(applied, ["min-duration"])
+        self.assertTrue(accepted_long)
+
+    def test_asset_type_allow_list_is_case_insensitive(self):
+        rules = [{"id": "music-only", "station_id": "*", "field": "asset_type", "action": "drop_if_not_in", "value": "music, song", "priority": 1}]
+        _, accepted_music, _ = apply_data_rules({"title": "Song", "asset_type": "MUSIC"}, rules, "main")
+        _, accepted_sweeper, applied = apply_data_rules({"title": "Sweeper", "asset_type": "sweeper"}, rules, "main")
+        self.assertTrue(accepted_music)
+        self.assertFalse(accepted_sweeper)
+        self.assertEqual(applied, ["music-only"])
+
+    def test_missing_duration_does_not_trigger_minimum_filter(self):
+        rules = [{"id": "min-duration", "station_id": "*", "field": "duration", "action": "drop_if_less_than", "value": "30", "priority": 1}]
+        _, accepted, _ = apply_data_rules({"title": "Song"}, rules, "main")
+        self.assertTrue(accepted)
+
 
 if __name__ == "__main__":
     unittest.main()
