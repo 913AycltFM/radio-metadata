@@ -469,28 +469,35 @@ class DataRulePreview(BaseModel):
 
 class OutputCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
+    transport: Literal["http", "tcp", "udp"] = "http"
     method: Literal["GET", "POST"] = "POST"
-    url: str = Field(min_length=8, max_length=2048)
+    url: str = Field(default="", max_length=2048)
+    host: str = Field(default="", max_length=253)
+    port: int | None = Field(default=None, ge=1, le=65535)
+    append_newline: bool = True
     content_type: Literal["application/json", "text/plain", "application/x-www-form-urlencoded"] = "application/json"
     payload_template: str = Field(default=DEFAULT_TEMPLATE, max_length=20000)
     enabled: bool = True
 
-    @field_validator("url")
-    @classmethod
-    def validate_url(cls, value: str) -> str:
-        parsed = urlsplit(value)
-        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
-            raise ValueError("Output URL must be an absolute HTTP or HTTPS URL")
-        if parsed.username or parsed.password:
-            raise ValueError("Do not put credentials in the URL")
-        return value.strip()
+    @model_validator(mode="after")
+    def validate_destination(self) -> "OutputCreate":
+        if self.transport == "http":
+            parsed = urlsplit(self.url)
+            if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+                raise ValueError("HTTP output URL must be an absolute HTTP or HTTPS URL.")
+            if parsed.username or parsed.password:
+                raise ValueError("Do not put credentials in the URL.")
+        elif not self.host.strip() or self.port is None:
+            raise ValueError("TCP and UDP outputs require a host and port.")
+        return self
 
 
 def output_payload(item: OutputCreate, output_id: str | None = None) -> dict[str, Any]:
     safe_id = output_id or re.sub(r"[^a-z0-9]+", "-", item.name.lower()).strip("-") or str(uuid4())
     return {
-        "id": safe_id, "name": item.name.strip(), "method": item.method,
-        "url": item.url,
+        "id": safe_id, "name": item.name.strip(), "transport": item.transport,
+        "method": item.method, "url": item.url.strip(), "host": item.host.strip(),
+        "port": item.port, "append_newline": item.append_newline,
         "content_type": item.content_type, "payload_template": item.payload_template,
         "enabled": item.enabled,
     }
