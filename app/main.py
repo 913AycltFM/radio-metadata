@@ -1099,7 +1099,10 @@ async def read_playitlive_input(source: dict[str, Any], *, record_history: bool 
     try:
         if not path or not Path(path).is_absolute():
             raise ValueError("An absolute PlayIt Live Now Playing text-file path is required.")
-        content = await asyncio.to_thread(Path(path).read_bytes)
+        source_file = Path(path)
+        if not source_file.is_file():
+            raise ValueError(f"PlayIt Live Now Playing file was not found: {path}")
+        content = await asyncio.to_thread(source_file.read_bytes)
         if len(content) > 65536:
             raise ValueError("PlayIt Live Now Playing file exceeds 64 KiB.")
         lines = content.decode("utf-8-sig").strip().splitlines()
@@ -2119,7 +2122,7 @@ async def run_input_connection_test(source: dict[str, Any]) -> dict[str, Any]:
         "success": bool(result.get("online")),
         "online": bool(result.get("online")),
         "input": summary,
-        "metadata": {key: result.get(key) for key in ("artist", "title", "album", "art", "is_live", "dj", "listeners", "next_title", "program_name", "program_format", "program_id", "description", "temperature", "weather_condition", "humidity", "wind_speed", "weather_location")},
+        "metadata": {key: result.get(key) for key in ("artist", "title", "album", "art", "is_live", "dj", "listeners", "next_title", "program_name", "program_format", "program_id", "description", "genre", "asset_type", "duration", "temperature", "weather_condition", "humidity", "wind_speed", "weather_location")},
         "checked_at": result.get("received_at"),
         "message": "Connection successful; station metadata was received." if result.get("online") else "The API responded, but the station reports that it is offline.",
     }
