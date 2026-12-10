@@ -37,6 +37,19 @@ class MetadataMergeTests(unittest.TestCase):
         self.assertEqual(merged["artist"], "Station ID")
         self.assertEqual(merged["field_sources"]["artist"], "fallback")
 
+    def test_npr_program_details_survive_merge(self):
+        merged = merge_metadata([
+            {
+                "id": "npr", "artist": "Performer", "title": "Track",
+                "program_name": "Morning Classical", "program_format": "Classical",
+                "program_id": "program-1",
+            },
+            {"id": "automation", "artist": "Performer", "title": "Track"},
+        ])
+        self.assertEqual(merged["program_name"], "Morning Classical")
+        self.assertEqual(merged["program_format"], "Classical")
+        self.assertEqual(merged["program_id"], "program-1")
+
     def test_unknown_priority_source_is_skipped(self):
         merged = merge_metadata(
             [{"id": "one", "title": "Song One"}],
