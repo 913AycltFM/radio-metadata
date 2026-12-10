@@ -495,6 +495,18 @@ def get_radioboss_input(input_id: str) -> dict[str, Any] | None:
     return item
 
 
+def get_megaseg_input(input_id: str) -> dict[str, Any] | None:
+    with db_connection() as connection:
+        row = connection.execute(
+            "SELECT id, name, input_type, station_id, webhook_secret_hash, enabled "
+            "FROM inputs WHERE id = ? AND input_type = 'megaseg'",
+            (input_id,),
+        ).fetchone()
+    if not row:
+        return None
+    return {**dict(row), "enabled": bool(row["enabled"])}
+
+
 def get_mairlist_input(input_id: str) -> dict[str, Any] | None:
     with db_connection() as connection:
         row = connection.execute(
