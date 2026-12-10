@@ -361,11 +361,12 @@ def list_inputs() -> list[dict[str, Any]]:
     for row in rows:
         item = {**dict(row), "enabled": bool(row["enabled"])}
         config = json.loads(item.pop("input_config", "{}") or "{}")
-        for secret in ("auth_token", "auth_password"):
+        for secret in ("auth_token", "auth_password", "acrcloud_access_key", "acrcloud_access_secret"):
             if config.get(secret):
                 config[secret] = "********"
-        item.update({k: v for k, v in config.items() if k not in {"auth_token", "auth_password", "auth_username"}})
+        item.update({k: v for k, v in config.items() if k not in {"auth_token", "auth_password", "auth_username", "acrcloud_access_key", "acrcloud_access_secret"}})
         item["auth_configured"] = bool(config.get("auth_token") or config.get("auth_password") or config.get("auth_username"))
+        item["acrcloud_configured"] = bool(config.get("acrcloud_access_key") or config.get("acrcloud_access_secret"))
         items.append(item)
     return items
 
