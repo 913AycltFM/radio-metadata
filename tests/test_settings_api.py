@@ -28,6 +28,13 @@ class ApplicationSettingsApiTests(unittest.TestCase):
         self.assertEqual(response.json()["settings"], self.settings)
         save.assert_called_once_with(self.settings)
 
+    def test_update_settings_accepts_one_second_poll_interval(self):
+        settings = {**self.settings, "default_poll_interval_seconds": 1}
+        with patch("app.main.save_application_settings", return_value=settings) as save:
+            response = self.client.put("/api/settings", json=settings)
+        self.assertEqual(response.status_code, 200, response.text)
+        save.assert_called_once_with(settings)
+
     def test_update_settings_rejects_invalid_intervals(self):
         invalid = {**self.settings, "default_poll_interval_seconds": 2}
         response = self.client.put("/api/settings", json=invalid)
