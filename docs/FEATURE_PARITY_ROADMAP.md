@@ -36,7 +36,7 @@ with every vendor.
 
 | Feature | Current status |
 |---|---|
-| AzuraCast input | Alpha polling and CRUD; non-persistent connection test and dashboard test action added; authentication, broader health telemetry, retries, and production integration testing remain |
+| AzuraCast and HTTP/HTTPS JSON inputs | AzuraCast polling and CRUD; configurable HTTP/HTTPS JSON polling with GET/POST, Basic/Bearer auth, custom headers, JSON field mapping, test connection, secret masking, and saved-credential preservation. Generic TCP, file, RSS, automation-specific adapters, SSRF hardening, retries, and production integration tests remain |
 | HTTP GET/POST outputs | Alpha implementation; real-destination and reliability testing remains |
 | Song history and delivery logs | Baseline implemented; retention and failure-path tests remain |
 | RDS/RBDS profile CRUD and preview | Implemented; preview only, no live encoder dispatch |
@@ -45,11 +45,11 @@ with every vendor.
 | Per-field metadata merge | Explicit source groups, per-field priorities, fallbacks, persistence/API/UI, preview, and live dispatch integrated; unavailable-source failover and overlapping-profile semantics need hardening |
 | Data Rules | Persistence, API, dashboard create/edit/list/delete, sample-metadata preview, deterministic transforms/filters, and live dispatch integrated; advanced conditions and broader integration coverage remain |
 | Input scheduling | Weekly recurrence, IANA time zones, overnight windows, priority-based online failover, persistence/API/UI, and live metadata source selection implemented; date exceptions and broader integration tests remain |
-| StationPlaylist integration | Not implemented |
-| Artwork library/cache | Not implemented |
-| Manual live overrides | Not implemented as a complete cross-output workflow |
-| RT+ message builder/tagging | Not implemented |
-| UECP encoder protocol | Not implemented |
+| Generic TCP, file, and RSS inputs | Not implemented; next generic connector milestone |\n| StationPlaylist integration | Not implemented |
+| Artwork library/cache | Artwork match rules and manual artwork URL management are implemented; remote lookup providers, download/cache lifecycle, and fallback policy remain |
+| Manual live overrides | Persistent per-station live overrides, enable/disable, expiry, clear/restore, and dispatch priority are implemented for the current HTTP output path; RDS encoder and streaming-server delivery remain |
+| RT+ message builder/tagging | RDS profile RT+ settings exist; initial UECP MEC PS/RT builders exist with unit tests. RT+ tagging, complete standards verification, and live encoder transmission remain |
+| UECP encoder protocol | UECP frame encoding/decoding, CRC, escaping, and initial MEC builders have unit tests; verify MEC layouts against the applicable standard and test with physical encoders before claiming hardware support |
 | Live RDS encoder dispatch | Not implemented |
 | Additional internet-radio providers and streaming-server outputs | Not implemented |
 | Authentication and role management | Not implemented |
