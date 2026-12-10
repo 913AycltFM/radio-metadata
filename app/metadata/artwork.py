@@ -26,7 +26,7 @@ def apply_artwork(metadata: dict[str, Any], entries: list[dict[str, Any]]) -> di
             continue
         if not artist_match and not album_match:
             continue
-        specificity = (2 if scope == station_id and scope != "*" else 0) + (2 if mode == "exact" else 0) + bool(artist_match) + bool(album_match)
+        specificity = (scope == station_id and scope != "*", mode == "exact", int(bool(artist_match)) + int(bool(album_match)))
         candidates.append((specificity, -int(item.get("priority", 100)), item))
     if not candidates:
         return metadata
