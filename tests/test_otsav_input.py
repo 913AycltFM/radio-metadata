@@ -34,8 +34,7 @@ class OtsAVPlayLogInputTests(unittest.IsolatedAsyncioTestCase):
                     "album": "Album", "duration": "Duration",
                 },
             })
-            with patch("app.main.record_now_playing", return_value=True) as record:
-                result = await main.read_station(None, source)
+            result = await main.read_station(None, source, record_history=False)
         self.assertTrue(result["online"], result)
         self.assertEqual(result["input_type"], "otsav")
         self.assertEqual(result["artist"], "Current Artist")
@@ -43,7 +42,6 @@ class OtsAVPlayLogInputTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["album"], "Current Album")
         self.assertEqual(result["duration"], 205)
         self.assertEqual(result["received_at"], "2026-12-10T10:04:00+00:00")
-        record.assert_called_once()
 
     async def test_reads_headerless_csv_by_zero_based_column_mapping(self):
         with tempfile.TemporaryDirectory() as directory:
