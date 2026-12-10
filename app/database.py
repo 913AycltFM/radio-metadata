@@ -70,6 +70,7 @@ def initialize_database() -> None:
                 station_shortcode TEXT NOT NULL DEFAULT '',
                 station_id TEXT NOT NULL DEFAULT '',
                 webhook_secret_hash TEXT,
+                input_config TEXT NOT NULL DEFAULT '{}',
                 enabled INTEGER NOT NULL DEFAULT 1,
                 poll_interval_seconds INTEGER NOT NULL DEFAULT 15,
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -81,6 +82,8 @@ def initialize_database() -> None:
             connection.execute("ALTER TABLE inputs ADD COLUMN station_id TEXT NOT NULL DEFAULT ''")
         if "webhook_secret_hash" not in input_columns:
             connection.execute("ALTER TABLE inputs ADD COLUMN webhook_secret_hash TEXT")
+        if "input_config" not in input_columns:
+            connection.execute("ALTER TABLE inputs ADD COLUMN input_config TEXT NOT NULL DEFAULT '{}'")
         connection.execute(
             "CREATE INDEX IF NOT EXISTS idx_inputs_enabled ON inputs(enabled)"
         )
@@ -320,20 +323,32 @@ def save_application_settings(item: dict[str, Any]) -> dict[str, Any]:
 def list_inputs() -> list[dict[str, Any]]:
     with db_connection() as connection:
         rows = connection.execute(
-            "SELECT id, name, input_type, base_url, station_shortcode, station_id, enabled, "
+            "SELECT id, name, input_type, base_url, station_shortcode, station_id, input_config, enabled, "
             "poll_interval_seconds, created_at, updated_at FROM inputs ORDER BY name COLLATE NOCASE"
         ).fetchall()
-    return [{**dict(row), "enabled": bool(row["enabled"])} for row in rows]
+    items = []
+    for row in rows:
+        item = {**dict(row), "enabled": bool(row["enabled"])}
+        config = json.loads(item.pop("input_config", "{}") or "{}")
+        for secret in ("auth_token", "auth_password"):
+            if config.get(secret):
+                config[secret] = "********"
+        item.update({k: v for k, v in config.items() if k not in {"auth_token", "auth_password", "auth_username"}})
+        item["auth_configured"] = bool(config.get("auth_token") or config.get("auth_password") or config.get("auth_username"))
+        items.append(item)
+    return items
 
 
 def get_input(input_id: str) -> dict[str, Any] | None:
     with db_connection() as connection:
         row = connection.execute(
-            "SELECT id, name, input_type, base_url, station_shortcode, station_id, enabled, "
+            "SELECT id, name, input_type, base_url, station_shortcode, station_id, input_config, enabled, "
             "poll_interval_seconds, created_at, updated_at FROM inputs WHERE id = ?",
             (input_id,),
         ).fetchone()
-    return {**dict(row), "enabled": bool(row["enabled"])} if row else None
+    if not row:
+        return None
+    return {**dict(row), "enabled": bool(row["enabled"])}
 
 
 def get_webhook_input(input_id: str) -> dict[str, Any] | None:
@@ -349,8 +364,8 @@ def get_webhook_input(input_id: str) -> dict[str, Any] | None:
 def save_input(item: dict[str, Any]) -> dict[str, Any]:
     with db_connection() as connection:
         connection.execute("""
-            INSERT INTO inputs (id, name, input_type, base_url, station_shortcode, station_id, webhook_secret_hash, enabled, poll_interval_seconds)
-            VALUES (:id, :name, :input_type, :base_url, :station_shortcode, :station_id, :webhook_secret_hash, :enabled, :poll_interval_seconds)
+            INSERT INTO inputs (id, name, input_type, base_url, station_shortcode, station_id, webhook_secret_hash, input_config, enabled, poll_interval_seconds)
+            VALUES (:id, :name, :input_type, :base_url, :station_shortcode, :station_id, :webhook_secret_hash, :input_config, :enabled, :poll_interval_seconds)
             ON CONFLICT(id) DO UPDATE SET
                 name=excluded.name,
                 input_type=excluded.input_type,
@@ -358,10 +373,11 @@ def save_input(item: dict[str, Any]) -> dict[str, Any]:
                 station_shortcode=excluded.station_shortcode,
                 station_id=excluded.station_id,
                 webhook_secret_hash=COALESCE(excluded.webhook_secret_hash, inputs.webhook_secret_hash),
+                input_config=CASE WHEN excluded.input_config = '{}' THEN inputs.input_config ELSE excluded.input_config END,
                 enabled=excluded.enabled,
                 poll_interval_seconds=excluded.poll_interval_seconds,
                 updated_at=CURRENT_TIMESTAMP
-        """, {**item, "station_id": item.get("station_id", ""), "webhook_secret_hash": item.get("webhook_secret_hash"), "enabled": int(bool(item["enabled"]))})
+        """, {**item, "station_id": item.get("station_id", ""), "input_config": item.get("input_config", "{}"), "webhook_secret_hash": item.get("webhook_secret_hash"), "enabled": int(bool(item["enabled"]))})
     return get_input(item["id"]) or item
 
 
