@@ -497,9 +497,11 @@ async def preview_station_merge(station_id: str) -> dict[str, Any]:
     profile = get_merge_profile(station_id)
     if not profile:
         raise HTTPException(status_code=404, detail="Merge profile not found")
-    sources = [source for source in latest_stations if source["id"] in {
-        source_id for ids in profile["priorities"].values() for source_id in ids
-    }]
+    source_ids = {source_id for ids in profile["priorities"].values() for source_id in ids}
+    sources = [
+        source for source in latest_stations
+        if not source_ids or source["id"] in source_ids
+    ]
     return {"station_id": station_id, "merged": merge_metadata(
         sources, profile["priorities"], profile["fallback"]
     ), "source_count": len(sources), "preview_only": True}
