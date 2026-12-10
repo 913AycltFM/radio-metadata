@@ -456,7 +456,7 @@ def list_inputs() -> list[dict[str, Any]]:
     for row in rows:
         item = {**dict(row), "enabled": bool(row["enabled"])}
         config = json.loads(item.pop("input_config", "{}") or "{}")
-        for secret in ("auth_token", "auth_password", "acrcloud_access_key", "acrcloud_access_secret"):
+        for secret in ("auth_token", "auth_password", "acrcloud_access_key", "acrcloud_access_secret", "metapub_api_key"):
             if config.get(secret):
                 config[secret] = "********"
         item.update({k: v for k, v in config.items() if k not in {"auth_token", "auth_password", "auth_username", "acrcloud_access_key", "acrcloud_access_secret"}})
@@ -465,6 +465,7 @@ def list_inputs() -> list[dict[str, Any]]:
         item["radioboss_token_configured"] = item["input_type"] == "radioboss" and bool(row["id"])
         item["mairlist_token_configured"] = item["input_type"] == "mairlist" and bool(row["id"])
         item["nextkast_token_configured"] = item["input_type"] == "nextkast" and bool(row["id"])
+        item["metapub_api_key_configured"] = item["input_type"] == "nprmetapub" and bool(config.get("metapub_api_key"))
         items.append(item)
     return items
 
