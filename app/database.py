@@ -118,10 +118,14 @@ def seed_inputs(defaults: list[dict[str, Any]]) -> None:
         count = connection.execute("SELECT COUNT(*) FROM inputs").fetchone()[0]
         if count:
             return
+        values = [
+            {**item, "poll_interval_seconds": item.get("poll_interval_seconds", 15)}
+            for item in defaults
+        ]
         connection.executemany("""
             INSERT INTO inputs (id, name, input_type, base_url, station_shortcode, enabled, poll_interval_seconds)
-            VALUES (:id, :name, :input_type, :base_url, :station_shortcode, 1, 15)
-        """, defaults)
+            VALUES (:id, :name, :input_type, :base_url, :station_shortcode, 1, :poll_interval_seconds)
+        """, values)
 
 
 def record_now_playing(station: dict[str, Any], recorded_at: str) -> bool:
