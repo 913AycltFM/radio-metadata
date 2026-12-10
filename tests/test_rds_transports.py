@@ -10,9 +10,11 @@ from app.rds.transports import SerialTransport, TCPTransport, TransportError, UD
 class RdsTransportTests(unittest.IsolatedAsyncioTestCase):
     async def test_tcp_sends_payload(self):
         received = bytearray()
+        received_event = asyncio.Event()
 
         async def handle(reader, writer):
-            received.extend(await reader.read(1024))
+            received.extend(await reader.readexactly(len(b"UECP-frame")))
+            received_event.set()
             writer.close()
             await writer.wait_closed()
 
@@ -20,6 +22,7 @@ class RdsTransportTests(unittest.IsolatedAsyncioTestCase):
         port = server.sockets[0].getsockname()[1]
         try:
             await TCPTransport("127.0.0.1", port).send(b"UECP-frame")
+            await asyncio.wait_for(received_event.wait(), 1)
             self.assertEqual(received, b"UECP-frame")
         finally:
             server.close()
@@ -33,14 +36,15 @@ class RdsTransportTests(unittest.IsolatedAsyncioTestCase):
                 if not received.done():
                     received.set_result(data)
 
-        receiver, address = await asyncio.get_running_loop().create_datagram_endpoint(
+        transport, protocol = await asyncio.get_running_loop().create_datagram_endpoint(
             Receiver, local_addr=("127.0.0.1", 0)
         )
+        address = transport.get_extra_info("sockname")
         try:
             await UDPTransport("127.0.0.1", address[1]).send(b"RDS-data")
             self.assertEqual(await asyncio.wait_for(received, 1), b"RDS-data")
         finally:
-            receiver.close()
+            transport.close()
 
     async def test_serial_writes_payload(self):
         connection = Mock()
