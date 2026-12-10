@@ -16,6 +16,10 @@ class LetsEncryptValidationTests(unittest.TestCase):
                 with self.assertRaises(ValidationError):
                     LetsEncryptRequest(domain=domain, email="ops@example.com")
 
+    def test_accepts_domain_with_subdomain_and_hyphen(self):
+        request = LetsEncryptRequest(domain="radio-meta.example.com", email="ops@example.com")
+        self.assertEqual(request.domain, "radio-meta.example.com")
+
     def test_rejects_invalid_email(self):
         with self.assertRaises(ValidationError):
             LetsEncryptRequest(domain="metadata.example.com", email="not-an-email")
