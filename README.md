@@ -57,7 +57,25 @@ sudo bash install.sh
 
 The installer creates the `radiometa` service account, Python virtual environment, systemd service, and persistent database directory at `/var/lib/radio-metadata`.
 
-Open `http://SERVER-IP:8000` in a browser.
+Open `http://SERVER-IP:8000` in a browser for a LAN or direct-IP installation.
+
+### Optional free HTTPS (Let's Encrypt)
+
+The installer can configure Nginx as a reverse proxy and obtain a free Let's Encrypt certificate. During an interactive install, answer **yes** when asked to configure HTTPS, then enter a public DNS name (for example, `metadata.example.com`) and an email address.
+
+For an unattended install, provide the domain and email as environment variables:
+
+```bash
+sudo env RADIO_METADATA_DOMAIN=metadata.example.com LETSENCRYPT_EMAIL=admin@example.com bash install.sh
+```
+
+The domain must already resolve to this server, and inbound TCP ports **80 and 443** must be reachable. The installer configures Uvicorn to listen only on localhost behind Nginx, obtains the certificate, redirects HTTP to HTTPS, enables Certbot's renewal timer, and reloads Nginx after certificate renewal. If certificate issuance fails, check DNS/firewall settings and retry:
+
+```bash
+sudo certbot --nginx -d metadata.example.com
+```
+
+HTTPS is optional. If it is not selected, the existing HTTP/LAN installation behavior is retained. A domain name is required for this installer workflow; do not enter a bare IP address.
 
 ## Configure
 
