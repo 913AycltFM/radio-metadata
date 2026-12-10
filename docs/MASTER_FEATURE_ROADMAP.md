@@ -45,6 +45,7 @@ The following baseline is based on the code and documentation in the repository 
 - Add station scoping and permission checks to every relevant API.
 - Add CI coverage for supported Python versions and a repeatable test/install path.
 - Document deployment, upgrade, rollback, and recovery procedures.
+- Establish a clear support path with setup/troubleshooting documentation and an issue-reporting process; publish a support email only after the owner supplies the address.
 
 **Exit criteria:** clean CI; migration/restore tests; security tests for credentials, URL access, file paths, and authorization; no release documentation contradicts actual behavior.
 
