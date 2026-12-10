@@ -134,7 +134,8 @@ class ArtworkLookupTests(unittest.IsolatedAsyncioTestCase):
                 "artist": "Unknown Artist", "title": "Unknown Song", "art": "",
             }, client, fallback_url="http://example.com/default.jpg")
         await client.aclose()
-        self.assertNotIn("art", result)
+        self.assertEqual(result.get("art", ""), "")
+        self.assertNotIn("artwork_source", result)
 
     async def test_existing_artwork_is_never_replaced(self):
         with patch("app.metadata.artwork_lookup.get_artwork_cache") as cache:
