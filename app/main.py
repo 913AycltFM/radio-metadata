@@ -472,6 +472,7 @@ class OutputCreate(BaseModel):
     transport: Literal["http", "tcp", "udp", "icecast", "shoutcast"] = "http"
     method: Literal["GET", "POST"] = "POST"
     url: str = Field(default="", max_length=2048)
+    server_url: str = Field(default="", max_length=2048)
     host: str = Field(default="", max_length=253)
     port: int | None = Field(default=None, ge=1, le=65535)
     append_newline: bool = True
@@ -485,6 +486,8 @@ class OutputCreate(BaseModel):
 
     @model_validator(mode="after")
     def validate_destination(self) -> "OutputCreate":
+        if self.transport in {"icecast", "shoutcast"}:
+            self.url = self.server_url.strip()
         if self.transport in {"http", "icecast", "shoutcast"}:
             parsed = urlsplit(self.url)
             if parsed.scheme not in {"http", "https"} or not parsed.hostname:
