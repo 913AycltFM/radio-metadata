@@ -54,7 +54,7 @@ class MyriadOCPBillboardInputTests(unittest.IsolatedAsyncioTestCase):
         with patch("app.main.list_inputs", return_value=[]), patch(
             "app.main.save_input", side_effect=lambda payload: payload
         ) as save:
-            response = main.create_input(main.InputCreate(
+            response = await main.create_input(main.InputCreate(
                 name="Myriad OCP Main", input_type="myriadocp",
                 file_path="/srv/myriad/Stations/NowPlaying.xml",
                 field_mapping={"artist": "NowPlaying/Artist", "title": "NowPlaying/Title"},
