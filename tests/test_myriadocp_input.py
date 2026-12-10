@@ -50,7 +50,7 @@ class MyriadOCPBillboardInputTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(result["online"])
         self.assertIn("error", result)
 
-    def test_create_accepts_myriadocp_and_persists_xml_configuration(self):
+    async def test_create_accepts_myriadocp_and_persists_xml_configuration(self):
         with patch("app.main.list_inputs", return_value=[]), patch(
             "app.main.save_input", side_effect=lambda payload: payload
         ) as save:
