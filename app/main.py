@@ -1527,6 +1527,8 @@ async def read_otsav_input(source: dict[str, Any], *, record_history: bool = Tru
                 data_rows = rows
                 def get_csv_value(row: list[str], field: str) -> str:
                     key = str(mapping.get(field) or "").strip()
+                    if not key:
+                        return ""
                     if not key.isdigit():
                         raise ValueError(f"OtsAV CSV mapping for {field} must be a zero-based column number when header mode is disabled.")
                     index = int(key)
