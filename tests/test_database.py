@@ -82,6 +82,25 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(values[0]["name"], "91.3 Ayclt FM")
         self.assertTrue(values[0]["enabled"])
 
+    def test_http_input_configuration_is_persisted_and_secrets_are_masked(self):
+        item = {
+            "id": "http-source", "name": "HTTP Source", "input_type": "http",
+            "base_url": "https://example.com/now-playing", "station_shortcode": "",
+            "enabled": True, "poll_interval_seconds": 20,
+            "input_config": __import__("json").dumps({
+                "request_method": "GET", "auth_type": "bearer",
+                "auth_token": "private-token", "field_mapping": {"title": "track.title"},
+            }),
+        }
+        saved = database.save_input(item)
+        self.assertEqual(saved["request_method"], "GET")
+        self.assertEqual(saved["auth_type"], "bearer")
+        self.assertTrue(saved["auth_configured"])
+        self.assertNotIn("input_config", saved)
+        self.assertNotIn("auth_token", saved)
+        raw = database.get_input("http-source")
+        self.assertEqual(__import__("json").loads(raw["input_config"])["auth_token"], "private-token")
+
     def test_create_update_and_delete_input(self):
         item = {
             "id": "main", "name": "91.3 Ayclt FM", "input_type": "azuracast",
