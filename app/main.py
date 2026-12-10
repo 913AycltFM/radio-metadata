@@ -1618,7 +1618,7 @@ async def update_output(output_id: str, item: OutputCreate) -> dict[str, Any]:
         raise HTTPException(status_code=404, detail="Output not found")
     payload = output_payload(item, output_id)
     existing = get_output(output_id) or {}
-    if not payload.get("server_password"):
+    if item.transport in {"icecast", "shoutcast"} and not payload.get("server_password"):
         payload["server_password"] = existing.get("server_password", "")
     if item.transport in {"icecast", "shoutcast"} and not payload.get("server_password"):
         raise HTTPException(status_code=422, detail="A streaming-server password is required.")
