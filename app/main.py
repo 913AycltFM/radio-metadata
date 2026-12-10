@@ -80,7 +80,7 @@ class ApplicationSettingsUpdate(BaseModel):
 
 class InputCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp"] = "azuracast"
+    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file"] = "azuracast"
     base_url: HttpUrl | None = None
     request_method: Literal["GET", "POST"] = "GET"
     auth_type: Literal["none", "bearer", "basic"] = "none"
@@ -90,6 +90,8 @@ class InputCreate(BaseModel):
     custom_headers: dict[str, str] = Field(default_factory=dict)
     tcp_host: str = Field(default="", max_length=253)
     tcp_port: int | None = Field(default=None, ge=1, le=65535)
+    file_path: str = Field(default="", max_length=2048)
+    file_format: Literal["json"] = "json"
     field_mapping: dict[str, str] = Field(default_factory=lambda: {"artist":"artist","title":"title","album":"album","art":"artwork_url"})
     station_shortcode: str = Field(default="", max_length=120)
     station_id: str = Field(default="", max_length=120)
@@ -110,6 +112,12 @@ class InputCreate(BaseModel):
             allowed = {"artist","title","album","art","duration","dj","listeners","next_title"}
             if set(self.field_mapping)-allowed or not self.field_mapping.get("title"):
                 raise ValueError("Map a JSON field to Title; only supported metadata fields can be mapped.")
+        elif self.input_type == "file":
+            if not self.file_path.strip() or not Path(self.file_path).is_absolute():
+                raise ValueError("File inputs require an absolute path.")
+            allowed = {"artist","title","album","art","duration","dj","listeners","next_title"}
+            if set(self.field_mapping)-allowed or not self.field_mapping.get("title"):
+                raise ValueError("Map a JSON file field to Title; only supported metadata fields can be mapped.")
         else:
             if self.base_url is None or self.base_url.scheme not in {"http", "https"}:
                 raise ValueError("HTTP and RSS inputs require an HTTP or HTTPS URL.")
@@ -496,11 +504,11 @@ def input_payload(
         "id": safe_id,
         "name": item.name.strip(),
         "input_type": item.input_type,
-        "base_url": (f"tcp://{item.tcp_host.strip()}:{item.tcp_port}" if item.input_type == "tcp" else str(item.base_url).rstrip("/") if item.base_url else ""),
+        "base_url": (f"tcp://{item.tcp_host.strip()}:{item.tcp_port}" if item.input_type == "tcp" else item.file_path.strip() if item.input_type == "file" else str(item.base_url).rstrip("/") if item.base_url else ""),
         "station_shortcode": item.station_shortcode.strip(),
         "station_id": item.station_id.strip(),
         "webhook_secret_hash": webhook_secret_hash,
-        "input_config": json.dumps({"request_method":item.request_method,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"field_mapping":item.field_mapping}),
+        "input_config": json.dumps({"request_method":item.request_method,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"file_path":item.file_path,"file_format":item.file_format,"field_mapping":item.field_mapping}),
         "enabled": item.enabled,
         "poll_interval_seconds": item.poll_interval_seconds,
     }
@@ -691,6 +699,38 @@ async def read_tcp_input(source: dict[str, Any], *, record_history: bool = True)
     return result
 
 
+async def read_file_input(source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
+    config = json.loads(source.get("input_config") or "{}")
+    path = str(config.get("file_path") or source.get("base_url") or "")
+    result = {"id": source["id"], "name": source["name"], "shortcode": source["id"], "input_type": "file", "online": False}
+    try:
+        if not path or not Path(path).is_absolute():
+            raise ValueError("An absolute metadata file path is required.")
+        content = await asyncio.to_thread(Path(path).read_bytes)
+        if len(content) > 262144:
+            raise ValueError("Metadata file exceeds 256 KiB.")
+        data = json.loads(content.decode("utf-8-sig"))
+        if not isinstance(data, dict):
+            raise ValueError("Metadata file must contain a JSON object.")
+        mapping = config.get("field_mapping", {})
+        values = {key: _read_json_path(data, field_path) for key, field_path in mapping.items()}
+        title = str(values.get("title") or "").strip()
+        if not title:
+            raise ValueError("Mapped file Title field is empty or missing.")
+        result.update({
+            "online": True, "title": title, "artist": str(values.get("artist") or ""),
+            "album": str(values.get("album") or ""), "art": str(values.get("art") or ""),
+            "duration": values.get("duration"), "dj": values.get("dj"),
+            "listeners": values.get("listeners"), "next_title": str(values.get("next_title") or ""),
+            "received_at": datetime.now(timezone.utc).isoformat(),
+        })
+        if record_history:
+            result["metadata_changed"] = record_now_playing(result, result["received_at"])
+    except (OSError, UnicodeDecodeError, ValueError, TypeError, json.JSONDecodeError) as exc:
+        result["error"] = str(exc)
+    return result
+
+
 async def read_station(client: httpx.AsyncClient, source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
     if source.get("input_type") == "http":
         return await read_http_input(client, source, record_history=record_history)
@@ -698,6 +738,8 @@ async def read_station(client: httpx.AsyncClient, source: dict[str, Any], *, rec
         return await read_rss_input(client, source, record_history=record_history)
     if source.get("input_type") == "tcp":
         return await read_tcp_input(source, record_history=record_history)
+    if source.get("input_type") == "file":
+        return await read_file_input(source, record_history=record_history)
     endpoint = f"{source['base_url'].rstrip('/')}/api/nowplaying/{source['station_shortcode']}"
     result: dict[str, Any] = {
         "id": source["id"], "name": source["name"],
@@ -739,7 +781,7 @@ async def poll_sources(due_only: bool = False) -> list[dict[str, Any]]:
     global latest_stations, last_polled
     async with poll_lock:
         all_enabled_inputs = [item for item in list_inputs() if item["enabled"]]
-        sources = [item for item in all_enabled_inputs if item["input_type"] in {"azuracast", "http", "rss", "tcp"}]
+        sources = [item for item in all_enabled_inputs if item["input_type"] in {"azuracast", "http", "rss", "tcp", "file"}]
         active_ids = {item["id"] for item in all_enabled_inputs}
         latest_by_id = {item["id"]: item for item in latest_stations if item["id"] in active_ids}
         now = asyncio.get_running_loop().time()
