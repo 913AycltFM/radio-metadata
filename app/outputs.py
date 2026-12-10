@@ -115,11 +115,9 @@ async def deliver_output(destination: dict[str, Any], metadata: dict[str, Any]) 
         try:
             async with httpx.AsyncClient(timeout=httpx.Timeout(10.0, connect=5.0), follow_redirects=False) as client:
                 response = await client.get(endpoint, params=params, auth=auth)
-            return {
-                "success": response.is_success and "error" not in response.text.lower(),
-                "status_code": response.status_code,
-                "message": "Streaming-server metadata update accepted" if response.is_success else f"Streaming server returned HTTP {response.status_code}",
-            }
+            success = response.is_success and "error" not in response.text.lower()
+            message = "Streaming-server metadata update accepted" if success else (f"Streaming server returned HTTP {response.status_code}" if not response.is_success else "Streaming server rejected the metadata update.")
+            return {"success": success, "status_code": response.status_code, "message": message}
         except httpx.HTTPError as exc:
             if transport == "shoutcast":
                 return {"success": False, "status_code": None, "message": "SHOUTcast metadata request failed; check server reachability and DNAS credentials."}
