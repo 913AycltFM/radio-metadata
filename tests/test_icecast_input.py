@@ -1,0 +1,110 @@
+import json
+import unittest
+from unittest.mock import AsyncMock
+
+from app.main import InputCreate, input_payload, read_icecast_input
+
+
+class FakeResponse:
+    def __init__(self, payload, content=None):
+        self.payload = payload
+        self.content = content if content is not None else json.dumps(payload).encode()
+
+    def raise_for_status(self):
+        return None
+
+    def json(self):
+        return self.payload
+
+
+class IcecastInputTests(unittest.IsolatedAsyncioTestCase):
+    def make_source(self, mountpoint="/main.mp3"):
+        return {
+            "id": "icecast-main",
+            "name": "Icecast Main",
+            "base_url": "https://radio.example.com:8443/status-json.xsl",
+            "input_config": json.dumps({"icecast_mountpoint": mountpoint}),
+        }
+
+    async def test_reads_selected_mountpoint_and_splits_artist_title(self):
+        response = FakeResponse({
+            "icestats": {
+                "source": [
+                    {"listenurl": "http://radio.example.com:8000/hd2", "title": "Other Artist - Other Song", "listeners": 2},
+                    {"listenurl": "http://radio.example.com:8000/main.mp3", "title": "Example Artist - Example Track", "listeners": "27"},
+                ]
+            }
+        })
+        client = type("Client", (), {"get": AsyncMock(return_value=response)})()
+        result = await read_icecast_input(client, self.make_source(), record_history=False)
+        self.assertTrue(result["online"])
+        self.assertEqual(result["artist"], "Example Artist")
+        self.assertEqual(result["title"], "Example Track")
+        self.assertEqual(result["listeners"], 27)
+        self.assertEqual(client.get.await_args.args[0], "https://radio.example.com:8443/status-json.xsl")
+
+    async def test_reads_explicit_artist_and_title_from_single_source_object(self):
+        response = FakeResponse({
+            "icestats": {
+                "source": {
+                    "listenurl": "http://radio.example.com:8000/main.mp3",
+                    "artist": "Explicit Artist",
+                    "title": "Explicit Track",
+                    "listeners": 9,
+                }
+            }
+        })
+        client = type("Client", (), {"get": AsyncMock(return_value=response)})()
+        result = await read_icecast_input(client, self.make_source(), record_history=False)
+        self.assertTrue(result["online"])
+        self.assertEqual(result["artist"], "Explicit Artist")
+        self.assertEqual(result["title"], "Explicit Track")
+        self.assertEqual(result["listeners"], 9)
+
+    async def test_inactive_mountpoint_returns_clear_error(self):
+        response = FakeResponse({"icestats": {"source": [
+            {"listenurl": "http://radio.example.com:8000/other", "title": "Artist - Track"}
+        ]}})
+        client = type("Client", (), {"get": AsyncMock(return_value=response)})()
+        result = await read_icecast_input(client, self.make_source(), record_history=False)
+        self.assertFalse(result["online"])
+        self.assertIn("/main.mp3", result["error"])
+
+    async def test_rejects_missing_current_title(self):
+        response = FakeResponse({"icestats": {"source": {
+            "listenurl": "http://radio.example.com:8000/main.mp3",
+            "listeners": 4,
+        }}})
+        client = type("Client", (), {"get": AsyncMock(return_value=response)})()
+        result = await read_icecast_input(client, self.make_source(), record_history=False)
+        self.assertFalse(result["online"])
+        self.assertIn("no current song title", result["error"])
+
+    async def test_rejects_oversized_status_response(self):
+        response = FakeResponse({}, content=b"x" * 262145)
+        client = type("Client", (), {"get": AsyncMock(return_value=response)})()
+        result = await read_icecast_input(client, self.make_source(), record_history=False)
+        self.assertFalse(result["online"])
+        self.assertIn("256 KiB", result["error"])
+
+    def test_input_configuration_requires_mountpoint_and_saves_it(self):
+        with self.assertRaises(ValueError):
+            InputCreate(
+                name="Icecast",
+                input_type="icecast",
+                base_url="https://radio.example.com/status-json.xsl",
+            )
+        item = InputCreate(
+            name="Icecast Main",
+            input_type="icecast",
+            base_url="https://radio.example.com/status-json.xsl",
+            icecast_mountpoint="/main.mp3",
+        )
+        payload = input_payload(item)
+        config = json.loads(payload["input_config"])
+        self.assertEqual(payload["base_url"], "https://radio.example.com/status-json.xsl")
+        self.assertEqual(config["icecast_mountpoint"], "/main.mp3")
+
+
+if __name__ == "__main__":
+    unittest.main()
