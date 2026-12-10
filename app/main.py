@@ -51,6 +51,7 @@ from app.metadata.artwork_lookup import lookup_artwork
 from app.inputs.acrcloud import recognize_stream
 from app.auth import admin_exists, create_admin, create_session, delete_session, session_username, verify_admin
 from app.rds.dispatch import build_now_playing_frame
+from app.rds.rtplus import build_rtplus_preview
 from app.rds.transports import TCPTransport, UDPTransport, SerialTransport
 
 
@@ -268,6 +269,10 @@ class ArtworkEntry(BaseModel):
 
 class ArtworkPreview(BaseModel):
     station_id: str = "preview"
+    metadata: dict[str, Any]
+
+
+class RTPlusPreviewRequest(BaseModel):
     metadata: dict[str, Any]
 
 
@@ -1790,6 +1795,22 @@ async def test_rds_output(output_id: str) -> dict[str, Any]:
         return {"success": False, "transport": "serial", "message": "USB/Serial support is unavailable because pyserial is not installed."}
     except Exception as exc:
         return {"success": False, "transport": "serial", "message": str(exc)[:300]}
+
+
+@app.post("/api/rds/{station_id}/rtplus/preview")
+async def preview_rds_rtplus(station_id: str, item: RTPlusPreviewRequest) -> dict[str, Any]:
+    profile = get_rds_profile(station_id)
+    if not profile:
+        raise HTTPException(status_code=404, detail="RDS profile not found")
+    try:
+        preview = build_rtplus_preview(item.metadata)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {
+        "station_id": station_id,
+        "enabled": bool(profile.get("rt_plus_enabled")),
+        "preview": preview,
+    }
 
 
 @app.get("/api/rds/{station_id}/preview")
