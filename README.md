@@ -13,6 +13,10 @@ An independent, open-source radio metadata platform for Linux radio stations. It
 - Current now-playing metadata, live DJ status, listener count, and next track.
 - Automatic SQLite song-history capture when an observed track changes.
 - Input enable/disable, edit, and delete controls.
+- Configurable HTTP GET and POST output destinations, persisted in SQLite.
+- Automatic output delivery when a new track is observed, plus manual test sends.
+- Metadata placeholders for artist, title, album, artwork, station, duration, and observed time.
+- JSON-safe template rendering and URL-encoded GET placeholders.
 - Linux systemd installer and persistent database storage.
 
 ## Requirements
@@ -65,7 +69,7 @@ sudo systemctl restart radio-metadata
 - `POST /api/inputs` — add an AzuraCast input.
 - `PUT /api/inputs/{input_id}` — update an input.
 - `DELETE /api/inputs/{input_id}` — delete an input.
-- `GET /api/stations` — latest station metadata and connection status.
+- `GET /api/outputs` — list configured HTTP destinations.\n- `POST /api/outputs` — add an HTTP GET or POST destination.\n- `PUT /api/outputs/{output_id}` — update a destination.\n- `DELETE /api/outputs/{output_id}` — delete a destination.\n- `POST /api/outputs/{output_id}/test` — send a test using current metadata or sample data.\n- `GET /api/stations` — latest station metadata and connection status.
 - `GET /api/history` — most recent 50 history entries.
 - `GET /api/history?limit=100` — up to 500 entries.
 - `GET /api/history?station_id=main` — history for one input ID.
@@ -84,6 +88,24 @@ Example input creation:
 ```
 
 The history timestamp is the time Radio Metadata first observed a track, not a playout-system-reported start time.
+
+
+### HTTP outputs
+
+Open **Outputs** in the dashboard to add a destination. Choose GET or POST, enter an HTTP/HTTPS URL, and enable it. Enabled destinations receive metadata automatically when the background poller observes a track change. Use **Send test** to send the current online track (or a sample payload if no station is online).
+
+Available template placeholders:
+
+- `{artist}`, `{title}`, `{album}`
+- `{artwork_url}`, `{station}`, `{duration}`, `{played_at}`
+
+For GET requests, placeholders in the URL are URL-encoded. POST supports JSON, plain text, and form URL-encoded content types. The default JSON body is:
+
+```json
+{"artist":"{artist}","title":"{title}","album":"{album}","artwork_url":"{artwork_url}","station":"{station}","duration":{duration},"played_at":"{played_at}"}
+```
+
+Only configure destinations you trust. Output URLs can point to private LAN services, which supports local radio automation and station systems.
 
 ## Service operations
 
@@ -112,7 +134,7 @@ python -m unittest discover -s tests -v
 
 ## Roadmap
 
-Next modules include configurable outputs, metadata merge and source priority, StationPlaylist integration, data transformations, message and input scheduling, artwork management, live overrides, RadioText+, and delivery logs.
+Next modules include metadata merge and source priority, StationPlaylist integration, data transformations, message and input scheduling, artwork management, live overrides, RadioText+, and delivery logs.
 
 ## Security
 
