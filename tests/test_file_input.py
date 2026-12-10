@@ -22,6 +22,46 @@ class FileInputTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["artist"], "File Artist")
         self.assertEqual(result["title"], "File Track")
 
+    async def test_reads_stationplaylist_style_xml_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "now-playing.xml"
+            path.write_text("""<?xml version="1.0" encoding="UTF-8"?>
+<nowplaying>
+  <artist>XML Artist</artist>
+  <title>XML Track</title>
+  <album>XML Album</album>
+  <duration>215</duration>
+</nowplaying>""")
+            result = await read_file_input({
+                "id": "spl-source", "name": "StationPlaylist Studio",
+                "input_config": json.dumps({
+                    "file_path": str(path), "file_format": "xml",
+                    "field_mapping": {
+                        "artist": "artist", "title": "title",
+                        "album": "album", "duration": "duration",
+                    },
+                }),
+            }, record_history=False)
+        self.assertTrue(result["online"])
+        self.assertEqual(result["artist"], "XML Artist")
+        self.assertEqual(result["title"], "XML Track")
+        self.assertEqual(result["album"], "XML Album")
+        self.assertEqual(result["duration"], 215)
+
+    async def test_invalid_xml_returns_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "bad.xml"
+            path.write_text("<nowplaying><title>unfinished")
+            result = await read_file_input({
+                "id": "xml-source", "name": "Broken XML",
+                "input_config": json.dumps({
+                    "file_path": str(path), "file_format": "xml",
+                    "field_mapping": {"title": "title"},
+                }),
+            }, record_history=False)
+        self.assertFalse(result["online"])
+        self.assertTrue(result.get("error"))
+
     async def test_missing_file_returns_error(self):
         result = await read_file_input({
             "id": "file-source", "name": "File Source",

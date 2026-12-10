@@ -125,7 +125,7 @@ class InputCreate(BaseModel):
     tcp_host: str = Field(default="", max_length=253)
     tcp_port: int | None = Field(default=None, ge=1, le=65535)
     file_path: str = Field(default="", max_length=2048)
-    file_format: Literal["json"] = "json"
+    file_format: Literal["json", "xml"] = "json"
     field_mapping: dict[str, str] = Field(default_factory=lambda: {"artist":"artist","title":"title","album":"album","art":"artwork_url"})
     station_shortcode: str = Field(default="", max_length=120)
     station_id: str = Field(default="", max_length=120)
@@ -151,7 +151,7 @@ class InputCreate(BaseModel):
                 raise ValueError("File inputs require an absolute path.")
             allowed = {"artist","title","album","art","duration","dj","listeners","next_title"}
             if set(self.field_mapping)-allowed or not self.field_mapping.get("title"):
-                raise ValueError("Map a JSON file field to Title; only supported metadata fields can be mapped.")
+                raise ValueError("Map a JSON or XML file field to Title; only supported metadata fields can be mapped.")
         else:
             if self.base_url is None or self.base_url.scheme not in {"http", "https"}:
                 raise ValueError("HTTP and RSS inputs require an HTTP or HTTPS URL.")
@@ -699,8 +699,8 @@ async def read_rss_input(client: httpx.AsyncClient, source: dict[str, Any], *, r
         result.update({
             "online": True, "title": title, "artist": str(values.get("artist") or ""),
             "album": str(values.get("album") or ""), "art": str(values.get("art") or ""),
-            "duration": values.get("duration"), "dj": values.get("dj"),
-            "listeners": values.get("listeners"), "next_title": str(values.get("next_title") or ""),
+            "duration": _coerce_optional_int(values.get("duration")), "dj": values.get("dj"),
+            "listeners": _coerce_optional_int(values.get("listeners")), "next_title": str(values.get("next_title") or ""),
             "received_at": datetime.now(timezone.utc).isoformat(),
         })
         if record_history:
@@ -735,8 +735,8 @@ async def read_tcp_input(source: dict[str, Any], *, record_history: bool = True)
         result.update({
             "online": True, "title": title, "artist": str(values.get("artist") or ""),
             "album": str(values.get("album") or ""), "art": str(values.get("art") or ""),
-            "duration": values.get("duration"), "dj": values.get("dj"),
-            "listeners": values.get("listeners"), "next_title": str(values.get("next_title") or ""),
+            "duration": _coerce_optional_int(values.get("duration")), "dj": values.get("dj"),
+            "listeners": _coerce_optional_int(values.get("listeners")), "next_title": str(values.get("next_title") or ""),
             "received_at": datetime.now(timezone.utc).isoformat(),
         })
         if record_history:
@@ -751,6 +751,15 @@ async def read_tcp_input(source: dict[str, Any], *, record_history: bool = True)
     return result
 
 
+
+def _coerce_optional_int(value: Any) -> int | None:
+    if value is None or value == "":
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
 async def read_file_input(source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
     config = json.loads(source.get("input_config") or "{}")
     path = str(config.get("file_path") or source.get("base_url") or "")
@@ -761,24 +770,33 @@ async def read_file_input(source: dict[str, Any], *, record_history: bool = True
         content = await asyncio.to_thread(Path(path).read_bytes)
         if len(content) > 262144:
             raise ValueError("Metadata file exceeds 256 KiB.")
-        data = json.loads(content.decode("utf-8-sig"))
-        if not isinstance(data, dict):
-            raise ValueError("Metadata file must contain a JSON object.")
-        mapping = config.get("field_mapping", {})
-        values = {key: _read_json_path(data, field_path) for key, field_path in mapping.items()}
+        text_content = content.decode("utf-8-sig")
+        file_format = str(config.get("file_format") or "json").lower()
+        if file_format == "xml":
+            root = ET.fromstring(text_content)
+            mapping = config.get("field_mapping", {})
+            values = {key: root.findtext(str(field_path)) for key, field_path in mapping.items()}
+        elif file_format == "json":
+            data = json.loads(text_content)
+            if not isinstance(data, dict):
+                raise ValueError("Metadata file must contain a JSON object.")
+            mapping = config.get("field_mapping", {})
+            values = {key: _read_json_path(data, field_path) for key, field_path in mapping.items()}
+        else:
+            raise ValueError("Metadata file format must be JSON or XML.")
         title = str(values.get("title") or "").strip()
         if not title:
             raise ValueError("Mapped file Title field is empty or missing.")
         result.update({
             "online": True, "title": title, "artist": str(values.get("artist") or ""),
             "album": str(values.get("album") or ""), "art": str(values.get("art") or ""),
-            "duration": values.get("duration"), "dj": values.get("dj"),
-            "listeners": values.get("listeners"), "next_title": str(values.get("next_title") or ""),
+            "duration": _coerce_optional_int(values.get("duration")), "dj": values.get("dj"),
+            "listeners": _coerce_optional_int(values.get("listeners")), "next_title": str(values.get("next_title") or ""),
             "received_at": datetime.now(timezone.utc).isoformat(),
         })
         if record_history:
             result["metadata_changed"] = record_now_playing(result, result["received_at"])
-    except (OSError, UnicodeDecodeError, ValueError, TypeError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, ValueError, TypeError, ET.ParseError, json.JSONDecodeError) as exc:
         result["error"] = str(exc)
     return result
 
