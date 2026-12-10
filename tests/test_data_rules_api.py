@@ -94,6 +94,24 @@ class DataRulesApiTests(unittest.TestCase):
         invalid_action["action"] = "execute"
         self.assertEqual(self.client.post("/api/rules", json=invalid_action).status_code, 422)
 
+    def test_duration_and_asset_type_fields_and_actions_are_supported(self):
+        duration_rule = self.payload()
+        duration_rule.update({"name": "Minimum track duration", "field": "duration", "action": "drop_if_less_than", "value": "30"})
+        duration_response = self.client.post("/api/rules", json=duration_rule)
+        self.assertEqual(duration_response.status_code, 200, duration_response.text)
+
+        asset_rule = self.payload()
+        asset_rule.update({"name": "Music only", "field": "asset_type", "action": "drop_if_not_in", "value": "music,song"})
+        asset_response = self.client.post("/api/rules", json=asset_rule)
+        self.assertEqual(asset_response.status_code, 200, asset_response.text)
+
+        preview = self.client.post("/api/rules/preview", json={
+            "station_id": "station-a",
+            "metadata": {"title": "Station ID", "duration": 12, "asset_type": "sweeper"},
+        })
+        self.assertEqual(preview.status_code, 200, preview.text)
+        self.assertFalse(preview.json()["accepted"])
+
     def test_update_missing_rule_returns_not_found(self):
         response = self.client.put("/api/rules/missing-rule", json=self.payload())
         self.assertEqual(response.status_code, 404)
