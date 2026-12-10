@@ -466,7 +466,7 @@ def clear_song_history() -> int:
 
 
 
-def list_outputs() -> list[dict[str, Any]]:
+def list_outputs(*, include_secrets: bool = False) -> list[dict[str, Any]]:
     with db_connection() as connection:
         rows = connection.execute(
             "SELECT id, name, method, url, transport, host, port, append_newline, content_type, payload_template, enabled, created_at, updated_at, server_config "
@@ -476,7 +476,7 @@ def list_outputs() -> list[dict[str, Any]]:
     for row in rows:
         item = dict(row)
         config = json.loads(item.pop("server_config") or "{}")
-        item.update({k: v for k, v in config.items() if k != "server_password"})
+        item.update(config if include_secrets else {k: v for k, v in config.items() if k != "server_password"})
         item["password_configured"] = bool(config.get("server_password"))
         item["enabled"] = bool(item["enabled"])
         item["append_newline"] = bool(item["append_newline"])
