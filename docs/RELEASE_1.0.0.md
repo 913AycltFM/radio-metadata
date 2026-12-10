@@ -43,7 +43,7 @@ The repository currently identifies itself as **1.0.0-alpha.2**. The following a
 - RDS/RBDS profile CRUD, validation, and preview. This is configuration groundwork, not live RDS transmission.
 - Raw TCP, UDP, and optional serial byte-transport primitives. These are not complete encoder protocols.
 - Generic timed metadata override prototype. It currently targets the existing HTTP output path; it is not a complete RDS RadioText/PS scheduler or a complete streaming-server scheduler.
-- Per-field metadata merge engine with persisted profiles, API, dashboard controls, preview, and initial live dispatch integration. Source-group definition and overlapping-profile behavior still need hardening.
+- Per-field metadata merge engine with explicit persisted source groups, per-field priorities, fallbacks, API, dashboard controls, preview, and live dispatch integration. Unavailable-source failover and overlapping-profile behavior still need hardening.
 - Data Rules with persistence, API, dashboard create/edit/list/delete, sample-metadata preview, deterministic transformations and filters, and live dispatch application. Advanced mapping/conditional features and broader integration coverage remain outstanding.
 - Input Scheduling with persistent weekly windows, IANA time zones, overnight windows, priority-based online-source failover, CRUD/preview API, dashboard controls, and live metadata source selection. Date-specific/holiday exceptions and expanded integration coverage remain future work.
 - Linux installer, systemd service, terminal operation scripts, and dashboard updater helper.
@@ -149,7 +149,7 @@ Update this section whenever a milestone lands. Mark an item complete only when 
 | AzuraCast input | Alpha implementation; needs production integration verification | Yes |
 | HTTP GET/POST outputs | Alpha implementation; needs real destination integration tests and reliability review | Yes |
 | Metadata history and delivery logs | Baseline implemented; needs failure/retention tests | Yes |
-| Metadata merge | Initial persistence/API/UI/dispatch implemented; grouping/failover hardening and broader tests remain | Yes |
+| Metadata merge | Explicit source-group persistence/API/UI, field priorities, fallbacks, preview, dispatch, and API/migration tests implemented; failover and overlapping-profile behavior remain | Yes |
 | Data Rules | Persistence/API/UI create-edit-delete, sample preview, live transforms/filters, and API tests implemented; advanced conditions and integration coverage remain | Yes |
 | Input Scheduling | Weekly recurring schedules, time zones, overnight windows, priority failover, API/UI, and live source selection implemented; date exceptions and expanded integration tests remain | Yes |
 | Message scheduling | Generic HTTP metadata override prototype only | Yes |
