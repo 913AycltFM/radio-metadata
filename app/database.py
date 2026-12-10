@@ -80,7 +80,7 @@ def record_now_playing(station: dict[str, Any], recorded_at: str) -> bool:
 
 def get_song_history(limit: int = 50, station_id: str | None = None) -> list[dict[str, Any]]:
     limit = max(1, min(int(limit), 500))
-    with connect() as connection:
+    with db_connection() as connection:
         if station_id:
             rows = connection.execute(
                 "SELECT * FROM song_history WHERE station_id = ? ORDER BY id DESC LIMIT ?",
