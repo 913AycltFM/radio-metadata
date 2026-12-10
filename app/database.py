@@ -154,6 +154,18 @@ def initialize_database() -> None:
         connection.execute("CREATE INDEX IF NOT EXISTS idx_artwork_library_match ON artwork_library(enabled, station_id, priority)")
 
         connection.execute("""
+            CREATE TABLE IF NOT EXISTS artwork_lookup_cache (
+                cache_key TEXT PRIMARY KEY,
+                artist TEXT NOT NULL,
+                title TEXT NOT NULL,
+                artwork_url TEXT NOT NULL DEFAULT '',
+                expires_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        connection.execute("CREATE INDEX IF NOT EXISTS idx_artwork_lookup_expiry ON artwork_lookup_cache(expires_at)")
+
+        connection.execute("""
             CREATE TABLE IF NOT EXISTS rds_profiles (
                 station_id TEXT PRIMARY KEY,
                 station_name TEXT NOT NULL,
@@ -954,3 +966,25 @@ def delete_artwork_entry(entry_id: str) -> bool:
     with db_connection() as connection:
         cursor = connection.execute("DELETE FROM artwork_library WHERE id = ?", (entry_id,))
     return cursor.rowcount > 0
+
+
+
+def get_artwork_cache(cache_key: str) -> dict[str, Any] | None:
+    with db_connection() as connection:
+        row = connection.execute(
+            "SELECT cache_key, artist, title, artwork_url, expires_at FROM artwork_lookup_cache WHERE cache_key = ?",
+            (cache_key,),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def save_artwork_cache(item: dict[str, Any]) -> None:
+    with db_connection() as connection:
+        connection.execute("""
+            INSERT INTO artwork_lookup_cache (cache_key, artist, title, artwork_url, expires_at)
+            VALUES (:cache_key, :artist, :title, :artwork_url, :expires_at)
+            ON CONFLICT(cache_key) DO UPDATE SET
+                artist=excluded.artist, title=excluded.title,
+                artwork_url=excluded.artwork_url, expires_at=excluded.expires_at,
+                updated_at=CURRENT_TIMESTAMP
+        """, item)
