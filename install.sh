@@ -226,11 +226,22 @@ def main():
         if not cert.is_file():
             emit(True, "No certificate has been issued for this domain yet.", configured=False, domain=domain)
             return 0
-        result = run(["certbot", "certificates", "--cert-name", domain], timeout=20)
-        output = result.stdout + result.stderr
-        expiry = next((line.strip() for line in output.splitlines() if "Expiry Date:" in line), "")
+        match = run(["openssl", "x509", "-in", str(cert), "-noout", "-checkhost", domain], timeout=15)
+        expiry_result = run(["openssl", "x509", "-in", str(cert), "-noout", "-enddate"], timeout=15)
+        expiry = expiry_result.stdout.strip().removeprefix("notAfter=") if expiry_result.returncode == 0 else ""
+        valid_now = run(["openssl", "x509", "-in", str(cert), "-noout", "-checkend", "0"], timeout=15)
+        site_text = NGINX_SITE.read_text(errors="replace") if NGINX_SITE.is_file() else ""
+        server_name_ok = any(domain in line.split() for line in site_text.splitlines() if line.strip().startswith("server_name "))
         timer = run(["systemctl", "is-active", "certbot.timer"], timeout=10)
-        emit(True, "Certificate found." if result.returncode == 0 else "Certificate files found.", configured=True, domain=domain, expiry=expiry, renewal_timer=timer.stdout.strip() or "unknown")
+        timer_state = timer.stdout.strip() or "unknown"
+        configured = match.returncode == 0 and valid_now.returncode == 0 and server_name_ok
+        if configured:
+            message = "A valid certificate matches this domain and the Radio Metadata Nginx site is configured."
+        elif match.returncode != 0 or valid_now.returncode != 0:
+            message = "A certificate exists, but it is expired or does not match this domain."
+        else:
+            message = "A matching certificate exists, but the Radio Metadata Nginx site is not configured for this domain."
+        emit(True, message, configured=configured, certificate_matches=match.returncode == 0, nginx_domain_configured=server_name_ok, domain=domain, expiry=expiry, renewal_timer=timer_state, url="https://" + domain if configured else "")
         return 0
     if action != "enable" or len(sys.argv) != 4:
         emit(False, "Unsupported HTTPS operation.")
@@ -284,14 +295,16 @@ def main():
     }}
 }}
 """
-    NGINX_SITE.write_text(config)
     NGINX_ENABLED.parent.mkdir(parents=True, exist_ok=True)
     if NGINX_ENABLED.exists() and not NGINX_ENABLED.is_symlink():
         emit(False, "A regular Nginx site file already exists at the Radio Metadata site path; refusing to replace it.")
         return 1
-    if NGINX_ENABLED.is_symlink():
-        NGINX_ENABLED.unlink()
-    NGINX_ENABLED.symlink_to(NGINX_SITE)
+    if NGINX_ENABLED.is_symlink() and NGINX_ENABLED.resolve() != NGINX_SITE:
+        emit(False, "The enabled Radio Metadata Nginx link points to a different site; refusing to replace it.")
+        return 1
+    NGINX_SITE.write_text(config)
+    if not NGINX_ENABLED.is_symlink():
+        NGINX_ENABLED.symlink_to(NGINX_SITE)
     test = run(["nginx", "-t"], timeout=20)
     if test.returncode:
         emit(False, "Nginx configuration test failed. Existing site files were not removed.")
