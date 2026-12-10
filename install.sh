@@ -78,36 +78,60 @@ set -Eeuo pipefail
 APP_DIR="/opt/radio-metadata"
 APP_USER="radiometa"
 STATUS="/var/lib/radio-metadata/update-status.json"
-write_status() {
-  printf '{"state":"%s","message":"%s","updated_at":"%s"}\n' "$1" "$2" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >"$STATUS"
-  chmod 644 "$STATUS"
-  chown root:"$APP_USER" "$STATUS"
-}
-if [[ "${EUID}" -ne 0 ]]; then exit 1; fi
-if [[ ! -d "$APP_DIR/.git" ]] || [[ "$(git -C "$APP_DIR" remote get-url origin)" != "https://github.com/913AycltFM/radio-metadata.git" ]]; then
-  write_status failed "Installation repository validation failed."
+LOG="/var/log/radio-metadata-update.log"
+
+if [[ "${EUID}" -ne 0 ]]; then
+  echo "This updater must run as root." >&2
   exit 1
 fi
-OLD_COMMIT="$(git -C "$APP_DIR" rev-parse HEAD)"
-write_status running "Downloading the latest Radio Metadata update."
+exec >>"$LOG" 2>&1
+echo "===== Radio Metadata update started $(date -u +%Y-%m-%dT%H:%M:%SZ) ====="
+
+write_status() {
+  local state="$1" message="$2" tmp
+  tmp="$(mktemp "${STATUS}.XXXXXX")"
+  printf '{"state":"%s","message":"%s","updated_at":"%s"}\n' "$state" "$message" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >"$tmp"
+  chmod 644 "$tmp"
+  chown root:"$APP_USER" "$tmp"
+  mv -f "$tmp" "$STATUS"
+}
+GIT=(git -c "safe.directory=$APP_DIR" -C "$APP_DIR")
+OLD_COMMIT=""
+
 rollback() {
   local code=$?
-  if [[ "$code" -ne 0 ]]; then
-    git -C "$APP_DIR" reset --hard "$OLD_COMMIT" || true
+  trap - ERR
+  echo "ERROR: updater failed with exit code $code"
+  if [[ -n "$OLD_COMMIT" ]]; then
+    "${GIT[@]}" reset --hard "$OLD_COMMIT" || true
     "$APP_DIR/.venv/bin/pip" install -r "$APP_DIR/requirements.txt" || true
-    write_status failed "Update failed. The previous application version was restored."
-    systemctl restart radio-metadata || true
   fi
+  write_status failed "Update failed. See /var/log/radio-metadata-update.log for details."
+  systemctl restart radio-metadata || true
   exit "$code"
 }
 trap rollback ERR
-git -C "$APP_DIR" fetch --prune origin main
-git -C "$APP_DIR" merge --ff-only origin/main
+
+if [[ ! -d "$APP_DIR/.git" ]]; then
+  echo "ERROR: Git repository not found at $APP_DIR"
+  false
+fi
+REMOTE="$("${GIT[@]}" remote get-url origin)"
+if [[ "$REMOTE" != "https://github.com/913AycltFM/radio-metadata.git" ]]; then
+  echo "ERROR: unexpected Git remote: $REMOTE"
+  false
+fi
+OLD_COMMIT="$("${GIT[@]}" rev-parse HEAD)"
+write_status running "Downloading the latest Radio Metadata update."
+
+"${GIT[@]}" fetch --prune origin main
+"${GIT[@]}" merge --ff-only origin/main
 chown -R "$APP_USER:$APP_USER" "$APP_DIR"
 "$APP_DIR/.venv/bin/pip" install -r "$APP_DIR/requirements.txt"
 systemctl restart radio-metadata
-trap - ERR
 write_status success "Radio Metadata was updated successfully."
+trap - ERR
+echo "===== Radio Metadata update completed successfully $(date -u +%Y-%m-%dT%H:%M:%SZ) ====="
 UPDATER
 chown root:root /usr/local/sbin/radio-metadata-update
 chmod 750 /usr/local/sbin/radio-metadata-update
