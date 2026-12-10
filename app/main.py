@@ -396,16 +396,8 @@ async def poll_sources(due_only: bool = False) -> list[dict[str, Any]]:
             all_schedules = list_input_schedules()
             scheduled_source_ids = {item["input_id"] for item in all_schedules if item["enabled"]}
             scheduled_station_ids = {item["station_id"] for item in all_schedules if item["enabled"]}
-            handled_sources: set[str] = set()
-            for station_id in scheduled_station_ids:
-                resolution, scheduled_station = resolve_scheduled_station(station_id)
-                selected_id = resolution.get("selected_input_id")
-                if selected_id:
-                    handled_sources.add(selected_id)
-                    if selected_id in changed_ids:
-                        await dispatch_metadata(scheduled_station)
+            handled_sources: set[str] = set(scheduled_source_ids)
             profiles = list_merge_profiles()
-            handled_sources.update(scheduled_source_ids)
             for profile in profiles:
                 priorities = profile.get("priorities") or {}
                 configured_ids = {source_id for ids in priorities.values() for source_id in ids}
@@ -475,7 +467,8 @@ async def input_schedule_loop() -> None:
             for station_id in station_ids:
                 resolution, station = resolve_scheduled_station(station_id, now)
                 selected_id = resolution.get("selected_input_id")
-                state = f"{resolution.get('selected_schedule_id')}:{selected_id}" if selected_id else None
+                signature = "|".join(str(station.get(key) or "") for key in ("artist", "title", "album", "art")) if station else ""
+                state = f"{resolution.get('selected_schedule_id')}:{selected_id}:{signature}" if selected_id else None
                 previous = last_input_schedule_state.get(station_id)
                 last_input_schedule_state[station_id] = state
                 current_ids.add(station_id)
