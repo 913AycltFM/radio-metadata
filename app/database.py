@@ -129,6 +129,15 @@ def initialize_database() -> None:
         )
 
         connection.execute("""
+            CREATE TABLE IF NOT EXISTS merge_profiles (
+                station_id TEXT PRIMARY KEY,
+                priorities_json TEXT NOT NULL DEFAULT '{}',
+                fallback_json TEXT NOT NULL DEFAULT '{}',
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+        connection.execute("""
             CREATE TABLE IF NOT EXISTS scheduled_messages (
                 id TEXT PRIMARY KEY,
                 name TEXT NOT NULL,
@@ -421,3 +430,52 @@ def get_active_scheduled_message(station_id: str, now: str) -> dict[str, Any] | 
             LIMIT 1
         """, (station_id, now, now, station_id)).fetchone()
     return {**dict(row), "enabled": bool(row["enabled"])} if row else None
+
+
+def list_merge_profiles() -> list[dict[str, Any]]:
+    import json
+    with db_connection() as connection:
+        rows = connection.execute(
+            "SELECT station_id, priorities_json, fallback_json, updated_at FROM merge_profiles ORDER BY station_id"
+        ).fetchall()
+    return [{
+        "station_id": row["station_id"],
+        "priorities": json.loads(row["priorities_json"]),
+        "fallback": json.loads(row["fallback_json"]),
+        "updated_at": row["updated_at"],
+    } for row in rows]
+
+
+def get_merge_profile(station_id: str) -> dict[str, Any] | None:
+    import json
+    with db_connection() as connection:
+        row = connection.execute(
+            "SELECT station_id, priorities_json, fallback_json, updated_at FROM merge_profiles WHERE station_id = ?",
+            (station_id,),
+        ).fetchone()
+    if not row:
+        return None
+    return {
+        "station_id": row["station_id"],
+        "priorities": json.loads(row["priorities_json"]),
+        "fallback": json.loads(row["fallback_json"]),
+        "updated_at": row["updated_at"],
+    }
+
+
+def save_merge_profile(item: dict[str, Any]) -> dict[str, Any]:
+    import json
+    with db_connection() as connection:
+        connection.execute("""
+            INSERT INTO merge_profiles (station_id, priorities_json, fallback_json)
+            VALUES (?, ?, ?)
+            ON CONFLICT(station_id) DO UPDATE SET
+                priorities_json=excluded.priorities_json,
+                fallback_json=excluded.fallback_json,
+                updated_at=CURRENT_TIMESTAMP
+        """, (
+            item["station_id"],
+            json.dumps(item.get("priorities", {}), separators=(",", ":")),
+            json.dumps(item.get("fallback", {}), separators=(",", ":")),
+        ))
+    return get_merge_profile(item["station_id"]) or item
