@@ -1,0 +1,74 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from app import database
+from app.outputs import DEFAULT_TEMPLATE, render_template
+
+
+class OutputTemplateTests(unittest.TestCase):
+    def test_default_template_renders_valid_json_and_escapes_quotes(self):
+        metadata = {
+            "artist": 'Artist "One"',
+            "title": "A \n New Track",
+            "album": "Album",
+            "art": "https://example.invalid/art.jpg",
+            "name": "91.3 Ayclt FM",
+            "duration": 211,
+            "received_at": "2026-12-10T12:00:00+00:00",
+        }
+        rendered = render_template(DEFAULT_TEMPLATE, metadata, json_mode=True)
+        payload = json.loads(rendered)
+        self.assertEqual(payload["artist"], metadata["artist"])
+        self.assertEqual(payload["title"], metadata["title"])
+        self.assertEqual(payload["artwork_url"], metadata["art"])
+        self.assertEqual(payload["station"], metadata["name"])
+        self.assertEqual(payload["duration"], 211)
+
+    def test_url_placeholders_are_encoded(self):
+        rendered = render_template(
+            "https://example.invalid/now-playing?artist={artist}&title={title}",
+            {"artist": "A & B", "title": "Song Name"},
+            url=True,
+        )
+        self.assertEqual(
+            rendered,
+            "https://example.invalid/now-playing?artist=A%20%26%20B&title=Song%20Name",
+        )
+
+
+class OutputDatabaseTests(unittest.TestCase):
+    def setUp(self):
+        self.tempdir = tempfile.TemporaryDirectory()
+        self.db_path = Path(self.tempdir.name) / "radio-metadata.sqlite3"
+        self.path_patch = patch.object(database, "database_path", return_value=self.db_path)
+        self.path_patch.start()
+        database.initialize_database()
+
+    def tearDown(self):
+        self.path_patch.stop()
+        self.tempdir.cleanup()
+
+    def test_create_update_list_and_delete_output(self):
+        item = {
+            "id": "website", "name": "Website Now Playing", "method": "POST",
+            "url": "https://example.invalid/now-playing",
+            "content_type": "application/json", "payload_template": DEFAULT_TEMPLATE,
+            "enabled": True,
+        }
+        created = database.save_output(item)
+        self.assertEqual(created["id"], "website")
+        self.assertTrue(created["enabled"])
+        updated = database.save_output(dict(item, name="Updated Website", enabled=False))
+        self.assertEqual(updated["name"], "Updated Website")
+        self.assertFalse(updated["enabled"])
+        self.assertEqual(database.list_outputs()[0]["id"], "website")
+        self.assertTrue(database.delete_output("website"))
+        self.assertFalse(database.delete_output("website"))
+        self.assertEqual(database.list_outputs(), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
