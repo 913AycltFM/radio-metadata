@@ -1,3 +1,4 @@
+import asyncio
 import unittest
 from datetime import datetime, timezone
 from unittest.mock import AsyncMock, patch
@@ -51,7 +52,7 @@ class InputConnectionTestApiTests(unittest.TestCase):
         read.assert_awaited_once()
         self.assertFalse(read.await_args.kwargs["record_history"])
         with patch("app.main.list_inputs", return_value=[]):
-            self.assertEqual(main.inputs()["count"], 0)
+            self.assertEqual(asyncio.run(main.inputs())["count"], 0)
 
     def test_connection_test_reports_api_errors(self):
         fake_result = {
