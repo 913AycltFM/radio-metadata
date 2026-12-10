@@ -121,6 +121,8 @@ async def deliver_output(destination: dict[str, Any], metadata: dict[str, Any]) 
                 "message": "Streaming-server metadata update accepted" if response.is_success else f"Streaming server returned HTTP {response.status_code}",
             }
         except httpx.HTTPError as exc:
+            if transport == "shoutcast":
+                return {"success": False, "status_code": None, "message": "SHOUTcast metadata request failed; check server reachability and DNAS credentials."}
             return {"success": False, "status_code": None, "message": str(exc)[:500]}
 
     method = destination["method"].upper()
