@@ -75,15 +75,23 @@ async def _search(
     return results if isinstance(results, list) else []
 
 
-async def lookup_artwork(metadata: dict[str, Any], client: httpx.AsyncClient | None = None) -> dict[str, Any]:
+async def lookup_artwork(metadata: dict[str, Any], client: httpx.AsyncClient | None = None, *, fallback_url: str = "") -> dict[str, Any]:
     """Fill missing artwork using exact normalized song matching, then exact album fallback."""
     if str(metadata.get("art") or "").strip():
         return metadata
+    fallback = str(fallback_url or "").strip()
+    parsed_fallback = urlsplit(fallback)
+    if parsed_fallback.scheme != "https" or not parsed_fallback.hostname or parsed_fallback.username or parsed_fallback.password:
+        fallback = ""
+    def with_fallback(value: dict[str, Any]) -> dict[str, Any]:
+        if fallback and not str(value.get("art") or "").strip():
+            return {**value, "art": fallback, "artwork_source": "Configured fallback"}
+        return value
     artist = str(metadata.get("artist") or "").strip()
     title = str(metadata.get("title") or "").strip()
     album = str(metadata.get("album") or "").strip()
     if not artist or not title or title.casefold() in {"unknown", "unknown title"}:
-        return metadata
+        return with_fallback(metadata)
 
     cache_key = _key(artist, title, album)
     cached = get_artwork_cache(cache_key)
@@ -94,7 +102,7 @@ async def lookup_artwork(metadata: dict[str, Any], client: httpx.AsyncClient | N
             if expiry > now:
                 if cached.get("artwork_url"):
                     return {**metadata, "art": cached["artwork_url"], "artwork_source": cached.get("source") or "iTunes Search"}
-                return metadata
+                return with_fallback(metadata)
         except (TypeError, ValueError):
             pass
 
@@ -138,9 +146,9 @@ async def lookup_artwork(metadata: dict[str, Any], client: httpx.AsyncClient | N
         })
         if artwork_url:
             return {**metadata, "art": artwork_url, "artwork_source": source}
-        return metadata
+        return with_fallback(metadata)
     except (httpx.HTTPError, ValueError, TypeError, KeyError):
-        return metadata
+        return with_fallback(metadata)
     finally:
         if owns_client:
             await http.aclose()
