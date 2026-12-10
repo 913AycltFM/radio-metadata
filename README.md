@@ -13,7 +13,7 @@ An independent, open-source radio metadata platform supporting **FM broadcast RD
 Radio Metadata supports two distinct metadata delivery paths:
 
 1. **FM broadcast RDS/RBDS:** manages station identity and RDS/RBDS profile data. The current alpha supports profile configuration, validation, and preview; live encoder transmission is not yet implemented.
-2. **Internet radio:** manages now-playing metadata for online streams. The current alpha has AzuraCast input polling and configurable HTTP GET/POST outputs. Other streaming-server integrations remain future work.
+2. **Internet radio:** manages now-playing metadata for online streams. The alpha includes configurable HTTP GET/POST, TCP/UDP, Icecast mount metadata, and SHOUTcast DNAS metadata outputs.
 
 Playout and automation systems can provide metadata to either workflow. FM encoders and internet streaming servers use different protocols, so their output pipelines remain separate.
 
@@ -25,7 +25,9 @@ Playout and automation systems can provide metadata to either workflow. FM encod
 - Automatic SQLite song-history capture when an observed track changes.
 - Input enable/disable, edit, and delete controls.
 - Test an AzuraCast connection from the input form before saving; the test does not create an input or add a song-history entry.
-- Configurable HTTP GET/POST, TCP socket, and UDP datagram output destinations, persisted in SQLite.
+- Configurable HTTP GET/POST, TCP socket, UDP datagram, Icecast, and SHOUTcast DNAS output destinations, persisted in SQLite.
+- Icecast metadata updates through `/admin/metadata` with HTTP authentication and a selected mountpoint.
+- SHOUTcast metadata updates through `admin.cgi` with a selected stream ID; the DNAS API requires the admin password as a query parameter.
 - Automatic output delivery on observed track changes and manual test sends.
 - Persistent output delivery logs.
 - Metadata placeholders for artist, title, album, artwork, station, duration, and observed time.
@@ -79,7 +81,7 @@ HTTPS is optional. If it is not selected, the existing HTTP/LAN installation beh
 
 ## Configure
 
-The first-run configuration is station-neutral; no station is preconfigured. Add a supported input in the dashboard. Available polling connectors include AzuraCast, HTTP/HTTPS JSON APIs, RSS/Atom feeds, newline-delimited JSON over TCP, and local JSON files. Configure HTTP GET/POST destinations for the current internet-metadata output path. RDS/RBDS profiles can be configured and previewed, but live encoder control is not yet available.
+The first-run configuration is station-neutral; no station is preconfigured. Add a supported input in the dashboard. Available polling connectors include AzuraCast, HTTP/HTTPS JSON APIs, RSS/Atom feeds, newline-delimited JSON over TCP, and local JSON files. Configure HTTP, TCP/UDP, Icecast, or SHOUTcast destinations for the internet-metadata output path. Icecast requires an absolute server base URL, mountpoint, and credentials. SHOUTcast requires the DNAS base URL, stream ID, and admin password. Use HTTPS when available; SHOUTcast DNAS authentication places its password in the request query string, which may be recorded by server/proxy logs. Icecast metadata updates are subject to Icecast mount and codec support. RDS/RBDS profiles can be configured and previewed, but live encoder control is not yet available.
 
 ## API
 
@@ -98,8 +100,8 @@ The first-run configuration is station-neutral; no station is preconfigured. Add
 - `POST /api/messages` — create a scheduled metadata message.
 - `PUT /api/messages/{message_id}` — update a scheduled message.
 - `DELETE /api/messages/{message_id}` — remove a scheduled message.
-- `GET /api/outputs` — list configured HTTP, TCP, and UDP destinations.
-- `POST /api/outputs` — add an HTTP, TCP, or UDP destination.
+- `GET /api/outputs` — list configured HTTP, TCP, UDP, Icecast, and SHOUTcast destinations (passwords are never returned).
+- `POST /api/outputs` — add an HTTP, TCP, UDP, Icecast, or SHOUTcast destination.
 - `PUT /api/outputs/{output_id}` — update a destination.
 - `DELETE /api/outputs/{output_id}` — delete a destination.
 - `POST /api/outputs/{output_id}/test` — send a test using current metadata or sample data.
@@ -115,7 +117,7 @@ The current Message Scheduler is an alpha prototype for timed metadata overrides
 
 ## Metadata outputs
 
-Open **Outputs** in the dashboard to add a destination. HTTP supports GET or POST to an HTTP/HTTPS URL. TCP opens a connection, writes one UTF-8 payload, optionally appends a newline, and closes the connection. UDP sends one UTF-8 datagram. Enter the host and port for TCP/UDP. Enabled destinations receive metadata automatically when the background poller observes a track change. Use **Send test** to send the current online track (or a sample payload if no station is online). TCP delivery confirms that the local socket write completed; UDP delivery confirms that the datagram was handed to the operating system, not that the receiver processed it.
+Open **Outputs** in the dashboard to add a destination. HTTP supports GET or POST; TCP writes one UTF-8 payload per connection; UDP sends one UTF-8 datagram. Icecast uses `/admin/metadata` with `mount`, `mode=updinfo`, and `song`, authenticated with HTTP Basic authentication. SHOUTcast uses `/admin.cgi?sid=...&mode=updinfo&song=...&pass=...`. Keep server URLs and credentials private; SHOUTcast DNAS requires its password in the query string, so prefer HTTPS and review proxy/server access-log policies. Icecast metadata updating is mount-specific and depends on server configuration and supported stream codecs. Enabled destinations receive metadata automatically when the background poller observes a track change. Use **Send test** to send the current online track (or a sample payload if no station is online). TCP delivery confirms that the local socket write completed; UDP delivery confirms that the datagram was handed to the operating system, not that the receiver processed it.
 
 Available template placeholders:
 
