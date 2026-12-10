@@ -148,7 +148,7 @@ class LetsEncryptRequest(BaseModel):
 
 class InputCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "acrcloud", "icecast", "radiodj", "radioboss", "mairlist", "megaseg", "myriadocp", "nextkast"] = "azuracast"
+    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "acrcloud", "icecast", "radiodj", "radioboss", "mairlist", "megaseg", "myriadocp", "nextkast", "nprcomposer"] = "azuracast"
     base_url: HttpUrl | None = None
     request_method: Literal["GET", "POST"] = "GET"
     response_format: Literal["json", "xml"] = "json"
@@ -179,6 +179,11 @@ class InputCreate(BaseModel):
         if self.input_type == "azuracast":
             if self.base_url is None or not self.station_shortcode.strip():
                 raise ValueError("AzuraCast inputs require a server URL and station shortcode.")
+        elif self.input_type == "nprcomposer":
+            if not re.fullmatch(r"[A-Fa-f0-9]{24}", self.station_shortcode.strip()):
+                raise ValueError("NPR Composer 2 requires the 24-character hexadecimal UCS / widget ID.")
+            if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", self.station_id.strip()):
+                raise ValueError("NPR Composer 2 requires a destination station ID using letters, numbers, dots, underscores, or hyphens.")
         elif self.input_type == "acrcloud":
             if self.audio_url is None or self.audio_url.scheme not in {"http", "https"}:
                 raise ValueError("ACRCloud inputs require an HTTP or HTTPS audio stream URL.")
@@ -1073,7 +1078,80 @@ async def read_icecast_input(client: httpx.AsyncClient, source: dict[str, Any], 
     return result
 
 
+
+async def read_npr_composer_input(client: httpx.AsyncClient, source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
+    """Read the legacy NPR Composer 2 public widget API for a configured UCS ID."""
+    ucs = str(source.get("station_shortcode") or "").strip()
+    station_id = str(source.get("station_id") or source["id"])
+    result: dict[str, Any] = {
+        "id": source["id"], "name": source["name"], "shortcode": station_id,
+        "station_id": station_id, "input_type": "nprcomposer", "online": False,
+    }
+    try:
+        if not re.fullmatch(r"[A-Fa-f0-9]{24}", ucs):
+            raise ValueError("NPR Composer 2 UCS / widget ID must be 24 hexadecimal characters.")
+        endpoint = f"https://api.composer.nprstations.org/v1/widget/{ucs}/now"
+        response = await client.get(
+            endpoint,
+            params={"format": "json", "style": "v2", "show_song": "true"},
+            headers={"Accept": "application/json"},
+        )
+        response.raise_for_status()
+        if len(response.content) > 524288:
+            raise ValueError("NPR Composer response exceeds 512 KiB.")
+        data = response.json()
+        if not isinstance(data, dict):
+            raise ValueError("NPR Composer response must be a JSON object.")
+        on_now = data.get("onNow") or data.get("on_now") or {}
+        if not isinstance(on_now, dict):
+            on_now = {}
+        song = on_now.get("song") or data.get("song") or data.get("Track") or {}
+        if not isinstance(song, dict):
+            song = {}
+        program = on_now.get("program") or data.get("program") or {}
+        if not isinstance(program, dict):
+            program = {}
+        title = str(song.get("trackName") or song.get("title") or song.get("name") or "").strip()
+        artist = str(song.get("artistName") or song.get("artist") or song.get("composerName") or "").strip()
+        album = str(song.get("collectionName") or song.get("album") or "").strip()
+        artwork = str(
+            song.get("artworkUrl600") or song.get("artworkUrl100")
+            or song.get("AlbumArt") or song.get("artwork_url") or ""
+        ).strip()
+        raw_duration = song.get("_duration", song.get("duration"))
+        duration = _coerce_optional_int(raw_duration)
+        if duration is not None and "_duration" in song and duration > 86400:
+            duration = round(duration / 1000)
+        if duration is not None and not 0 <= duration <= 86400:
+            duration = None
+        program_name = str(program.get("name") or program.get("program_name") or "").strip()
+        program_format = str(program.get("program_format") or program.get("format") or "").strip()
+        program_id = str(program.get("program_id") or program.get("id") or "").strip()
+        if not title and program_name:
+            title = program_name
+            asset_type = "Program"
+        else:
+            asset_type = "Song" if title else ""
+        if not title:
+            raise ValueError("NPR Composer returned no current song or program title.")
+        result.update({
+            "online": True, "title": title, "artist": artist, "album": album,
+            "art": artwork, "duration": duration, "asset_type": asset_type,
+            "dj": str(program.get("host") or program.get("presenter") or "").strip() or None,
+            "program_name": program_name, "program_format": program_format,
+            "program_id": program_id,
+            "received_at": datetime.now(timezone.utc).isoformat(),
+        })
+        if record_history:
+            result["metadata_changed"] = record_now_playing(result, result["received_at"])
+    except (httpx.HTTPError, ValueError, TypeError, KeyError) as exc:
+        result["error"] = str(exc)
+    return result
+
+
 async def read_station(client: httpx.AsyncClient, source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
+    if source.get("input_type") == "nprcomposer":
+        return await read_npr_composer_input(client, source, record_history=record_history)
     if source.get("input_type") == "radiodj":
         return await read_radiodj_input(source, record_history=record_history)
     if source.get("input_type") == "icecast":
@@ -1129,7 +1207,7 @@ async def poll_sources(due_only: bool = False) -> list[dict[str, Any]]:
     global latest_stations, last_polled
     async with poll_lock:
         all_enabled_inputs = [item for item in list_inputs() if item["enabled"]]
-        sources = [item for item in all_enabled_inputs if item["input_type"] in {"azuracast", "http", "rss", "tcp", "file", "stationplaylist", "myriadocp", "icecast", "radiodj"}]
+        sources = [item for item in all_enabled_inputs if item["input_type"] in {"azuracast", "http", "rss", "tcp", "file", "stationplaylist", "myriadocp", "icecast", "radiodj", "nprcomposer"}]
         active_ids = {item["id"] for item in all_enabled_inputs}
         latest_by_id = {item["id"]: item for item in latest_stations if item["id"] in active_ids}
         now = asyncio.get_running_loop().time()
@@ -1547,7 +1625,7 @@ async def run_input_connection_test(source: dict[str, Any]) -> dict[str, Any]:
         "success": bool(result.get("online")),
         "online": bool(result.get("online")),
         "input": summary,
-        "metadata": {key: result.get(key) for key in ("artist", "title", "album", "art", "is_live", "dj", "listeners", "next_title")},
+        "metadata": {key: result.get(key) for key in ("artist", "title", "album", "art", "is_live", "dj", "listeners", "next_title", "program_name", "program_format")},
         "checked_at": result.get("received_at"),
         "message": "Connection successful; station metadata was received." if result.get("online") else "The API responded, but the station reports that it is offline.",
     }
