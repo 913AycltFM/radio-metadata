@@ -231,17 +231,18 @@ def main():
         expiry = expiry_result.stdout.strip().removeprefix("notAfter=") if expiry_result.returncode == 0 else ""
         valid_now = run(["openssl", "x509", "-in", str(cert), "-noout", "-checkend", "0"], timeout=15)
         site_text = NGINX_SITE.read_text(errors="replace") if NGINX_SITE.is_file() else ""
-        server_name_ok = any(domain in line.split() for line in site_text.splitlines() if line.strip().startswith("server_name "))
+        server_name_ok = any(re.search(r"\b" + re.escape(domain) + r"\s*;", line) for line in site_text.splitlines() if line.strip().startswith("server_name "))
+        tls_listener_ok = bool(re.search(r"listen\s+443\s+ssl", site_text))
         timer = run(["systemctl", "is-active", "certbot.timer"], timeout=10)
         timer_state = timer.stdout.strip() or "unknown"
-        configured = match.returncode == 0 and valid_now.returncode == 0 and server_name_ok
+        configured = match.returncode == 0 and valid_now.returncode == 0 and server_name_ok and tls_listener_ok
         if configured:
             message = "A valid certificate matches this domain and the Radio Metadata Nginx site is configured."
         elif match.returncode != 0 or valid_now.returncode != 0:
             message = "A certificate exists, but it is expired or does not match this domain."
         else:
             message = "A matching certificate exists, but the Radio Metadata Nginx site is not configured for this domain."
-        emit(True, message, configured=configured, certificate_matches=match.returncode == 0, nginx_domain_configured=server_name_ok, domain=domain, expiry=expiry, renewal_timer=timer_state, url="https://" + domain if configured else "")
+        emit(True, message, configured=configured, certificate_matches=match.returncode == 0, nginx_domain_configured=server_name_ok, tls_listener_configured=tls_listener_ok, domain=domain, expiry=expiry, renewal_timer=timer_state, url="https://" + domain if configured else "")
         return 0
     if action != "enable" or len(sys.argv) != 4:
         emit(False, "Unsupported HTTPS operation.")
