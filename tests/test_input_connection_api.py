@@ -1,0 +1,96 @@
+import unittest
+from datetime import datetime, timezone
+from unittest.mock import AsyncMock, patch
+
+from fastapi.testclient import TestClient
+
+from app import main
+
+
+class InputConnectionTestApiTests(unittest.TestCase):
+    def setUp(self):
+        self.client = TestClient(main.app)
+
+    def payload(self):
+        return {
+            "name": "Test station",
+            "input_type": "azuracast",
+            "base_url": "https://radio.example.com",
+            "station_shortcode": "example_fm",
+            "enabled": True,
+            "poll_interval_seconds": 15,
+        }
+
+    def test_connection_test_returns_metadata_without_saving_input(self):
+        received_at = datetime.now(timezone.utc).isoformat()
+        fake_result = {
+            "id": "connection-test",
+            "name": "Test station",
+            "shortcode": "example_fm",
+            "input_type": "azuracast",
+            "online": True,
+            "artist": "Example Artist",
+            "title": "Example Track",
+            "album": "Example Album",
+            "art": "https://radio.example.com/art.jpg",
+            "is_live": False,
+            "dj": None,
+            "listeners": 12,
+            "next_title": "Next Track",
+            "received_at": received_at,
+        }
+        with patch.object(main, "read_station", new=AsyncMock(return_value=fake_result)) as read:
+            response = self.client.post("/api/inputs/test", json=self.payload())
+
+        self.assertEqual(response.status_code, 200, response.text)
+        result = response.json()
+        self.assertTrue(result["success"])
+        self.assertEqual(result["metadata"]["artist"], "Example Artist")
+        self.assertEqual(result["metadata"]["title"], "Example Track")
+        self.assertEqual(result["metadata"]["listeners"], 12)
+        read.assert_awaited_once()
+        self.assertFalse(read.await_args.kwargs["record_history"])
+        with patch("app.main.list_inputs", return_value=[]):
+            self.assertEqual(main.inputs()["count"], 0)
+
+    def test_connection_test_reports_api_errors(self):
+        fake_result = {
+            "id": "connection-test",
+            "name": "Test station",
+            "shortcode": "example_fm",
+            "input_type": "azuracast",
+            "online": False,
+            "error": "connection refused",
+        }
+        with patch.object(main, "read_station", new=AsyncMock(return_value=fake_result)):
+            response = self.client.post("/api/inputs/test", json=self.payload())
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json()["success"])
+        self.assertIn("connection refused", response.json()["error"])
+
+    def test_connection_test_reports_station_offline(self):
+        fake_result = {
+            "id": "connection-test",
+            "name": "Test station",
+            "shortcode": "example_fm",
+            "input_type": "azuracast",
+            "online": False,
+            "received_at": datetime.now(timezone.utc).isoformat(),
+        }
+        with patch.object(main, "read_station", new=AsyncMock(return_value=fake_result)):
+            response = self.client.post("/api/inputs/test", json=self.payload())
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json()["success"])
+        self.assertEqual(response.json()["message"], "The API responded, but the station reports that it is offline.")
+
+    def test_connection_test_validates_input_configuration(self):
+        payload = self.payload()
+        payload["base_url"] = "not-a-url"
+        response = self.client.post("/api/inputs/test", json=payload)
+        self.assertEqual(response.status_code, 422)
+
+
+if __name__ == "__main__":
+    unittest.main()
