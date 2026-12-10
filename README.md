@@ -25,7 +25,7 @@ Playout and automation systems can provide metadata to either workflow. FM encod
 - Automatic SQLite song-history capture when an observed track changes.
 - Input enable/disable, edit, and delete controls.
 - Test an AzuraCast connection from the input form before saving; the test does not create an input or add a song-history entry.
-- Configurable HTTP GET and POST output destinations, persisted in SQLite.
+- Configurable HTTP GET/POST, TCP socket, and UDP datagram output destinations, persisted in SQLite.
 - Automatic output delivery on observed track changes and manual test sends.
 - Persistent output delivery logs.
 - Metadata placeholders for artist, title, album, artwork, station, duration, and observed time.
@@ -98,8 +98,8 @@ The first-run configuration is station-neutral; no station is preconfigured. Add
 - `POST /api/messages` — create a scheduled metadata message.
 - `PUT /api/messages/{message_id}` — update a scheduled message.
 - `DELETE /api/messages/{message_id}` — remove a scheduled message.
-- `GET /api/outputs` — list configured HTTP destinations.
-- `POST /api/outputs` — add an HTTP GET or POST destination.
+- `GET /api/outputs` — list configured HTTP, TCP, and UDP destinations.
+- `POST /api/outputs` — add an HTTP, TCP, or UDP destination.
 - `PUT /api/outputs/{output_id}` — update a destination.
 - `DELETE /api/outputs/{output_id}` — delete a destination.
 - `POST /api/outputs/{output_id}/test` — send a test using current metadata or sample data.
@@ -113,16 +113,16 @@ The API is evolving during alpha. Consult the source and release notes for the c
 
 The current Message Scheduler is an alpha prototype for timed metadata overrides on the HTTP output path. It is not audio playout scheduling and is not yet a complete RDS RadioText/PS or streaming-server scheduling implementation.
 
-## HTTP outputs
+## Metadata outputs
 
-Open **Outputs** in the dashboard to add a destination. Choose GET or POST, enter an HTTP/HTTPS URL, and enable it. Enabled destinations receive metadata automatically when the background poller observes a track change. Use **Send test** to send the current online track (or a sample payload if no station is online).
+Open **Outputs** in the dashboard to add a destination. HTTP supports GET or POST to an HTTP/HTTPS URL. TCP opens a connection, writes one UTF-8 payload, optionally appends a newline, and closes the connection. UDP sends one UTF-8 datagram. Enter the host and port for TCP/UDP. Enabled destinations receive metadata automatically when the background poller observes a track change. Use **Send test** to send the current online track (or a sample payload if no station is online). TCP delivery confirms that the local socket write completed; UDP delivery confirms that the datagram was handed to the operating system, not that the receiver processed it.
 
 Available template placeholders:
 
 - `{artist}`, `{title}`, `{album}`
 - `{artwork_url}`, `{station}`, `{duration}`, `{played_at}`
 
-For GET requests, placeholders in the URL are URL-encoded. POST supports JSON, plain text, and form URL-encoded content types. Only configure destinations you trust; output URLs may point to private LAN services.
+For HTTP GET requests, placeholders in the URL are URL-encoded. HTTP POST, TCP, and UDP support JSON, plain text, and form URL-encoded payload templates. JSON placeholders are escaped. Only configure destinations you trust; network outputs may point to private LAN services.
 
 ## Terminal commands
 
