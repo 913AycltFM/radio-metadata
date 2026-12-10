@@ -50,6 +50,8 @@ from app.metadata.artwork import apply_artwork, preview_artwork
 from app.metadata.artwork_lookup import lookup_artwork
 from app.inputs.acrcloud import recognize_stream
 from app.auth import admin_exists, create_admin, create_session, delete_session, session_username, verify_admin
+from app.rds.dispatch import build_now_playing_frame
+from app.rds.transports import TCPTransport, UDPTransport, SerialTransport
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -60,6 +62,7 @@ last_polled: dict[str, float] = {}
 last_scheduled_state: dict[str, str | None] = {}
 last_live_override_state: dict[str, str | None] = {}
 last_input_schedule_state: dict[str, str | None] = {}
+last_rds_sequence: dict[str, int] = {}
 logger = logging.getLogger("radio_metadata.outputs")
 UPDATE_STATUS_FILE = Path(os.getenv("RADIO_METADATA_UPDATE_STATUS", "/var/lib/radio-metadata/update-status.json"))
 GITHUB_REPO = "913AycltFM/radio-metadata"
@@ -313,13 +316,24 @@ class RDSProfile(BaseModel):
 
 class RDSOutput(BaseModel):
     name: str = Field(min_length=1, max_length=100)
+    station_id: str = Field(default="*", min_length=1, max_length=120)
+    protocol: Literal["uecp"] = "uecp"
     connection_type: Literal["ethernet", "serial_rs232", "usb", "builtin"] | None = None
     transport: Literal["tcp", "udp", "serial"] = "tcp"
     host: str = Field(default="", max_length=253)
     port: int | None = Field(default=None, ge=1, le=65535)
     serial_port: str = Field(default="", max_length=255)
     baud_rate: int = Field(default=9600, ge=300, le=921600)
+    site_address: int = Field(default=0, ge=0, le=1023)
+    encoder_address: int = Field(default=0, ge=0, le=63)
     enabled: bool = False
+
+    @field_validator("station_id")
+    @classmethod
+    def validate_rds_output_station(cls, value: str) -> str:
+        if value != "*" and not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", value):
+            raise ValueError("RDS output station ID may contain only letters, numbers, dots, underscores, and hyphens.")
+        return value
 
     @model_validator(mode="after")
     def validate_transport(self) -> "RDSOutput":
@@ -630,6 +644,51 @@ async def dispatch_current_live_override(station_id: str) -> None:
         await dispatch_metadata(station)
 
 
+async def dispatch_rds_metadata(metadata: dict[str, Any]) -> None:
+    """Send supported UECP PS/RadioText updates to station-matched RDS encoders."""
+    station_id = str(metadata.get("station_id") or metadata.get("id") or "")
+    if not station_id:
+        return
+    profile = get_rds_profile(station_id)
+    if not profile or not profile.get("enabled"):
+        return
+    for destination in list_rds_outputs():
+        if not destination.get("enabled") or destination.get("station_id", "*") not in {"*", station_id}:
+            continue
+        sequence = last_rds_sequence.get(destination["id"], 0)
+        try:
+            frame = build_now_playing_frame(
+                profile,
+                metadata,
+                site_address=int(destination.get("site_address") or 0),
+                encoder_address=int(destination.get("encoder_address") or 0),
+                sequence=sequence,
+            )
+            transport_name = destination["transport"]
+            if transport_name == "tcp":
+                transport = TCPTransport(destination["host"], destination["port"])
+            elif transport_name == "udp":
+                transport = UDPTransport(destination["host"], destination["port"])
+            else:
+                transport = SerialTransport(
+                    destination["serial_port"], baudrate=int(destination.get("baud_rate") or 9600)
+                )
+            await transport.send(frame)
+            last_rds_sequence[destination["id"]] = (sequence + 1) % 256
+            result = {"success": True, "status_code": None,
+                      "message": f"Sent UECP PS/RadioText frame ({len(frame)} bytes) via {transport_name.upper()}."}
+        except Exception as exc:
+            result = {"success": False, "status_code": None, "message": str(exc)[:500]}
+        record_output_log(
+            {"id": "rds-" + destination["id"], "name": "RDS: " + destination["name"]},
+            metadata, result, datetime.now(timezone.utc).isoformat(),
+        )
+        if result["success"]:
+            logger.info("RDS output %s delivered UECP metadata for station %s", destination["name"], station_id)
+        else:
+            logger.warning("RDS output %s failed for station %s: %s", destination["name"], station_id, result["message"])
+
+
 async def dispatch_metadata(metadata: dict[str, Any]) -> None:
     station_key = str(metadata.get("station_id") or metadata.get("id") or "")
     now = datetime.now(timezone.utc).isoformat()
@@ -666,6 +725,7 @@ async def dispatch_metadata(metadata: dict[str, Any]) -> None:
         return
     if applied_rules:
         metadata["applied_rule_ids"] = applied_rules
+    await dispatch_rds_metadata(metadata)
     destinations = [item for item in list_outputs(include_secrets=True) if item["enabled"]]
     if not destinations:
         return
