@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 import re
 from contextlib import asynccontextmanager, suppress
@@ -37,6 +38,7 @@ poll_task: asyncio.Task | None = None
 poll_lock = asyncio.Lock()
 latest_stations: list[dict[str, Any]] = []
 last_polled: dict[str, float] = {}
+logger = logging.getLogger("radio_metadata.outputs")
 
 
 class InputCreate(BaseModel):
@@ -94,6 +96,23 @@ def input_payload(item: InputCreate, input_id: str | None = None) -> dict[str, A
     }
 
 
+async def dispatch_metadata(metadata: dict[str, Any]) -> None:
+    destinations = [item for item in list_outputs() if item["enabled"]]
+    if not destinations:
+        return
+    results = await asyncio.gather(
+        *(deliver_output(destination, metadata) for destination in destinations),
+        return_exceptions=True,
+    )
+    for destination, result in zip(destinations, results):
+        if isinstance(result, Exception):
+            logger.error("Output %s failed: %s", destination["name"], result)
+        elif result["success"]:
+            logger.info("Output %s delivered metadata (HTTP %s)", destination["name"], result["status_code"])
+        else:
+            logger.warning("Output %s failed: %s", destination["name"], result["message"])
+
+
 async def read_station(client: httpx.AsyncClient, source: dict[str, Any]) -> dict[str, Any]:
     endpoint = f"{source['base_url'].rstrip('/')}/api/nowplaying/{source['station_shortcode']}"
     result: dict[str, Any] = {
@@ -126,7 +145,8 @@ async def read_station(client: httpx.AsyncClient, source: dict[str, Any]) -> dic
             "received_at": datetime.now(timezone.utc).isoformat(),
         })
         if result["online"]:
-            record_now_playing(result, result["received_at"])
+            if record_now_playing(result, result["received_at"]):
+                await dispatch_metadata(result)
     except (httpx.HTTPError, ValueError, TypeError, KeyError) as exc:
         result["error"] = str(exc)
     return result
