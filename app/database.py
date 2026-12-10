@@ -672,7 +672,12 @@ def get_scheduled_message(message_id: str) -> dict[str, Any] | None:
         row = connection.execute(
             "SELECT * FROM scheduled_messages WHERE id = ?", (message_id,)
         ).fetchone()
-    return {**dict(row), "enabled": bool(row["enabled"])} if row else None
+    if not row:
+        return None
+    item = dict(row)
+    item["recurrence_days"] = json.loads(item.pop("recurrence_days_json", "[]") or "[]")
+    item["enabled"] = bool(item["enabled"])
+    return item
 
 
 def save_scheduled_message(item: dict[str, Any]) -> dict[str, Any]:
