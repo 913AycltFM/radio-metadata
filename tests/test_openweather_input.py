@@ -117,8 +117,9 @@ class OpenWeatherInputTests(unittest.TestCase):
         }
         model = main.InputCreate(**base)
         self.assertEqual(model.input_type, "openweather")
-        with self.assertRaises(Exception):
-            main.InputCreate(**{**base, "weather_api_key": ""})
+        missing_key = main.InputCreate(**{**base, "weather_api_key": ""})
+        with self.assertRaises(main.HTTPException):
+            asyncio.run(main.create_input(missing_key))
         with self.assertRaises(Exception):
             main.InputCreate(**{**base, "weather_latitude": 95})
         with self.assertRaises(Exception):
