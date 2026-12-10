@@ -29,7 +29,7 @@ The following baseline is based on the code and documentation in the repository 
 | Internet outputs | HTTP GET/POST, TCP, UDP, Icecast, SHOUTcast DNAS |
 | RDS/RBDS | Profiles, validation/preview, TCP/UDP/serial transport primitives, UECP frame codec and initial PS/RT MEC builders |
 | RDS live dispatch | Not complete; no physical encoder has been certified by the repository tests |
-| Artwork | Manual artwork entries/matching and URL handling; automated provider lookup and managed cache remain |
+| Artwork | Manual artwork rules plus first automatic iTunes Search provider with exact-match validation and persistent positive/negative cache; multi-provider priority, configurable fallback artwork, attribution controls, and locally managed image caching remain |
 | HTTPS | Nginx/Let's Encrypt setup and renewal workflow present |
 | Other product features | Fingerprinting, program guide, WordPress plugin/player, and many vendor adapters remain future work |
 
@@ -124,7 +124,7 @@ Each vendor entry must be tracked as **planned**, **in development**, **implemen
 
 ### Phase 6 — Artwork and music fingerprinting
 
-- Add configurable artwork lookup providers, provider priority, attribution/terms notes, caching, cache expiry, fallback artwork, and manual overrides.
+- Expand the initial iTunes Search artwork provider into configurable provider selection and priority, attribution/terms notes, cache expiry controls, fallback artwork, and managed local image caching; retain manual overrides as highest priority.
 - Validate remote URLs and image content; enforce size/type limits and safe download behavior.
 - Add optional ACRCloud fingerprinting as an external service integration. It must be opt-in and clearly disclose that provider credentials and provider terms may apply; the Radio Metadata application itself remains free.
 - Add confidence thresholds, match review, and safe behavior when no match is found.
