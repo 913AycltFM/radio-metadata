@@ -142,6 +142,7 @@ def initialize_database() -> None:
             CREATE TABLE IF NOT EXISTS rds_outputs (
                 id TEXT PRIMARY KEY,
                 name TEXT NOT NULL,
+                connection_type TEXT NOT NULL DEFAULT 'ethernet',
                 transport TEXT NOT NULL,
                 host TEXT NOT NULL DEFAULT '',
                 port INTEGER,
