@@ -4,6 +4,7 @@ import asyncio
 import json
 import re
 import socket
+import xml.etree.ElementTree as ET
 from typing import Any
 from urllib.parse import quote, quote_plus
 
@@ -112,16 +113,44 @@ async def deliver_output(destination: dict[str, Any], metadata: dict[str, Any]) 
             endpoint = base_url + "/admin.cgi"
             params = {"sid": str(stream_id), "mode": "updinfo", "song": song, "pass": password}
             auth = None
-        try:
-            async with httpx.AsyncClient(timeout=httpx.Timeout(10.0, connect=5.0), follow_redirects=False) as client:
-                response = await client.get(endpoint, params=params, auth=auth)
-            success = response.is_success and "error" not in response.text.lower()
-            message = "Streaming-server metadata update accepted" if success else (f"Streaming server returned HTTP {response.status_code}" if not response.is_success else "Streaming server rejected the metadata update.")
-            return {"success": success, "status_code": response.status_code, "message": message}
-        except httpx.HTTPError as exc:
+        retryable_statuses = {429, 500, 502, 503, 504}
+        response = None
+        last_error = None
+        for attempt in range(3):
+            try:
+                async with httpx.AsyncClient(timeout=httpx.Timeout(10.0, connect=5.0), follow_redirects=False) as client:
+                    response = await client.get(endpoint, params=params, auth=auth)
+                if response.status_code not in retryable_statuses or attempt == 2:
+                    break
+            except httpx.HTTPError as exc:
+                last_error = exc
+                if attempt == 2:
+                    break
+            await asyncio.sleep(0.25 * (2 ** attempt))
+        if response is None:
             if transport == "shoutcast":
-                return {"success": False, "status_code": None, "message": "SHOUTcast metadata request failed; check server reachability and DNAS credentials."}
-            return {"success": False, "status_code": None, "message": str(exc)[:500]}
+                message = "SHOUTcast metadata request failed after 3 attempts; check server reachability and DNAS credentials."
+            else:
+                message = "Icecast metadata request failed after 3 attempts; check server reachability and mount credentials."
+            return {"success": False, "status_code": None, "message": message}
+        if not response.is_success:
+            return {"success": False, "status_code": response.status_code, "message": f"Streaming server returned HTTP {response.status_code} after retry policy."}
+        response_text = response.text.strip()
+        if transport == "icecast":
+            try:
+                root = ET.fromstring(response_text)
+                returned = (root.findtext("return") or "").strip()
+                server_message = (root.findtext("message") or "").strip()
+                success = returned == "1" and "metadata update successful" in server_message.lower()
+            except ET.ParseError:
+                success = "metadata update successful" in response_text.lower()
+            message = "Icecast confirmed the metadata update." if success else "Icecast returned HTTP success but did not confirm the metadata update; verify mountpoint, authentication, and source codec."
+        else:
+            lowered = response_text.lower()
+            rejected = any(term in lowered for term in ("invalid password", "access denied", "not authorized", "not valid", "failed", "error"))
+            success = not rejected
+            message = "SHOUTcast accepted the metadata update request." if success else "SHOUTcast rejected the metadata update; check the DNAS admin password and stream ID."
+        return {"success": success, "status_code": response.status_code, "message": message}
 
     method = destination["method"].upper()
     url = render_template(destination["url"], metadata, url=True)
