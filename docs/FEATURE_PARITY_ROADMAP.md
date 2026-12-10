@@ -45,7 +45,7 @@ with every vendor.
 | Per-field metadata merge engine | Initial tested engine added; not yet wired to station configuration/UI/dispatch |
 | StationPlaylist integration | Not implemented |
 | Input scheduling | Not implemented |
-| Data Rules UI and engine | Not implemented |
+| Data Rules UI, persistence, API and deterministic transformation/filter engine | Implemented baseline; regex and advanced conditional rules not yet included |
 | Artwork Library | Not implemented |
 | Live override controls | Not implemented |
 | RT+ message builder/tagging | Not implemented |
@@ -64,7 +64,7 @@ certification.
 
 1. Wire the merge engine into persistent station profiles, API, dashboard and
    metadata dispatch; add conflict/provenance tests.
-2. Implement Data Rules with a deterministic, testable rule pipeline.
+2. Expand Data Rules with field mapping, text encoding, advanced conditions and rule test tooling.
 3. Implement input scheduling and source failover.
 4. Complete manual and timed overrides for both output families.
 5. Build artwork caching and fallback policies.
