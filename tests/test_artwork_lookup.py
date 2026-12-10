@@ -33,6 +33,48 @@ class ArtworkLookupTests(unittest.IsolatedAsyncioTestCase):
         save.assert_called_once()
         self.assertTrue(save.call_args.args[0]["artwork_url"])
 
+    async def test_song_match_normalizes_accents_and_punctuation(self):
+        payload = {"results": [{
+            "artistName": "Beyoncé", "trackName": "Déjà Vu",
+            "artworkUrl100": "https://is1-ssl.mzstatic.com/image/100x100bb.jpg",
+        }]}
+
+        async def handler(request):
+            return httpx.Response(200, json=payload)
+
+        client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        with patch("app.metadata.artwork_lookup.get_artwork_cache", return_value=None), patch(
+            "app.metadata.artwork_lookup.save_artwork_cache"
+        ):
+            result = await lookup_artwork({"artist": "Beyonce", "title": "Deja-Vu", "art": ""}, client)
+        await client.aclose()
+        self.assertEqual(result["art"], "https://is1-ssl.mzstatic.com/image/600x600bb.jpg")
+        self.assertEqual(result["artwork_source"], "iTunes Search")
+
+    async def test_album_fallback_is_used_when_exact_song_match_is_missing(self):
+        async def handler(request):
+            if request.url.params["entity"] == "song":
+                return httpx.Response(200, json={"results": []})
+            self.assertEqual(request.url.params["entity"], "album")
+            return httpx.Response(200, json={"results": [{
+                "artistName": "Example Artist",
+                "collectionName": "Example Album",
+                "artworkUrl100": "https://is2-ssl.mzstatic.com/image/100x100bb.jpg",
+            }]})
+
+        client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        with patch("app.metadata.artwork_lookup.get_artwork_cache", return_value=None), patch(
+            "app.metadata.artwork_lookup.save_artwork_cache"
+        ) as save:
+            result = await lookup_artwork({
+                "artist": "Example Artist", "title": "Unlisted Track",
+                "album": "Example Album", "art": "",
+            }, client)
+        await client.aclose()
+        self.assertEqual(result["art"], "https://is2-ssl.mzstatic.com/image/600x600bb.jpg")
+        self.assertEqual(result["artwork_source"], "iTunes Album Search")
+        self.assertEqual(save.call_args.args[0]["source"], "iTunes Album Search")
+
     async def test_existing_artwork_is_never_replaced(self):
         with patch("app.metadata.artwork_lookup.get_artwork_cache") as cache:
             result = await lookup_artwork({
