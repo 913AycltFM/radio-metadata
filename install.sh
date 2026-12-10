@@ -202,8 +202,8 @@ from pathlib import Path
 APP_DIR = Path("/opt/radio-metadata")
 NGINX_SITE = Path("/etc/nginx/sites-available/radio-metadata")
 NGINX_ENABLED = Path("/etc/nginx/sites-enabled/radio-metadata")
-DOMAIN_RE = re.compile(r"(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}")
-EMAIL_RE = re.compile(r"[^\\s@]+@[^\\s@]+\\.[^\\s@]+")
+DOMAIN_RE = re.compile(r"(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}")
+EMAIL_RE = re.compile(r"[^\s@]+@[^\s@]+\.[^\s@]+")
 def emit(ok, message, **extra):
     print(json.dumps({"success": ok, "message": message, **extra}))
 def run(args, timeout=180):
@@ -266,7 +266,7 @@ def main():
     if env_file.is_file():
         lines = [line for line in env_file.read_text().splitlines() if not line.startswith("APP_HOST=")]
         lines.append("APP_HOST=127.0.0.1")
-        env_file.write_text("\\n".join(lines) + "\\n")
+        env_file.write_text("\n".join(lines) + "\n")
     config = f"""server {{
     listen 80;
     listen [::]:80;
@@ -302,7 +302,7 @@ def main():
     run(["systemctl", "enable", "--now", "certbot.timer"], timeout=20)
     hook = Path("/etc/letsencrypt/renewal-hooks/deploy/reload-nginx")
     hook.parent.mkdir(parents=True, exist_ok=True)
-    hook.write_text("#!/bin/sh\\nsystemctl reload nginx\\n")
+    hook.write_text("#!/bin/sh\nsystemctl reload nginx\n")
     hook.chmod(0o755)
     emit(True, "HTTPS is enabled and automatic certificate renewal is configured.", configured=True, domain=domain, url="https://" + domain)
     return 0
@@ -318,7 +318,7 @@ if __name__ == "__main__":
 HTTPS_HELPER
 chown root:root /usr/local/sbin/radio-metadata-https
 chmod 750 /usr/local/sbin/radio-metadata-https
-printf '%s\\n' 'radiometa ALL=(root) NOPASSWD: /usr/local/sbin/radio-metadata-https *' >/etc/sudoers.d/radio-metadata-https
+printf '%s\n' 'radiometa ALL=(root) NOPASSWD: /usr/local/sbin/radio-metadata-https *' >/etc/sudoers.d/radio-metadata-https
 chmod 440 /etc/sudoers.d/radio-metadata-https
 visudo -cf /etc/sudoers.d/radio-metadata-https
 

@@ -99,7 +99,7 @@ class LetsEncryptRequest(BaseModel):
     @classmethod
     def validate_domain(cls, value: str) -> str:
         value = value.strip().lower().rstrip(".")
-        if not re.fullmatch(r"(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}", value):
+        if not re.fullmatch(r"(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", value):
             raise ValueError("Enter a valid public domain name, such as metadata.example.com.")
         return value
 
@@ -107,7 +107,7 @@ class LetsEncryptRequest(BaseModel):
     @classmethod
     def validate_email(cls, value: str) -> str:
         value = value.strip()
-        if not re.fullmatch(r"[^\\s@]+@[^\\s@]+\\.[^\\s@]+", value):
+        if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", value):
             raise ValueError("Enter a valid email address.")
         return value
 
