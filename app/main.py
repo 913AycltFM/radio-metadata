@@ -192,6 +192,10 @@ class InputCreate(BaseModel):
                 raise ValueError("Enter the destination station ID used by Radio Metadata outputs.")
             if self.base_url is None or self.base_url.scheme != "https" or self.base_url.host not in {"radiodns.prss.org", "radiodnsstage.prss.org", "radiodnsdev.mgmt.prss.org"}:
                 raise ValueError("MetaPub URL must use an approved HTTPS RadioDNS PRSS host.")
+            try:
+                ZoneInfo(self.metapub_timezone.strip())
+            except ZoneInfoNotFoundError as exc:
+                raise ValueError("Enter a valid IANA timezone, such as America/Chicago.") from exc
         elif self.input_type == "nprcomposer":
             if not re.fullmatch(r"[A-Fa-f0-9]{24}", self.station_shortcode.strip()):
                 raise ValueError("NPR Composer 2 requires the 24-character hexadecimal UCS / widget ID.")
