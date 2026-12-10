@@ -2,7 +2,7 @@
 
 ## Goal
 
-Add a station-independent Radio Data System (RDS) module to Radio Metadata. It must support European RDS and North American Radio Broadcast Data System (RBDS) profiles, with settings stored separately for every station.
+Build Radio Metadata as a station-independent **FM Radio Data System (RDS/RBDS) controller**. The product scope is FM RDS only: playout/automation integrations are metadata sources, and compatible FM RDS encoders are the output target. DAB, internet-radio streaming metadata distribution, and FM audio transmission are out of scope. It must support European RDS and North American Radio Broadcast Data System (RBDS) profiles, with settings stored separately for every station.
 
 This document distinguishes implemented groundwork from features that are not yet available. A configured profile or transport primitive does not mean an encoder is currently being controlled.
 
@@ -39,7 +39,7 @@ The transport layer is deliberately separate from protocol framing. A future UEC
 - RT (RadioText), with character-set handling and protocol-appropriate length limits.
 - RT+ tagging for supported receivers and encoders, including artist and title content items.
 - Configurable fallback text when metadata is missing.
-- Message overrides with optional start/end scheduling.
+- RDS-specific message overrides with optional start/end scheduling, including RadioText and supported PS/PTY changes.
 - Text sanitization and safe truncation; do not split multi-byte characters.
 
 ### Frequency and network features
@@ -71,7 +71,7 @@ Secrets such as encoder passwords must not be returned by list/read APIs after s
 
 ## Metadata flow
 
-1. Receive now-playing data from a playout or streaming input.
+1. Receive now-playing data from a supported radio playout/automation system.
 2. Normalize artist, title, album, duration, and station identity.
 3. Apply station-specific rules and live overrides.
 4. Build RT and RT+ values using the station's selected regional profile.
