@@ -150,8 +150,6 @@ class InputCreate(BaseModel):
         elif self.input_type in {"file", "stationplaylist"}:
             if not self.file_path.strip() or not Path(self.file_path).is_absolute():
                 raise ValueError("File inputs require an absolute path.")
-            if self.input_type == "stationplaylist" and self.file_format != "xml":
-                raise ValueError("StationPlaylist Studio inputs use the XML file format.")
             allowed = {"artist","title","album","art","duration","dj","listeners","next_title"}
             if set(self.field_mapping)-allowed or not self.field_mapping.get("title"):
                 raise ValueError("Map a JSON or XML file field to Title; only supported metadata fields can be mapped.")
