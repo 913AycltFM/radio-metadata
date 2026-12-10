@@ -152,6 +152,14 @@ def initialize_database() -> None:
             )
         """)
         connection.execute("CREATE INDEX IF NOT EXISTS idx_artwork_library_match ON artwork_library(enabled, station_id, priority)")
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS station_artwork_settings (
+                station_id TEXT PRIMARY KEY,
+                fallback_url TEXT NOT NULL DEFAULT '',
+                provider_order TEXT NOT NULL DEFAULT '',
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
 
         connection.execute("""
             CREATE TABLE IF NOT EXISTS artwork_lookup_cache (
@@ -355,12 +363,59 @@ def initialize_database() -> None:
 
 
 
+def _parse_artwork_provider_order(value: Any, default: list[str] | None = None) -> list[str]:
+    fallback = default or ["itunes", "deezer"]
+    try:
+        parsed = json.loads(value) if isinstance(value, str) else value
+    except (TypeError, ValueError):
+        return list(fallback)
+    if isinstance(parsed, list) and len(parsed) == 2 and set(parsed) == {"itunes", "deezer"}:
+        return list(parsed)
+    return list(fallback)
+
+
+def get_station_artwork_settings(station_id: str) -> dict[str, Any]:
+    with db_connection() as connection:
+        row = connection.execute(
+            "SELECT station_id, fallback_url, provider_order, updated_at FROM station_artwork_settings WHERE station_id=?",
+            (station_id,),
+        ).fetchone()
+    if not row:
+        return {"station_id": station_id, "fallback_url": "", "provider_order": None, "updated_at": None}
+    return {
+        "station_id": row["station_id"],
+        "fallback_url": row["fallback_url"],
+        "provider_order": _parse_artwork_provider_order(row["provider_order"]) if row["provider_order"] else None,
+        "updated_at": row["updated_at"],
+    }
+
+
+def save_station_artwork_settings(station_id: str, item: dict[str, Any]) -> dict[str, Any]:
+    fallback_url = str(item.get("fallback_url") or "").strip()
+    provider_order = item.get("provider_order")
+    encoded_order = json.dumps(provider_order) if provider_order else ""
+    with db_connection() as connection:
+        connection.execute(
+            """
+            INSERT INTO station_artwork_settings (station_id, fallback_url, provider_order)
+            VALUES (?, ?, ?)
+            ON CONFLICT(station_id) DO UPDATE SET
+                fallback_url=excluded.fallback_url,
+                provider_order=excluded.provider_order,
+                updated_at=CURRENT_TIMESTAMP
+            """,
+            (station_id, fallback_url, encoded_order),
+        )
+    return get_station_artwork_settings(station_id)
+
+
 def get_application_settings() -> dict[str, Any]:
     defaults = {
         "application_name": "Radio Metadata",
         "default_poll_interval_seconds": 15,
         "dashboard_refresh_seconds": 30,
         "artwork_fallback_url": "",
+        "artwork_provider_order": ["itunes", "deezer"],
     }
     with db_connection() as connection:
         rows = connection.execute(
@@ -372,6 +427,7 @@ def get_application_settings() -> dict[str, Any]:
         "default_poll_interval_seconds": int(values.get("default_poll_interval_seconds", defaults["default_poll_interval_seconds"])),
         "dashboard_refresh_seconds": int(values.get("dashboard_refresh_seconds", defaults["dashboard_refresh_seconds"])),
         "artwork_fallback_url": values.get("artwork_fallback_url", defaults["artwork_fallback_url"]),
+        "artwork_provider_order": _parse_artwork_provider_order(values.get("artwork_provider_order"), defaults["artwork_provider_order"]),
     }
 
 
