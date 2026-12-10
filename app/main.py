@@ -790,8 +790,8 @@ async def read_file_input(source: dict[str, Any], *, record_history: bool = True
         result.update({
             "online": True, "title": title, "artist": str(values.get("artist") or ""),
             "album": str(values.get("album") or ""), "art": str(values.get("art") or ""),
-            "duration": values.get("duration"), "dj": values.get("dj"),
-            "listeners": values.get("listeners"), "next_title": str(values.get("next_title") or ""),
+            "duration": _coerce_optional_int(values.get("duration")), "dj": values.get("dj"),
+            "listeners": _coerce_optional_int(values.get("listeners")), "next_title": str(values.get("next_title") or ""),
             "received_at": datetime.now(timezone.utc).isoformat(),
         })
         if record_history:
