@@ -971,9 +971,19 @@ async def create_input(item: InputCreate) -> dict[str, Any]:
 @app.put("/api/inputs/{input_id}")
 async def update_input(input_id: str, item: InputUpdate) -> dict[str, Any]:
     from app.database import get_input
-    if not get_input(input_id):
+    existing = get_input(input_id)
+    if not existing:
         raise HTTPException(status_code=404, detail="Input not found")
-    return {"input": save_input(input_payload(item, input_id))}
+    payload = input_payload(item, input_id)
+    if item.input_type == "http" and existing.get("input_config"):
+        previous_config = json.loads(existing["input_config"] or "{}")
+        next_config = json.loads(payload["input_config"])
+        if item.auth_type == previous_config.get("auth_type"):
+            for secret in ("auth_token", "auth_username", "auth_password"):
+                if not next_config.get(secret) and previous_config.get(secret):
+                    next_config[secret] = previous_config[secret]
+        payload["input_config"] = json.dumps(next_config)
+    return {"input": save_input(payload)}
 
 
 @app.post("/api/inputs/{input_id}/rotate-secret")
