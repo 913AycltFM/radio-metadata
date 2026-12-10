@@ -6,10 +6,10 @@ from unittest.mock import patch
 from app import database
 
 
-class SongHistoryTests(unittest.TestCase):
+class DatabaseTests(unittest.TestCase):
     def setUp(self):
         self.tempdir = tempfile.TemporaryDirectory()
-        self.db_path = Path(self.tempdir.name) / "history.sqlite3"
+        self.db_path = Path(self.tempdir.name) / "radio-metadata.sqlite3"
         self.path_patch = patch.object(database, "database_path", return_value=self.db_path)
         self.path_patch.start()
         database.initialize_database()
@@ -18,9 +18,9 @@ class SongHistoryTests(unittest.TestCase):
         self.path_patch.stop()
         self.tempdir.cleanup()
 
-    def station(self, title="Test Track", artist="Test Artist"):
+    def station(self, station_id="main", title="Test Track", artist="Test Artist"):
         return {
-            "id": "main", "name": "Test Station", "shortcode": "test_station",
+            "id": station_id, "name": "Test Station", "shortcode": "test_station",
             "title": title, "artist": artist, "album": "Test Album",
             "art": "https://example.invalid/art.jpg",
         }
@@ -37,7 +37,7 @@ class SongHistoryTests(unittest.TestCase):
 
     def test_records_track_change(self):
         self.assertTrue(database.record_now_playing(self.station(), "2026-12-10T12:00:00+00:00"))
-        self.assertTrue(database.record_now_playing(self.station("Another Track"), "2026-12-10T12:04:00+00:00"))
+        self.assertTrue(database.record_now_playing(self.station(title="Another Track"), "2026-12-10T12:04:00+00:00"))
         self.assertEqual(len(database.get_song_history()), 2)
 
     def test_ignores_unknown_title(self):
@@ -46,11 +46,37 @@ class SongHistoryTests(unittest.TestCase):
 
     def test_station_filter_and_limit(self):
         database.record_now_playing(self.station(), "2026-12-10T12:00:00+00:00")
-        hd2 = self.station()
-        hd2.update(id="hd2", name="Test HD2", shortcode="test_hd2")
-        database.record_now_playing(hd2, "2026-12-10T12:01:00+00:00")
+        database.record_now_playing(self.station("hd2"), "2026-12-10T12:01:00+00:00")
         self.assertEqual(len(database.get_song_history(limit=1)), 1)
         self.assertEqual(len(database.get_song_history(station_id="hd2")), 1)
+
+    def test_seed_inputs_only_populates_empty_table(self):
+        defaults = [{
+            "id": "main", "name": "91.3 Ayclt FM", "input_type": "azuracast",
+            "base_url": "https://radio.913aycltfm.com", "station_shortcode": "91.3_ayclt_fm",
+        }]
+        database.seed_inputs(defaults)
+        database.seed_inputs([dict(defaults[0], name="Changed")])
+        values = database.list_inputs()
+        self.assertEqual(len(values), 1)
+        self.assertEqual(values[0]["name"], "91.3 Ayclt FM")
+        self.assertTrue(values[0]["enabled"])
+
+    def test_create_update_and_delete_input(self):
+        item = {
+            "id": "main", "name": "91.3 Ayclt FM", "input_type": "azuracast",
+            "base_url": "https://radio.913aycltfm.com", "station_shortcode": "91.3_ayclt_fm",
+            "enabled": True, "poll_interval_seconds": 15,
+        }
+        created = database.save_input(item)
+        self.assertEqual(created["id"], "main")
+        self.assertTrue(created["enabled"])
+        updated = database.save_input(dict(item, name="Main Station", enabled=False))
+        self.assertEqual(updated["name"], "Main Station")
+        self.assertFalse(updated["enabled"])
+        self.assertTrue(database.delete_input("main"))
+        self.assertFalse(database.delete_input("main"))
+        self.assertEqual(database.list_inputs(), [])
 
 
 if __name__ == "__main__":
