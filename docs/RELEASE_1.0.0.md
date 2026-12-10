@@ -45,6 +45,7 @@ The repository currently identifies itself as **1.0.0-alpha.2**. The following a
 - Generic timed metadata override prototype. It currently targets the existing HTTP output path; it is not a complete RDS RadioText/PS scheduler or a complete streaming-server scheduler.
 - Per-field metadata merge engine with persisted profiles, API, dashboard controls, preview, and initial live dispatch integration. Source-group definition and overlapping-profile behavior still need hardening.
 - Data Rules with persistence, API, dashboard create/list/delete, deterministic transformations and filters, and live dispatch application. Advanced mapping/conditional features and broader API/UI coverage remain outstanding.
+- Input Scheduling with persistent weekly windows, IANA time zones, overnight windows, priority-based online-source failover, CRUD/preview API, dashboard controls, and live metadata source selection. Date-specific/holiday exceptions and expanded integration coverage remain future work.
 - Linux installer, systemd service, terminal operation scripts, and dashboard updater helper.
 
 Passing unit tests do not establish hardware, installer, platform, or production readiness. See the feature-parity roadmap for the detailed status of each module.
@@ -58,7 +59,8 @@ Passing unit tests do not establish hardware, installer, platform, or production
 - [ ] Multiple stations and multiple independent inputs can be configured without station-specific assumptions.
 - [ ] Station identity, source grouping, per-field merge priority, fallback, and provenance are clear and deterministic.
 - [ ] Data Rules can be created, edited, ordered, tested, enabled/disabled, and scoped to a station or all stations.
-- [ ] Input Scheduling supports weekly/date windows, time zones, priority, and deterministic failover.
+- [x] Initial Input Scheduling supports weekly windows, IANA time zones, priority, and online-source failover; date exceptions and broader integration tests remain.
+- [ ] Complete Input Scheduling with date/holiday exceptions, API failure-path tests, and end-to-end verification.
 - [ ] Manual overrides and scheduled messages work independently for RDS/RBDS and internet metadata, restore live data correctly, and never imply audio playout control.
 - [ ] Artwork policies, cache behavior, fallback, and URL validation are implemented or explicitly excluded from 1.0.0 scope.
 - [ ] UI state, validation errors, connection state, and delivery failures are understandable and accessible.
@@ -129,7 +131,7 @@ Passing unit tests do not establish hardware, installer, platform, or production
 ## Work sequence
 
 1. **Stabilize the current alpha foundation:** reconcile documentation with implemented code, remove dead navigation, and add API tests for merge and Data Rules.
-2. **Input Scheduling:** implement persistence, time-zone-aware recurrence, priority selection, source availability fallback, API, UI, and tests.
+2. **Input Scheduling hardening:** add date/holiday exceptions, API failure-path coverage, and end-to-end testing for schedule transitions and failover.
 3. **Complete overrides and message scheduling:** separate RDS text/PS scheduling from internet now-playing overrides and test precedence/restoration.
 4. **Internet integrations:** harden AzuraCast input and HTTP output, then add supported streaming-server adapters and real-instance integration tests.
 5. **FM RDS/RBDS protocol layer:** implement message builders and protocol framing with test vectors before live encoder adapters.
@@ -149,7 +151,7 @@ Update this section whenever a milestone lands. Mark an item complete only when 
 | Metadata history and delivery logs | Baseline implemented; needs failure/retention tests | Yes |
 | Metadata merge | Initial persistence/API/UI/dispatch implemented; grouping/failover hardening and broader tests remain | Yes |
 | Data Rules | Baseline persistence/API/UI/live transforms and filters implemented; edit/preview UI and expanded tests remain | Yes |
-| Input Scheduling | Not implemented | Yes |
+| Input Scheduling | Weekly recurring schedules, time zones, overnight windows, priority failover, API/UI, and live source selection implemented; date exceptions and expanded integration tests remain | Yes |
 | Message scheduling | Generic HTTP metadata override prototype only | Yes |
 | RDS/RBDS profiles | CRUD, validation, and preview only | Yes |
 | RDS transports | Raw TCP/UDP/serial primitives only | Yes |
