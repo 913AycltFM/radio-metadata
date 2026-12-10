@@ -157,6 +157,23 @@ def initialize_database() -> None:
         connection.execute("CREATE INDEX IF NOT EXISTS idx_data_rules_order ON data_rules(station_id, enabled, priority)")
 
         connection.execute("""
+            CREATE TABLE IF NOT EXISTS input_schedules (
+                id TEXT PRIMARY KEY,
+                station_id TEXT NOT NULL,
+                input_id TEXT NOT NULL,
+                days_json TEXT NOT NULL DEFAULT '[0,1,2,3,4,5,6]',
+                start_time TEXT NOT NULL,
+                end_time TEXT NOT NULL,
+                timezone TEXT NOT NULL DEFAULT 'UTC',
+                priority INTEGER NOT NULL DEFAULT 100,
+                enabled INTEGER NOT NULL DEFAULT 1,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        connection.execute("CREATE INDEX IF NOT EXISTS idx_input_schedules_station ON input_schedules(station_id, enabled, priority)")
+
+        connection.execute("""
             CREATE TABLE IF NOT EXISTS scheduled_messages (
                 id TEXT PRIMARY KEY,
                 name TEXT NOT NULL,
@@ -531,4 +548,58 @@ def save_data_rule(item: dict[str, Any]) -> dict[str, Any]:
 def delete_data_rule(rule_id: str) -> bool:
     with db_connection() as connection:
         cursor = connection.execute("DELETE FROM data_rules WHERE id = ?", (rule_id,))
+    return cursor.rowcount > 0
+
+
+
+def list_input_schedules(station_id: str | None = None) -> list[dict[str, Any]]:
+    import json
+    with db_connection() as connection:
+        if station_id:
+            rows = connection.execute(
+                "SELECT * FROM input_schedules WHERE station_id = ? ORDER BY priority, id",
+                (station_id,),
+            ).fetchall()
+        else:
+            rows = connection.execute(
+                "SELECT * FROM input_schedules ORDER BY station_id, priority, id"
+            ).fetchall()
+    result = []
+    for row in rows:
+        item = dict(row)
+        item["days"] = json.loads(item.pop("days_json"))
+        item["enabled"] = bool(item["enabled"])
+        result.append(item)
+    return result
+
+
+def get_input_schedule(schedule_id: str) -> dict[str, Any] | None:
+    return next((item for item in list_input_schedules() if item["id"] == schedule_id), None)
+
+
+def save_input_schedule(item: dict[str, Any]) -> dict[str, Any]:
+    import json
+    with db_connection() as connection:
+        connection.execute("""
+            INSERT INTO input_schedules
+                (id, station_id, input_id, days_json, start_time, end_time, timezone, priority, enabled)
+            VALUES
+                (:id, :station_id, :input_id, :days_json, :start_time, :end_time, :timezone, :priority, :enabled)
+            ON CONFLICT(id) DO UPDATE SET
+                station_id=excluded.station_id, input_id=excluded.input_id,
+                days_json=excluded.days_json, start_time=excluded.start_time,
+                end_time=excluded.end_time, timezone=excluded.timezone,
+                priority=excluded.priority, enabled=excluded.enabled,
+                updated_at=CURRENT_TIMESTAMP
+        """, {
+            **item,
+            "days_json": json.dumps(sorted(set(item.get("days", [])))),
+            "enabled": int(bool(item["enabled"])),
+        })
+    return get_input_schedule(item["id"]) or item
+
+
+def delete_input_schedule(schedule_id: str) -> bool:
+    with db_connection() as connection:
+        cursor = connection.execute("DELETE FROM input_schedules WHERE id = ?", (schedule_id,))
     return cursor.rowcount > 0
