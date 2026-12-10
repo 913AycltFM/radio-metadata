@@ -5,7 +5,7 @@ from app.version import __version__
 
 class VersionTests(unittest.TestCase):
     def test_version_is_first_alpha_for_stable_one_zero_release(self):
-        self.assertEqual(__version__, "1.0.0-alpha.1")
+        self.assertEqual(__version__, "1.0.0-alpha.2")
 
 
 if __name__ == "__main__":
