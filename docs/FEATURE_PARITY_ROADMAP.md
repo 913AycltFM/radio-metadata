@@ -36,49 +36,52 @@ with every vendor.
 
 | Feature | Current status |
 |---|---|
-| AzuraCast input | Implemented baseline |
-| HTTP GET/POST outputs | Implemented baseline |
-| Song history and delivery logs | Implemented baseline |
-| RDS/RBDS profile CRUD and preview | Implemented; preview only |
+| AzuraCast input | Alpha implementation; production integration testing remains |
+| HTTP GET/POST outputs | Alpha implementation; real-destination and reliability testing remains |
+| Song history and delivery logs | Baseline implemented; retention and failure-path tests remain |
+| RDS/RBDS profile CRUD and preview | Implemented; preview only, no live encoder dispatch |
 | TCP, UDP and serial byte transports | Implemented primitives; no encoder protocol framing |
-| Timed generic metadata override | Alpha prototype; not full RDS scheduling |
-| Per-field metadata merge engine | Initial tested engine added; not yet wired to station configuration/UI/dispatch |
-| StationPlaylist integration | Not implemented |
+| Timed generic metadata override | Alpha prototype for HTTP outputs; not complete RDS or streaming-server scheduling |
+| Per-field metadata merge | Initial persistence, API, UI, preview, and live dispatch integrated; grouping/failover semantics need hardening |
+| Data Rules | Baseline persistence, API, UI create/list/delete, deterministic transforms/filters, and live dispatch integrated; edit/preview UI and advanced conditions remain |
 | Input scheduling | Not implemented |
-| Data Rules UI, persistence, API and deterministic transformation/filter engine | Implemented baseline; regex and advanced conditional rules not yet included |
-| Artwork Library | Not implemented |
-| Live override controls | Not implemented |
+| StationPlaylist integration | Not implemented |
+| Artwork library/cache | Not implemented |
+| Manual live overrides | Not implemented as a complete cross-output workflow |
 | RT+ message builder/tagging | Not implemented |
 | UECP encoder protocol | Not implemented |
 | Live RDS encoder dispatch | Not implemented |
-| Additional internet-radio providers and outputs | Not implemented |
+| Additional internet-radio providers and streaming-server outputs | Not implemented |
 | Authentication and role management | Not implemented |
+| Database migrations and backup/restore | Incomplete |
 
 ## Delivery order
 
-The work is delivered in independently testable slices. A roadmap item is only
-marked complete after its API, persistence, UI, tests and documentation are
-integrated. Hardware integrations additionally require a documented test against
-the actual encoder model and firmware. A passing unit test is not hardware
-certification.
-
-1. Wire the merge engine into persistent station profiles, API, dashboard and
-   metadata dispatch; add conflict/provenance tests.
-2. Expand Data Rules with field mapping, text encoding, advanced conditions and rule test tooling.
-3. Implement input scheduling and source failover.
-4. Complete manual and timed overrides for both output families.
-5. Build artwork caching and fallback policies.
-6. Complete RDS text/RT+ builders and UECP framing with independent test vectors.
-7. Add configurable encoder adapters, delivery status and hardware test matrix.
-8. Add playout/automation integrations, including StationPlaylist where its
-   documented interface permits.
+1. Stabilize current merge and Data Rules features with API tests, clear station
+   grouping, editing, previews, and reliable live-dispatch behavior.
+2. Implement Input Scheduling, including time zones, daylight-saving transitions,
+   weekly recurrence, overnight windows, priority, source availability, and failover.
+3. Complete manual and timed overrides separately for RDS/RBDS and internet metadata.
+4. Harden the AzuraCast input and HTTP output paths with integration tests, retries,
+   timeouts, duplicate suppression, and secret-safe logs.
+5. Build RDS text/PS message builders and UECP framing with independent test vectors.
+6. Add configurable encoder adapters, delivery status, capability handling, and
+   an actual hardware compatibility test matrix.
+7. Add documented playout/automation integrations, including StationPlaylist where
+   its documented interface permits.
+8. Build artwork caching, lookup/import, and fallback policies.
 9. Expand internet-radio provider/output adapters and end-to-end tests.
-10. Complete authentication, migration, backup/restore and installation tests
-    before the stable 1.0.0 release.
+10. Complete authentication, migrations, backup/restore, updater hardening, and
+    installation/platform tests before stable 1.0.0.
+
+A roadmap item is only complete after its persistence, API, UI, tests, and
+documentation are integrated. Hardware integrations additionally require a
+documented test against the actual encoder model and firmware. A passing unit
+test is not hardware certification.
 
 ## Compatibility and licensing commitments
 
-- No trial, license key, activation, online license check, expiry or paid feature
+- No trial, license key, activation, online license check, expiry, or paid feature
   restriction.
 - No station-specific defaults.
 - Only documented and tested protocols are advertised as supported.
