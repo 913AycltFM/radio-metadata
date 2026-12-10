@@ -761,7 +761,10 @@ async def application_settings() -> dict[str, Any]:
 
 @app.put("/api/settings")
 async def update_application_settings(item: ApplicationSettingsUpdate) -> dict[str, Any]:
-    payload = item.model_dump(exclude_unset=True, exclude_none=True)\n    if not payload:\n        raise HTTPException(status_code=400, detail="No settings were provided.")\n    settings = save_application_settings(payload)
+    payload = item.model_dump(exclude_unset=True, exclude_none=True)
+    if not payload:
+        raise HTTPException(status_code=400, detail="No settings were provided.")
+    settings = save_application_settings(payload)
     return {"settings": settings, "message": "Application settings saved."}
 
 
