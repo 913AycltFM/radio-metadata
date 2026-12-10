@@ -330,7 +330,7 @@ async function previewMerge(id){
 
 let dataRules=[];
 const ruleFieldLabels={artist:"Artist",title:"Title",album:"Album",art:"Artwork URL",next_title:"Next track",duration:"Track duration (seconds)",asset_type:"Asset type"};
-const ruleActionLabels={trim:"Trim whitespace",uppercase:"Uppercase",lowercase:"Lowercase",titlecase:"Title case",replace:"Replace text",prefix:"Add prefix",suffix:"Add suffix",truncate:"Truncate",drop_if_contains:"Filter if contains",drop_if_equals:"Filter if equals",drop_if_less_than:"Filter if duration is below value",drop_if_not_in:"Filter unless value is in allow-list"};
+const ruleActionLabels={trim:"Trim whitespace",uppercase:"Uppercase",lowercase:"Lowercase",titlecase:"Title case",replace:"Replace text",prefix:"Add prefix",suffix:"Add suffix",truncate:"Truncate",drop_if_contains:"Filter if contains",drop_if_equals:"Filter if equals",drop_if_less_than:"Filter if duration is below value",drop_if_not_in:"Filter unless value is in allow-list",ascii:"Transliterate Unicode to ASCII"};
 async function loadRules(){
  const el=document.getElementById("rule-list");if(!el)return;
  el.innerHTML='<div class="empty">Loading data rules…</div>';
