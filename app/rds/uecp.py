@@ -21,17 +21,18 @@ class UECPFrame:
 
 
 def crc16_uecp(data: bytes) -> int:
-    """UECP CRC-16/CCITT calculation (initial FFFF, final complement)."""
+    """UECP CRC-16/CCITT calculation (polynomial 0x1021, init FFFF, xorout FFFF)."""
     if not isinstance(data, bytes):
         raise TypeError("UECP CRC input must be bytes")
     crc = 0xFFFF
     for value in data:
-        crc = ((crc >> 8) | (crc << 8)) & 0xFFFF
-        crc ^= value
-        crc ^= (crc & 0x00FF) >> 4
-        crc ^= (crc << 8) << 4
-        crc ^= ((crc & 0x00FF) << 4) << 1
-    return (crc ^ 0xFFFF) & 0xFFFF
+        crc ^= value << 8
+        for _ in range(8):
+            if crc & 0x8000:
+                crc = ((crc << 1) ^ 0x1021) & 0xFFFF
+            else:
+                crc = (crc << 1) & 0xFFFF
+    return crc ^ 0xFFFF
 
 
 def _stuff(data: bytes) -> bytes:
