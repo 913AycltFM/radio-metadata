@@ -42,7 +42,8 @@ class PlayoutONEStandardInputTests(unittest.IsolatedAsyncioTestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "nowplaying.txt"
             path.write_text("\ufeffArtist|Song|Album|2026-12-10T18:30:00+00:00", encoding="utf-8")
-            result = await main.read_playoutone_standard_input(self.source(path, "|"))
+            with patch("app.main.record_now_playing", return_value=True):
+                result = await main.read_playoutone_standard_input(self.source(path, "|"))
         self.assertTrue(result["online"])
         self.assertEqual(result["title"], "Song")
 
