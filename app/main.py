@@ -148,7 +148,7 @@ class LetsEncryptRequest(BaseModel):
 
 class InputCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "acrcloud", "icecast", "radiodj", "radioboss", "mairlist", "megaseg", "myriadocp", "nextkast", "nprcomposer"] = "azuracast"
+    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "acrcloud", "icecast", "radiodj", "radioboss", "mairlist", "megaseg", "myriadocp", "nextkast", "nprcomposer", "nprmetapub"] = "azuracast"
     base_url: HttpUrl | None = None
     request_method: Literal["GET", "POST"] = "GET"
     response_format: Literal["json", "xml"] = "json"
