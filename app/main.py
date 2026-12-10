@@ -46,6 +46,7 @@ from app.database import (
 )
 from app.metadata.scheduling import resolve_input_schedule
 from app.metadata.artwork import apply_artwork, preview_artwork
+from app.metadata.artwork_lookup import lookup_artwork
 from app.inputs.acrcloud import recognize_stream
 from app.auth import admin_exists, create_admin, create_session, delete_session, session_username, verify_admin
 
@@ -623,6 +624,7 @@ async def dispatch_metadata(metadata: dict[str, Any]) -> None:
                 "metadata_override": "scheduled",
             }
     metadata = apply_artwork(metadata, list_artwork_entries())
+    metadata = await lookup_artwork(metadata)
     metadata, accepted, applied_rules = apply_data_rules(metadata, list_data_rules(station_key or "*"), station_key or "*")
     if not accepted:
         logger.info("Metadata filtered by data rule(s): %s", ", ".join(applied_rules))
