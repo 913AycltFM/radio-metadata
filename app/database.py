@@ -378,7 +378,7 @@ def save_input(item: dict[str, Any]) -> dict[str, Any]:
                 poll_interval_seconds=excluded.poll_interval_seconds,
                 updated_at=CURRENT_TIMESTAMP
         """, {**item, "station_id": item.get("station_id", ""), "input_config": item.get("input_config", "{}"), "webhook_secret_hash": item.get("webhook_secret_hash"), "enabled": int(bool(item["enabled"]))})
-    return get_input(item["id"]) or item
+    return next((value for value in list_inputs() if value["id"] == item["id"]), item)
 
 
 def delete_input(input_id: str) -> bool:
