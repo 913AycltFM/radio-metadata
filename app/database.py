@@ -524,7 +524,7 @@ def search_song_history(*, query: str = "", station_id: str | None = None, limit
         params.append(station_id)
     if query:
         escaped = query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        where.append("(artist LIKE ? ESCAPE '\\\\' OR title LIKE ? ESCAPE '\\\\' OR album LIKE ? ESCAPE '\\\\')")
+        where.append("(artist LIKE ? ESCAPE '\\' OR title LIKE ? ESCAPE '\\' OR album LIKE ? ESCAPE '\\')")
         pattern = f"%{escaped}%"
         params.extend([pattern, pattern, pattern])
     clause = " WHERE " + " AND ".join(where) if where else ""
