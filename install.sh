@@ -209,9 +209,9 @@ if [[ "$ENABLE_LETSENCRYPT" =~ ^(1|yes|true|y)$ || -n "$RADIO_METADATA_DOMAIN" ]
     read -r -p "Email address for Let's Encrypt notices: " LETSENCRYPT_EMAIL
   fi
 
-  if [[ ! "$RADIO_METADATA_DOMAIN" =~ ^([A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?\\.)+[A-Za-z]{2,}$ ]]; then
+  if [[ ! "$RADIO_METADATA_DOMAIN" =~ ^([A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,}$ ]]; then
     echo "HTTPS setup skipped: a valid public DNS domain is required."
-  elif [[ ! "$LETSENCRYPT_EMAIL" =~ ^[^[:space:]@]+@[^[:space:]@]+\\.[^[:space:]@]+$ ]]; then
+  elif [[ ! "$LETSENCRYPT_EMAIL" =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]]; then
     echo "HTTPS setup skipped: a valid email address is required."
   else
     echo "Installing Nginx and Certbot..."
