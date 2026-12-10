@@ -12,7 +12,8 @@ This document distinguishes implemented groundwork from features that are not ye
 - A preview endpoint is available at `GET /api/rds/{station_id}/preview`.
 - Reusable asynchronous TCP and UDP transports and an optional RS-232/USB serial transport exist in `app/rds/transports.py`.
 - UECP data-link frame encoding and decoding are implemented in `app/rds/uecp.py`, including address packing, sequence counter, message-length validation, CRC-16, and reserved-byte stuffing.
-- The UECP frame layer accepts and returns the message field as raw bytes. It does not yet construct PS, RadioText, RT+, PI, PTY, or other UECP Message Elements (MECs).
+- UECP message builders in `app/rds/mec.py` now construct Program Service (MEC 0x02) and RadioText (MEC 0x0A) elements, including data-set/PSN addressing, PS padding, RT buffer-control fields, and buffer clearing. These builders currently restrict text to printable ASCII; extended RDS character tables are not implemented.
+- `build_message_field` joins complete MEC elements while enforcing the 255-byte UECP message-field limit. Unit tests cover PS, RT, validation, and message-field construction.
 - Encoder configuration UI, live metadata dispatch to RDS outputs, encoder acknowledgements, capability discovery, and RDS delivery history are **not implemented yet**.
 - No encoder has been tested against real hardware. The current preview explicitly reports that no encoder is connected.
 
@@ -25,7 +26,7 @@ References:
 - [IEC 62106-10:2021 — UECP](https://webstore.iec.ch/en/publication/65839)
 - [UECP frame structure and CRC details](https://standards.iteh.ai/catalog/standards/iec/dda15392-3e72-4232-a21c-5d0fec0b4e20/iec-62106-10-2021)
 
-The transport layer is deliberately separate from protocol framing. The UECP frame layer builds a valid data-link envelope around a supplied message field; subsequent work will add standards-based Message Element builders and connect frames to configured transports. Vendor-specific ASCII commands and APIs remain separate adapters rather than being incorrectly treated as UECP.
+The transport layer is deliberately separate from protocol framing. The UECP frame layer builds a data-link envelope around a message field, and the first PS/RT MEC builders now create the message elements. The next step is mapping live metadata and saved RDS profiles into these builders, then dispatching frames through configured transports. Vendor-specific ASCII commands and APIs remain separate adapters rather than being incorrectly treated as UECP.
 
 ## Functional areas
 
@@ -96,7 +97,7 @@ Secrets such as encoder passwords must not be returned by list/read APIs after s
 1. Define and test regional RDS/RBDS field models and validation.
 2. Add persistent per-station RDS profiles and dashboard configuration.
 3. Add a read-only preview/simulator for PS, PTY, RT and RT+ output.
-4. Implement UECP frame encoding/decoding and protocol message builders with independent test vectors. **Data-link frame encoding/decoding is now implemented and unit-tested; MEC builders remain next.**
+4. Implement UECP frame encoding/decoding and protocol message builders with independent test vectors. **Frame encoding/decoding and initial PS/RT MEC builders are implemented and unit-tested.**
 5. Connect UECP to the TCP, UDP, and serial transports and add encoder configuration.
 6. Add capability discovery, delivery logs, bounded retries, and health status.
 7. Add additional vendor and software encoder adapters based on documented interfaces.
