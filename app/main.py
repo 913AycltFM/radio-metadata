@@ -88,6 +88,28 @@ class WebhookMetadata(BaseModel):
     next_title: str = Field(default="", max_length=500)
     played_at: datetime | None = None
 
+    @field_validator("title")
+    @classmethod
+    def validate_webhook_title(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Title cannot be blank.")
+        return value.strip()
+
+    @field_validator("artwork_url")
+    @classmethod
+    def validate_webhook_artwork(cls, value: str) -> str:
+        value = value.strip()
+        if value and (urlsplit(value).scheme not in {"http", "https"} or not urlsplit(value).hostname):
+            raise ValueError("Artwork URL must use HTTP or HTTPS.")
+        return value
+
+    @field_validator("played_at")
+    @classmethod
+    def validate_webhook_timestamp(cls, value: datetime | None) -> datetime | None:
+        if value is not None and (value.tzinfo is None or value.utcoffset() is None):
+            raise ValueError("played_at must include a timezone.")
+        return value
+
 
 class RDSProfile(BaseModel):
     station_name: str = Field(min_length=1, max_length=100)
