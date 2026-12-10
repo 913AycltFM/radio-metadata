@@ -580,7 +580,7 @@ async def dispatch_metadata(metadata: dict[str, Any]) -> None:
             result = {"success": False, "status_code": None, "message": str(result)[:500]}
         record_output_log(destination, metadata, result, datetime.now(timezone.utc).isoformat())
         if result["success"]:
-            logger.info("Output %s delivered metadata (HTTP %s)", destination["name"], result["status_code"])
+            logger.info("Output %s delivered metadata via %s: %s", destination["name"], str(destination.get("transport") or "http").upper(), result["message"])
         else:
             logger.warning("Output %s failed: %s", destination["name"], result["message"])
 
