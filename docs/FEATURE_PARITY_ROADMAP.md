@@ -44,7 +44,7 @@ with every vendor.
 | Timed generic metadata override | Alpha prototype for HTTP outputs; not complete RDS or streaming-server scheduling |
 | Per-field metadata merge | Initial persistence, API, UI, preview, and live dispatch integrated; grouping/failover semantics need hardening |
 | Data Rules | Baseline persistence, API, UI create/list/delete, deterministic transforms/filters, and live dispatch integrated; edit/preview UI and advanced conditions remain |
-| Input scheduling | Not implemented |
+| Input scheduling | Weekly recurrence, IANA time zones, overnight windows, priority-based online failover, persistence/API/UI, and live metadata source selection implemented; date exceptions and broader integration tests remain |
 | StationPlaylist integration | Not implemented |
 | Artwork library/cache | Not implemented |
 | Manual live overrides | Not implemented as a complete cross-output workflow |
@@ -59,8 +59,8 @@ with every vendor.
 
 1. Stabilize current merge and Data Rules features with API tests, clear station
    grouping, editing, previews, and reliable live-dispatch behavior.
-2. Implement Input Scheduling, including time zones, daylight-saving transitions,
-   weekly recurrence, overnight windows, priority, source availability, and failover.
+2. Harden Input Scheduling with date/holiday exceptions, API failure-path coverage,
+   and end-to-end verification of schedule transitions and source failover.
 3. Complete manual and timed overrides separately for RDS/RBDS and internet metadata.
 4. Harden the AzuraCast input and HTTP output paths with integration tests, retries,
    timeouts, duplicate suppression, and secret-safe logs.
