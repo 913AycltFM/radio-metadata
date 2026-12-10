@@ -60,6 +60,7 @@ class NPRMetaPubInputTests(unittest.TestCase):
         self.assertEqual(result['art'], 'https://images.example/story.jpg')
         self.assertEqual(result['duration'], 1200)
         self.assertEqual(result['next_title'], 'Weather Forecast')
+        self.assertNotIn('is_live', result)
         args, kwargs = client.get.await_args
         self.assertIn(f'/id/radiodns.prss.org/streams/{date}_PI.xml', args[0])
         self.assertEqual(kwargs['headers']['x-radiodnsspi-api-key'], 'test-client-id')
