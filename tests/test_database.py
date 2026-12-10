@@ -50,6 +50,20 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(len(database.get_song_history(limit=1)), 1)
         self.assertEqual(len(database.get_song_history(station_id="hd2")), 1)
 
+    def test_rds_profile_round_trip(self):
+        profile = {
+            "station_id": "station-a", "station_name": "Example FM", "region": "rbds",
+            "pi_code": "AB12", "ps_name": "EXAMPLE ", "pty_code": 10,
+            "radio_text": "Artist - Song", "rt_plus_enabled": True, "tp": False,
+            "ta": False, "ms": True, "af_frequencies": [98.5, 101.1], "enabled": False,
+        }
+        saved = database.save_rds_profile(profile)
+        self.assertEqual(saved["pi_code"], "AB12")
+        self.assertEqual(saved["af_frequencies"], [98.5, 101.1])
+        self.assertTrue(saved["rt_plus_enabled"])
+        self.assertFalse(saved["enabled"])
+        self.assertEqual(database.get_rds_profile("station-a")["station_name"], "Example FM")
+
     def test_seed_inputs_only_populates_empty_table(self):
         defaults = [{
             "id": "main", "name": "91.3 Ayclt FM", "input_type": "azuracast",
