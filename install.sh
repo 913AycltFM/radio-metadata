@@ -110,7 +110,7 @@ chmod 750 /usr/local/sbin/radio-metadata-update
 printf '%s\\n' 'radiometa ALL=(root) NOPASSWD: /usr/local/sbin/radio-metadata-update' >/etc/sudoers.d/radio-metadata-update
 chmod 440 /etc/sudoers.d/radio-metadata-update
 visudo -cf /etc/sudoers.d/radio-metadata-update
-chown root:radiometa /var/lib/radio-metadata
+chown "${APP_USER}:${APP_USER}" /var/lib/radio-metadata
 chmod 750 /var/lib/radio-metadata
 
 systemctl daemon-reload
