@@ -59,13 +59,13 @@ class ApplicationSettingsApiTests(unittest.TestCase):
 
     def test_station_artwork_settings_can_be_read(self):
         settings = {"station_id": "main_fm", "fallback_url": "", "provider_order": None}
-        with patch("app.main.get_station_artwork_settings", return_value=settings):
+        with patch("app.main.get_station_artwork_settings", return_value=settings), patch("app.main.get_application_settings", return_value=self.settings):
             response = self.client.get("/api/artwork/settings/main_fm")
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json()["settings"], settings)
 
     def test_station_artwork_settings_reject_invalid_station_or_url(self):
-        invalid_id = self.client.get("/api/artwork/settings/bad%2Fid")
+        invalid_id = self.client.get("/api/artwork/settings/bad!id")
         invalid_url = self.client.put("/api/artwork/settings/main_fm", json={"fallback_url": "http://example.com/cover.jpg"})
         self.assertEqual(invalid_id.status_code, 400)
         self.assertEqual(invalid_url.status_code, 422)
