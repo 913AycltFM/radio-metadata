@@ -20,6 +20,19 @@ class RDSOutputAPITests(unittest.IsolatedAsyncioTestCase):
         main.RDSOutput(name="USB", connection_type="usb", transport="serial", serial_port="/dev/ttyUSB0")
         main.RDSOutput(name="Built-in", connection_type="builtin", transport="tcp", host="127.0.0.1", port=10001)
 
+    async def test_station_and_uecp_address_fields_are_validated(self):
+        item = main.RDSOutput(
+            name="Main Encoder", station_id="main-fm", transport="tcp",
+            host="127.0.0.1", port=10001, site_address=12, encoder_address=3,
+        )
+        self.assertEqual(item.station_id, "main-fm")
+        self.assertEqual(item.site_address, 12)
+        self.assertEqual(item.encoder_address, 3)
+        with self.assertRaises(Exception):
+            main.RDSOutput(name="Invalid", station_id="../bad", transport="tcp", host="127.0.0.1", port=10001)
+        with self.assertRaises(Exception):
+            main.RDSOutput(name="Invalid", site_address=1024, transport="tcp", host="127.0.0.1", port=10001)
+
     async def test_usb_rejects_network_transport(self):
         with self.assertRaises(Exception):
             main.RDSOutput(name="USB", connection_type="usb", transport="tcp", host="127.0.0.1", port=10001)
