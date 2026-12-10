@@ -50,7 +50,7 @@ with every vendor.
 | StationPlaylist integration | Not implemented |
 | Artwork library/cache | Artwork match rules and manual artwork URL management are implemented; remote lookup providers, download/cache lifecycle, and fallback policy remain |
 | Manual live overrides | Persistent per-station live overrides, enable/disable, expiry, clear/restore, and dispatch priority are implemented for the current HTTP output path; RDS encoder and streaming-server delivery remain |
-| RT+ message builder/tagging | RDS profile RT+ settings exist; initial UECP MEC PS/RT builders exist with unit tests. RT+ tagging, complete standards verification, and live encoder transmission remain |
+| RT+ message builder/tagging | RT+ AID and title/artist character-position tagging preview implemented with API and unit tests; ODA group 3A identification, application-group bit encoding, and live RT+ encoder transmission remain |
 | UECP encoder protocol | UECP frame encoding/decoding, CRC, escaping, and initial MEC builders have unit tests; verify MEC layouts against the applicable standard and test with physical encoders before claiming hardware support |
 | Live RDS encoder dispatch | Initial station-bound UECP PS and dynamic RadioText delivery over TCP, UDP, and serial is implemented with sequence counters and delivery logs; PI/PTY/AF/TP/TA/MS/RT+, additional MEC groups, and physical encoder verification remain |
 | Additional internet-radio providers and streaming-server outputs | Icecast and SHOUTcast DNAS metadata API outputs implemented; additional provider adapters and real-server interoperability testing remain |
