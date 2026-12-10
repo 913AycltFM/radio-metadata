@@ -10,20 +10,22 @@ This document distinguishes implemented groundwork from features that are not ye
 
 - Per-station RDS/RBDS profile storage and basic field validation are implemented.
 - A preview endpoint is available at `GET /api/rds/{station_id}/preview`.
-- Reusable asynchronous TCP and UDP transports and an optional RS-232/USB serial transport now exist in `app/rds/transports.py`.
-- These transports accept bytes that have already been encoded for the target device.
-- The UECP frame encoder/decoder, RDS message-element builders, encoder configuration UI, live dispatch, acknowledgements, capability discovery, and delivery history are **not implemented yet**.
+- Reusable asynchronous TCP and UDP transports and an optional RS-232/USB serial transport exist in `app/rds/transports.py`.
+- UECP data-link frame encoding and decoding are implemented in `app/rds/uecp.py`, including address packing, sequence counter, message-length validation, CRC-16, and reserved-byte stuffing.
+- The UECP frame layer accepts and returns the message field as raw bytes. It does not yet construct PS, RadioText, RT+, PI, PTY, or other UECP Message Elements (MECs).
+- Encoder configuration UI, live metadata dispatch to RDS outputs, encoder acknowledgements, capability discovery, and RDS delivery history are **not implemented yet**.
 - No encoder has been tested against real hardware. The current preview explicitly reports that no encoder is connected.
 
 ## Protocol direction: UECP first
 
-UECP (Universal Encoder Communication Protocol) is the first protocol target because it was designed to harmonize communication between RDS system components from different suppliers. The RDS Forum identifies UECP as Part 10 of IEC 62106, and the standard describes use over serial links as well as TCP/IP and UDP transports. This is a compatibility strategy, not a guarantee that every encoder supports UECP; the encoder must explicitly implement and enable it.
+UECP (Universal Encoder Communication Protocol) is the first protocol target because it was designed to harmonize communication between RDS system components from different suppliers. IEC 62106-10 describes its data-link frame, CRC-16 checkword, byte-stuffing, and supported transmission modes. UECP can be carried over supported serial links, USB, TCP/IP, and UDP, but a particular encoder must implement and enable the protocol. This is a compatibility strategy, not a guarantee that every encoder supports UECP.
 
 References:
 - [RDS Forum — UECP overview](https://www.rdsforum.org/pages/uecp.html)
 - [IEC 62106-10:2021 — UECP](https://webstore.iec.ch/en/publication/65839)
+- [UECP frame structure and CRC details](https://standards.iteh.ai/catalog/standards/iec/dda15392-3e72-4232-a21c-5d0fec0b4e20/iec-62106-10-2021)
 
-The transport layer is deliberately separate from protocol framing. A future UECP adapter will build and validate UECP frames, then pass those bytes to a selected transport. Vendor-specific ASCII commands and APIs will remain separate adapters rather than being incorrectly treated as UECP.
+The transport layer is deliberately separate from protocol framing. The UECP frame layer builds a valid data-link envelope around a supplied message field; subsequent work will add standards-based Message Element builders and connect frames to configured transports. Vendor-specific ASCII commands and APIs remain separate adapters rather than being incorrectly treated as UECP.
 
 ## Functional areas
 
@@ -94,7 +96,7 @@ Secrets such as encoder passwords must not be returned by list/read APIs after s
 1. Define and test regional RDS/RBDS field models and validation.
 2. Add persistent per-station RDS profiles and dashboard configuration.
 3. Add a read-only preview/simulator for PS, PTY, RT and RT+ output.
-4. Implement UECP frame encoding/decoding and protocol message builders with independent test vectors.
+4. Implement UECP frame encoding/decoding and protocol message builders with independent test vectors. **Data-link frame encoding/decoding is now implemented and unit-tested; MEC builders remain next.**
 5. Connect UECP to the TCP, UDP, and serial transports and add encoder configuration.
 6. Add capability discovery, delivery logs, bounded retries, and health status.
 7. Add additional vendor and software encoder adapters based on documented interfaces.
