@@ -22,7 +22,7 @@ from fastapi import FastAPI, HTTPException, Query, Response, Request
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, HttpUrl, field_validator, model_validator
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from app.outputs import DEFAULT_TEMPLATE, check_streaming_server, deliver_output
 from app.metadata.merge import merge_metadata, MERGE_FIELDS
@@ -31,7 +31,7 @@ from app.version import __version__
 
 from app.database import (
     delete_input, get_song_history, search_song_history, clear_song_history, initialize_database, list_inputs, get_input,
-    record_now_playing, save_input, get_webhook_input,
+    record_now_playing, save_input, get_webhook_input, get_radioboss_input,
     delete_output, get_output, list_outputs, save_output,
     get_output_logs, record_output_log, list_rds_profiles, get_rds_profile, save_rds_profile, delete_rds_profile,
     list_scheduled_messages, get_scheduled_message, save_scheduled_message,
@@ -159,7 +159,7 @@ class LetsEncryptRequest(BaseModel):
 
 class InputCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "acrcloud", "icecast", "radiodj"] = "azuracast"
+    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "acrcloud", "icecast", "radiodj", "radioboss"] = "azuracast"
     base_url: HttpUrl | None = None
     request_method: Literal["GET", "POST"] = "GET"
     response_format: Literal["json", "xml"] = "json"
@@ -210,9 +210,9 @@ class InputCreate(BaseModel):
             mount = self.icecast_mountpoint.strip()
             if not mount.startswith("/") or len(mount) > 255 or "?" in mount or "#" in mount:
                 raise ValueError("Icecast inputs require a mountpoint beginning with / and without a query or fragment.")
-        elif self.input_type == "webhook":
+        elif self.input_type in {"webhook", "radioboss"}:
             if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", self.station_id.strip()):
-                raise ValueError("Webhook inputs require a station ID using letters, numbers, dots, underscores, or hyphens.")
+                raise ValueError("Webhook and RadioBOSS inputs require a station ID using letters, numbers, dots, underscores, or hyphens.")
         elif self.input_type == "tcp":
             if not self.tcp_host.strip() or self.tcp_port is None:
                 raise ValueError("Generic TCP inputs require a host and port.")
@@ -1588,11 +1588,15 @@ async def create_input(item: InputCreate) -> dict[str, Any]:
     if any(existing["id"] == payload["id"] for existing in list_inputs()):
         payload["id"] = f"{payload['id']}-{uuid4().hex[:6]}"
     response: dict[str, Any] = {"input": None}
-    if item.input_type == "webhook":
+    if item.input_type in {"webhook", "radioboss"}:
         token = secrets.token_urlsafe(32)
         payload["webhook_secret_hash"] = hashlib.sha256(token.encode("utf-8")).hexdigest()
-        response["webhook_token"] = token
-        response["webhook_url"] = f"/api/webhooks/{payload['id']}"
+        if item.input_type == "webhook":
+            response["webhook_token"] = token
+            response["webhook_url"] = f"/api/webhooks/{payload['id']}"
+        else:
+            response["radioboss_token"] = token
+            response["radioboss_url"] = f"/api/radioboss/{payload['id']}"
     response["input"] = save_input(payload)
     return response
 
@@ -1680,6 +1684,78 @@ async def receive_webhook(input_id: str, request: Request) -> dict[str, Any]:
     if changed:
         await dispatch_metadata(metadata)
     return {"accepted": True, "metadata_changed": changed, "station_id": metadata["shortcode"]}
+
+
+@app.api_route("/api/radioboss/{input_id}", methods=["GET", "POST"])
+async def receive_radioboss_notification(input_id: str, request: Request) -> dict[str, Any]:
+    source = get_radioboss_input(input_id)
+    if not source or not source["enabled"]:
+        raise HTTPException(status_code=404, detail="RadioBOSS input not found or disabled")
+    supplied = request.query_params.get("token", "")
+    expected = source.get("webhook_secret_hash") or ""
+    actual = hashlib.sha256(supplied.encode("utf-8")).hexdigest() if supplied else ""
+    if not supplied or not hmac.compare_digest(actual, expected):
+        raise HTTPException(status_code=401, detail="Invalid RadioBOSS token")
+    values = dict(request.query_params)
+    if request.method == "POST":
+        raw = await request.body()
+        if len(raw) > 65536:
+            raise HTTPException(status_code=413, detail="RadioBOSS notification exceeds 64 KiB")
+        content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
+        try:
+            if content_type == "application/json":
+                body = json.loads(raw.decode("utf-8"))
+                if not isinstance(body, dict):
+                    raise ValueError("JSON body must be an object")
+                values.update({str(key): str(value) for key, value in body.items() if value is not None})
+            elif content_type in {"application/x-www-form-urlencoded", "text/plain", ""}:
+                parsed = parse_qs(raw.decode("utf-8"), keep_blank_values=True)
+                values.update({key: entries[-1] for key, entries in parsed.items() if entries})
+            else:
+                raise HTTPException(status_code=415, detail="Use GET parameters, JSON, or URL-encoded form data")
+        except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail="Invalid RadioBOSS notification payload") from exc
+    def value(*keys: str) -> str:
+        for key in keys:
+            found = values.get(key)
+            if found is not None and str(found).strip():
+                return str(found).strip()
+        return ""
+    artist = value("artist", "%artist")
+    title = value("title", "%title", "casttitle", "%casttitle")
+    if not title:
+        raise HTTPException(status_code=422, detail="RadioBOSS notification is missing the track title")
+    duration_raw = value("seconds", "%seconds", "duration", "len", "%len")
+    duration = None
+    if duration_raw:
+        try:
+            if ":" in duration_raw:
+                parts = [int(part) for part in duration_raw.split(":")]
+                duration = parts[-1] + parts[-2] * 60 + (parts[-3] * 3600 if len(parts) >= 3 else 0)
+            else:
+                duration = int(float(duration_raw))
+            if duration < 0 or duration > 86400:
+                duration = None
+        except (TypeError, ValueError, OverflowError):
+            duration = None
+    received_at = datetime.now(timezone.utc)
+    station_id = source.get("station_id") or source["id"]
+    metadata = {
+        "id": source["id"], "station_id": station_id, "name": source["name"],
+        "shortcode": station_id, "input_type": "radioboss", "online": True,
+        "artist": artist[:300], "title": title[:500], "album": value("album", "%album")[:300],
+        "art": value("art", "artwork_url")[:2048], "duration": duration,
+        "asset_type": value("genre", "%genre")[:80], "dj": value("showname", "%showname")[:200] or None,
+        "listeners": None, "next_title": value("nextsong", "%nextsong")[:500],
+        "received_at": received_at.isoformat(), "played_at": received_at.isoformat(),
+    }
+    changed = record_now_playing(metadata, metadata["received_at"])
+    metadata["metadata_changed"] = changed
+    latest_stations[:] = [value for value in latest_stations if value.get("id") != source["id"]]
+    latest_stations.append(metadata)
+    if changed:
+        await dispatch_metadata(metadata)
+    return {"accepted": True, "metadata_changed": changed, "station_id": station_id}
 
 
 @app.delete("/api/inputs/{input_id}", status_code=204)
