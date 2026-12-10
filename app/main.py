@@ -342,7 +342,7 @@ async def dispatch_metadata(metadata: dict[str, Any]) -> None:
             logger.warning("Output %s failed: %s", destination["name"], result["message"])
 
 
-async def read_station(client: httpx.AsyncClient, source: dict[str, Any]) -> dict[str, Any]:
+async def read_station(client: httpx.AsyncClient, source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
     endpoint = f"{source['base_url'].rstrip('/')}/api/nowplaying/{source['station_shortcode']}"
     result: dict[str, Any] = {
         "id": source["id"], "name": source["name"],
@@ -373,7 +373,7 @@ async def read_station(client: httpx.AsyncClient, source: dict[str, Any]) -> dic
             "listeners": listeners.get("current"),
             "received_at": datetime.now(timezone.utc).isoformat(),
         })
-        if result["online"]:
+        if result["online"] and record_history:
             result["metadata_changed"] = record_now_playing(result, result["received_at"])
     except (httpx.HTTPError, ValueError, TypeError, KeyError) as exc:
         result["error"] = str(exc)
@@ -598,6 +598,31 @@ async def health() -> dict[str, str]:
 async def inputs() -> dict[str, Any]:
     items = list_inputs()
     return {"count": len(items), "inputs": items}
+
+
+@app.post("/api/inputs/test")
+async def test_input_connection(item: InputCreate) -> dict[str, Any]:
+    """Test an input without saving it or adding a song-history entry."""
+    source = input_payload(item)
+    source["id"] = "connection-test"
+    timeout = httpx.Timeout(8.0, connect=4.0)
+    async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
+        result = await read_station(client, source, record_history=False)
+    if result.get("error"):
+        return {
+            "success": False,
+            "online": False,
+            "input": {"name": source["name"], "base_url": source["base_url"], "station_shortcode": source["station_shortcode"]},
+            "error": result["error"],
+        }
+    return {
+        "success": bool(result.get("online")),
+        "online": bool(result.get("online")),
+        "input": {"name": source["name"], "base_url": source["base_url"], "station_shortcode": source["station_shortcode"]},
+        "metadata": {key: result.get(key) for key in ("artist", "title", "album", "art", "is_live", "dj", "listeners", "next_title")},
+        "checked_at": result.get("received_at"),
+        "message": "Connection successful; station metadata was received." if result.get("online") else "The API responded, but the station reports that it is offline.",
+    }
 
 
 @app.post("/api/inputs", status_code=201)
