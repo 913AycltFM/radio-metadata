@@ -159,7 +159,7 @@ class LetsEncryptRequest(BaseModel):
 
 class InputCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "acrcloud"] = "azuracast"
+    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "acrcloud", "icecast"] = "azuracast"
     base_url: HttpUrl | None = None
     request_method: Literal["GET", "POST"] = "GET"
     response_format: Literal["json", "xml"] = "json"
@@ -178,6 +178,7 @@ class InputCreate(BaseModel):
     acrcloud_access_secret: str = Field(default="", max_length=512)
     acrcloud_sample_seconds: int = Field(default=10, ge=8, le=15)
     audio_url: HttpUrl | None = None
+    icecast_mountpoint: str = Field(default="", max_length=255)
     station_shortcode: str = Field(default="", max_length=120)
     station_id: str = Field(default="", max_length=120)
     enabled: bool = True
@@ -197,6 +198,12 @@ class InputCreate(BaseModel):
                 raise ValueError("Enter both ACRCloud credentials, or leave both blank to keep saved credentials when editing.")
             if self.poll_interval_seconds < 30:
                 raise ValueError("ACRCloud polling must be at least 30 seconds to limit recognition requests.")
+        elif self.input_type == "icecast":
+            if self.base_url is None or self.base_url.scheme not in {"http", "https"}:
+                raise ValueError("Icecast inputs require the HTTP or HTTPS status-json.xsl URL.")
+            mount = self.icecast_mountpoint.strip()
+            if not mount.startswith("/") or len(mount) > 255 or "?" in mount or "#" in mount:
+                raise ValueError("Icecast inputs require a mountpoint beginning with / and without a query or fragment.")
         elif self.input_type == "webhook":
             if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", self.station_id.strip()):
                 raise ValueError("Webhook inputs require a station ID using letters, numbers, dots, underscores, or hyphens.")
@@ -670,7 +677,7 @@ def input_payload(
         "station_shortcode": item.station_shortcode.strip(),
         "station_id": item.station_id.strip(),
         "webhook_secret_hash": webhook_secret_hash,
-        "input_config": json.dumps({"request_method":item.request_method,"response_format":item.response_format,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"file_path":item.file_path,"file_format":("xml" if item.input_type == "stationplaylist" else item.file_format),"field_mapping":item.field_mapping,"acrcloud_host":item.acrcloud_host.strip(),"acrcloud_access_key":item.acrcloud_access_key.strip(),"acrcloud_access_secret":item.acrcloud_access_secret,"acrcloud_sample_seconds":item.acrcloud_sample_seconds}),
+        "input_config": json.dumps({"request_method":item.request_method,"response_format":item.response_format,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"icecast_mountpoint":item.icecast_mountpoint.strip(),"file_path":item.file_path,"file_format":("xml" if item.input_type == "stationplaylist" else item.file_format),"field_mapping":item.field_mapping,"acrcloud_host":item.acrcloud_host.strip(),"acrcloud_access_key":item.acrcloud_access_key.strip(),"acrcloud_access_secret":item.acrcloud_access_secret,"acrcloud_sample_seconds":item.acrcloud_sample_seconds}),
         "enabled": item.enabled,
         "poll_interval_seconds": item.poll_interval_seconds,
     }
@@ -983,7 +990,65 @@ async def read_file_input(source: dict[str, Any], *, record_history: bool = True
     return result
 
 
+async def read_icecast_input(client: httpx.AsyncClient, source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
+    config = json.loads(source.get("input_config") or "{}")
+    mountpoint = str(config.get("icecast_mountpoint") or "").strip()
+    result = {"id": source["id"], "name": source["name"], "shortcode": source["id"], "input_type": "icecast", "online": False}
+    try:
+        if not mountpoint.startswith("/"):
+            raise ValueError("An Icecast mountpoint beginning with / is required.")
+        response = await client.get(source["base_url"], headers={"Accept": "application/json"})
+        response.raise_for_status()
+        if len(response.content) > 262144:
+            raise ValueError("Icecast status response exceeds 256 KiB.")
+        data = response.json()
+        if not isinstance(data, dict):
+            raise ValueError("Icecast status response must be a JSON object.")
+        stats = data.get("icestats") or data
+        raw_sources = stats.get("source") if isinstance(stats, dict) else None
+        if isinstance(raw_sources, dict):
+            source_list = [raw_sources]
+        elif isinstance(raw_sources, list):
+            source_list = raw_sources
+        else:
+            source_list = []
+        selected = None
+        for candidate in source_list:
+            if not isinstance(candidate, dict):
+                continue
+            listen_url = str(candidate.get("listenurl") or "")
+            listen_path = urlsplit(listen_url).path if listen_url else ""
+            candidate_mount = str(candidate.get("mount") or candidate.get("mountpoint") or listen_path).strip()
+            if candidate_mount == mountpoint:
+                selected = candidate
+                break
+        if selected is None:
+            raise ValueError(f"Icecast mountpoint {mountpoint} is not currently active.")
+        title_value = str(selected.get("title") or "").strip()
+        artist = str(selected.get("artist") or "").strip()
+        title = title_value
+        if title_value and not artist and " - " in title_value:
+            artist, title = title_value.split(" - ", 1)
+            artist, title = artist.strip(), title.strip()
+        if not title:
+            raise ValueError("The selected Icecast mountpoint has no current song title metadata.")
+        result.update({
+            "online": True, "title": title, "artist": artist,
+            "album": str(selected.get("album") or ""),
+            "art": str(selected.get("artwork") or selected.get("art") or ""),
+            "listeners": _coerce_optional_int(selected.get("listeners")),
+            "received_at": datetime.now(timezone.utc).isoformat(),
+        })
+        if record_history:
+            result["metadata_changed"] = record_now_playing(result, result["received_at"])
+    except (httpx.HTTPError, ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
+        result["error"] = str(exc)
+    return result
+
+
 async def read_station(client: httpx.AsyncClient, source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
+    if source.get("input_type") == "icecast":
+        return await read_icecast_input(client, source, record_history=record_history)
     if source.get("input_type") == "acrcloud":
         return await recognize_stream(client, source, record_history=record_history)
     if source.get("input_type") == "http":
@@ -1035,7 +1100,7 @@ async def poll_sources(due_only: bool = False) -> list[dict[str, Any]]:
     global latest_stations, last_polled
     async with poll_lock:
         all_enabled_inputs = [item for item in list_inputs() if item["enabled"]]
-        sources = [item for item in all_enabled_inputs if item["input_type"] in {"azuracast", "http", "rss", "tcp", "file", "stationplaylist"}]
+        sources = [item for item in all_enabled_inputs if item["input_type"] in {"azuracast", "http", "rss", "tcp", "file", "stationplaylist", "icecast"}]
         active_ids = {item["id"] for item in all_enabled_inputs}
         latest_by_id = {item["id"]: item for item in latest_stations if item["id"] in active_ids}
         now = asyncio.get_running_loop().time()
