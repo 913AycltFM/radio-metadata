@@ -66,6 +66,53 @@ WantedBy=multi-user.target
 EOF
 
 chown -R "${APP_USER}:${APP_USER}" "${APP_DIR}"
+
+# Install a root-owned updater with a narrowly scoped sudo permission.
+cat >/usr/local/sbin/radio-metadata-update <<'UPDATER'
+#!/usr/bin/env bash
+set -Eeuo pipefail
+APP_DIR="/opt/radio-metadata"
+APP_USER="radiometa"
+STATUS="/var/lib/radio-metadata/update-status.json"
+write_status() {
+  printf '{"state":"%s","message":"%s","updated_at":"%s"}\n' "$1" "$2" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >"$STATUS"
+  chmod 644 "$STATUS"
+  chown root:"$APP_USER" "$STATUS"
+}
+if [[ "${EUID}" -ne 0 ]]; then exit 1; fi
+if [[ ! -d "$APP_DIR/.git" ]] || [[ "$(git -C "$APP_DIR" remote get-url origin)" != "https://github.com/913AycltFM/radio-metadata.git" ]]; then
+  write_status failed "Installation repository validation failed."
+  exit 1
+fi
+OLD_COMMIT="$(git -C "$APP_DIR" rev-parse HEAD)"
+write_status running "Downloading the latest Radio Metadata update."
+rollback() {
+  local code=$?
+  if [[ "$code" -ne 0 ]]; then
+    git -C "$APP_DIR" reset --hard "$OLD_COMMIT" || true
+    "$APP_DIR/.venv/bin/pip" install -r "$APP_DIR/requirements.txt" || true
+    write_status failed "Update failed. The previous application version was restored."
+    systemctl restart radio-metadata || true
+  fi
+  exit "$code"
+}
+trap rollback ERR
+git -C "$APP_DIR" fetch --prune origin main
+git -C "$APP_DIR" merge --ff-only origin/main
+chown -R "$APP_USER:$APP_USER" "$APP_DIR"
+"$APP_DIR/.venv/bin/pip" install -r "$APP_DIR/requirements.txt"
+systemctl restart radio-metadata
+trap - ERR
+write_status success "Radio Metadata was updated successfully."
+UPDATER
+chown root:root /usr/local/sbin/radio-metadata-update
+chmod 750 /usr/local/sbin/radio-metadata-update
+printf '%s\\n' 'radiometa ALL=(root) NOPASSWD: /usr/local/sbin/radio-metadata-update' >/etc/sudoers.d/radio-metadata-update
+chmod 440 /etc/sudoers.d/radio-metadata-update
+visudo -cf /etc/sudoers.d/radio-metadata-update
+chown root:radiometa /var/lib/radio-metadata
+chmod 750 /var/lib/radio-metadata
+
 systemctl daemon-reload
 systemctl enable --now radio-metadata
 
