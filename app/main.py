@@ -36,6 +36,7 @@ poll_task: asyncio.Task | None = None
 poll_lock = asyncio.Lock()
 latest_stations: list[dict[str, Any]] = []
 last_polled: dict[str, float] = {}
+last_scheduled_state: dict[str, str | None] = {}
 logger = logging.getLogger("radio_metadata.outputs")
 UPDATE_STATUS_FILE = Path(os.getenv("RADIO_METADATA_UPDATE_STATUS", "/var/lib/radio-metadata/update-status.json"))
 GITHUB_REPO = "913AycltFM/radio-metadata"
@@ -275,12 +276,42 @@ async def polling_loop() -> None:
         await asyncio.sleep(1)
 
 
+async def scheduled_message_loop() -> None:
+    global last_scheduled_state
+    while True:
+        try:
+            now = datetime.now(timezone.utc).isoformat()
+            active_ids: set[str] = set()
+            for station in latest_stations:
+                station_id = str(station.get("id") or "")
+                if not station_id:
+                    continue
+                active = get_active_scheduled_message(station_id, now)
+                state = f"{active['id']}:{active['updated_at']}" if active else None
+                previous = last_scheduled_state.get(station_id)
+                last_scheduled_state[station_id] = state
+                active_ids.add(station_id)
+                if state != previous and (state is not None or previous is not None):
+                    await dispatch_metadata(station)
+            for station_id in set(last_scheduled_state) - active_ids:
+                last_scheduled_state.pop(station_id, None)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("Scheduled message processing failed")
+        await asyncio.sleep(1)
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     global poll_task
     initialize_database()
     poll_task = asyncio.create_task(polling_loop(), name="radio-metadata-poller")
+    schedule_task = asyncio.create_task(scheduled_message_loop(), name="radio-metadata-scheduler")
     yield
+    schedule_task.cancel()
+    with suppress(asyncio.CancelledError):
+        await schedule_task
     if poll_task:
         poll_task.cancel()
         with suppress(asyncio.CancelledError):
