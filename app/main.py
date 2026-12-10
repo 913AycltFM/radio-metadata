@@ -185,7 +185,7 @@ class InputCreate(BaseModel):
     otsav_path: str = Field(default="", max_length=2048)
     otsav_format: Literal["auto", "csv", "txt"] = "auto"
     otsav_csv_has_header: bool = True
-    otsav_csv_delimiter: Literal[",", ";", "\\t", "|"] = ","
+    otsav_csv_delimiter: Literal[",", ";", "\t", "|"] = ","
     otsav_csv_mapping: dict[str, str] = Field(default_factory=lambda: {"artist":"artist", "title":"title"})
     otsav_text_pattern: str = Field(default="", max_length=1000)
     otsav_timezone: str = Field(default="UTC", min_length=1, max_length=100)
