@@ -37,7 +37,7 @@ with every vendor.
 | Feature | Current status |
 |---|---|
 | Generic metadata inputs | AzuraCast, HTTP/HTTPS JSON (GET/POST, Basic/Bearer, headers, nested mapping), RSS/Atom field mapping, newline-delimited JSON over TCP, and local JSON files are implemented with polling and test connection. Vendor-specific automation adapters, retries, SSRF hardening, and production integration tests remain |
-| HTTP/TCP/UDP metadata outputs | HTTP GET/POST, TCP socket delivery, UDP datagrams, configurable UTF-8 payload templates, optional TCP newline, automatic dispatch, test sends, and delivery logs are implemented; acknowledgement/retry policies, real-destination interoperability, and reliability testing remain |
+| HTTP/TCP/UDP/Icecast/SHOUTcast metadata outputs | HTTP GET/POST, TCP/UDP, Icecast `/admin/metadata` mount updates with Basic authentication, SHOUTcast `admin.cgi` stream updates, automatic dispatch, test sends, secret-safe API responses, and delivery logs are implemented; real-server interoperability, retry policies, and reliability testing remain |
 | Song history and delivery logs | Baseline implemented; retention and failure-path tests remain |
 | RDS/RBDS profile CRUD and preview | Implemented; preview only, no live encoder dispatch |
 | TCP, UDP and serial byte transports | Implemented primitives; no encoder protocol framing |
@@ -52,7 +52,7 @@ with every vendor.
 | RT+ message builder/tagging | RDS profile RT+ settings exist; initial UECP MEC PS/RT builders exist with unit tests. RT+ tagging, complete standards verification, and live encoder transmission remain |
 | UECP encoder protocol | UECP frame encoding/decoding, CRC, escaping, and initial MEC builders have unit tests; verify MEC layouts against the applicable standard and test with physical encoders before claiming hardware support |
 | Live RDS encoder dispatch | Not implemented |
-| Additional internet-radio providers and streaming-server outputs | Not implemented |
+| Additional internet-radio providers and streaming-server outputs | Icecast and SHOUTcast DNAS metadata API outputs implemented; additional provider adapters and real-server interoperability testing remain |
 | Authentication and role management | Not implemented |
 | Database migrations and backup/restore | Incomplete |
 
@@ -71,7 +71,7 @@ with every vendor.
 7. Add documented playout/automation integrations, including StationPlaylist where
    its documented interface permits.
 8. Build artwork caching, lookup/import, and fallback policies.
-9. Expand internet-radio provider/output adapters and end-to-end tests.
+9. Validate Icecast and SHOUTcast against real server versions, then expand internet-radio provider/output adapters and end-to-end tests.
 10. Complete authentication, migrations, backup/restore, updater hardening, and
     installation/platform tests before stable 1.0.0.
 
