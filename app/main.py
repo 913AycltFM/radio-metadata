@@ -31,7 +31,7 @@ from app.version import __version__
 
 from app.database import (
     delete_input, get_song_history, search_song_history, clear_song_history, initialize_database, list_inputs, get_input,
-    record_now_playing, save_input, get_webhook_input, get_radioboss_input, get_mairlist_input,
+    record_now_playing, save_input, get_webhook_input, get_radioboss_input, get_mairlist_input, get_megaseg_input,
     delete_output, get_output, list_outputs, save_output,
     get_output_logs, record_output_log, list_rds_profiles, get_rds_profile, save_rds_profile, delete_rds_profile,
     list_scheduled_messages, get_scheduled_message, save_scheduled_message,
@@ -159,7 +159,7 @@ class LetsEncryptRequest(BaseModel):
 
 class InputCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "acrcloud", "icecast", "radiodj", "radioboss", "mairlist"] = "azuracast"
+    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "acrcloud", "icecast", "radiodj", "radioboss", "mairlist", "megaseg"] = "azuracast"
     base_url: HttpUrl | None = None
     request_method: Literal["GET", "POST"] = "GET"
     response_format: Literal["json", "xml"] = "json"
@@ -210,7 +210,7 @@ class InputCreate(BaseModel):
             mount = self.icecast_mountpoint.strip()
             if not mount.startswith("/") or len(mount) > 255 or "?" in mount or "#" in mount:
                 raise ValueError("Icecast inputs require a mountpoint beginning with / and without a query or fragment.")
-        elif self.input_type in {"webhook", "radioboss", "mairlist"}:
+        elif self.input_type in {"webhook", "radioboss", "mairlist", "megaseg"}:
             if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", self.station_id.strip()):
                 raise ValueError("Push inputs require a station ID using letters, numbers, dots, underscores, or hyphens.")
         elif self.input_type == "tcp":
@@ -1588,7 +1588,7 @@ async def create_input(item: InputCreate) -> dict[str, Any]:
     if any(existing["id"] == payload["id"] for existing in list_inputs()):
         payload["id"] = f"{payload['id']}-{uuid4().hex[:6]}"
     response: dict[str, Any] = {"input": None}
-    if item.input_type in {"webhook", "radioboss", "mairlist"}:
+    if item.input_type in {"webhook", "radioboss", "mairlist", "megaseg"}:
         token = secrets.token_urlsafe(32)
         payload["webhook_secret_hash"] = hashlib.sha256(token.encode("utf-8")).hexdigest()
         if item.input_type == "webhook":
@@ -1597,9 +1597,12 @@ async def create_input(item: InputCreate) -> dict[str, Any]:
         elif item.input_type == "radioboss":
             response["radioboss_token"] = token
             response["radioboss_url"] = f"/api/radioboss/{payload['id']}"
-        else:
+        elif item.input_type == "mairlist":
             response["mairlist_token"] = token
             response["mairlist_url"] = f"/api/mairlist/{payload['id']}"
+        else:
+            response["megaseg_token"] = token
+            response["megaseg_url"] = f"/api/megaseg/{payload['id']}"
     response["input"] = save_input(payload)
     return response
 
@@ -1854,6 +1857,114 @@ async def receive_mairlist_log(input_id: str, request: Request) -> dict[str, Any
     next_artist = value("next_artist", "%+a")
     if next_artist:
         metadata["next_artist"] = next_artist[:300]
+    changed = record_now_playing(metadata, metadata["received_at"])
+    metadata["metadata_changed"] = changed
+    latest_stations[:] = [item for item in latest_stations if item.get("id") != source["id"]]
+    latest_stations.append(metadata)
+    if changed:
+        await dispatch_metadata(metadata)
+    return {"accepted": True, "metadata_changed": changed, "station_id": station_id}
+
+
+@app.post("/api/inputs/{input_id}/rotate-megaseg-token")
+async def rotate_megaseg_token(input_id: str) -> dict[str, Any]:
+    source = get_megaseg_input(input_id)
+    if not source:
+        raise HTTPException(status_code=404, detail="MegaSeg input not found")
+    existing = get_input(input_id)
+    if not existing:
+        raise HTTPException(status_code=404, detail="Input not found")
+    token = secrets.token_urlsafe(32)
+    from app.database import save_input as persist_input
+    payload = {**existing, "webhook_secret_hash": hashlib.sha256(token.encode("utf-8")).hexdigest()}
+    saved = persist_input(payload)
+    return {"input": saved, "megaseg_token": token, "megaseg_url": f"/api/megaseg/{input_id}"}
+
+
+@app.api_route("/api/megaseg/{input_id}", methods=["GET", "POST"])
+async def receive_megaseg_now_playing(input_id: str, request: Request) -> dict[str, Any]:
+    source = get_megaseg_input(input_id)
+    if not source or not source["enabled"]:
+        raise HTTPException(status_code=404, detail="MegaSeg input not found or disabled")
+    values = {str(key): str(value) for key, value in request.query_params.items()}
+    authorization = request.headers.get("authorization", "")
+    bearer = authorization[7:].strip() if authorization.lower().startswith("bearer ") else ""
+    if request.method == "POST":
+        raw = await request.body()
+        if len(raw) > 65536:
+            raise HTTPException(status_code=413, detail="MegaSeg notification exceeds 64 KiB")
+        content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
+        try:
+            if content_type == "application/json":
+                body = json.loads(raw.decode("utf-8"))
+                if not isinstance(body, dict):
+                    raise ValueError("JSON body must be an object")
+                values.update({str(key): str(value) for key, value in body.items() if value is not None})
+            elif content_type == "multipart/form-data":
+                form = await request.form()
+                values.update({str(key): str(value) for key, value in form.multi_items() if isinstance(value, str)})
+            elif content_type in {"application/x-www-form-urlencoded", "text/plain", ""}:
+                parsed = parse_qs(raw.decode("utf-8"), keep_blank_values=True)
+                values.update({key: entries[-1] for key, entries in parsed.items() if entries})
+            else:
+                raise HTTPException(status_code=415, detail="Unsupported MegaSeg notification content type")
+        except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail="Invalid MegaSeg notification payload") from exc
+    normalized = {key.strip().lower(): value.strip() for key, value in values.items()}
+    supplied = request.query_params.get("token", "") or bearer or normalized.pop("token", "")
+    expected = source.get("webhook_secret_hash") or ""
+    actual = hashlib.sha256(supplied.encode("utf-8")).hexdigest() if supplied else ""
+    if not supplied or not hmac.compare_digest(actual, expected):
+        raise HTTPException(status_code=401, detail="Invalid MegaSeg token")
+
+    def value(*keys: str) -> str:
+        for key in keys:
+            found = normalized.get(key.lower())
+            if found:
+                return found
+        return ""
+
+    artist = value("artist", "%artist")
+    title = value("title", "%title")
+    album = value("album", "%album")
+    now_playing = value("nowplaying", "now_playing", "%nowplaying")
+    if not title and now_playing:
+        if " - " in now_playing:
+            artist, title = (part.strip() for part in now_playing.split(" - ", 1))
+        else:
+            title = now_playing
+    if not title:
+        raise HTTPException(status_code=422, detail="MegaSeg notification is missing title (%Title%)")
+    duration = None
+    duration_raw = value("duration", "lengthseconds", "%lengthseconds", "seconds")
+    if duration_raw:
+        try:
+            duration = int(float(duration_raw))
+            if duration < 0 or duration > 86400:
+                duration = None
+        except (TypeError, ValueError, OverflowError):
+            duration = None
+    listeners = None
+    listeners_raw = value("listeners", "listener_count")
+    if listeners_raw:
+        try:
+            listeners = max(0, min(10000000, int(listeners_raw)))
+        except (TypeError, ValueError, OverflowError):
+            listeners = None
+    received_at = datetime.now(timezone.utc)
+    station_id = source.get("station_id") or source["id"]
+    metadata = {
+        "id": source["id"], "station_id": station_id, "name": source["name"],
+        "shortcode": station_id, "input_type": "megaseg", "online": True,
+        "artist": artist[:300], "title": title[:500], "album": album[:300],
+        "art": value("art", "artwork_url")[:2048], "duration": duration,
+        "asset_type": value("asset_type", "item_type")[:80],
+        "dj": value("dj", "show", "show_name")[:200] or None,
+        "listeners": listeners, "next_title": value("next_title", "nexttitle")[:500],
+        "record_id": value("recordid", "%recordid")[:300],
+        "notes": value("notes", "%notes")[:1000], "genre": value("genre", "%genre")[:120],
+        "received_at": received_at.isoformat(), "played_at": received_at.isoformat(),
+    }
     changed = record_now_playing(metadata, metadata["received_at"])
     metadata["metadata_changed"] = changed
     latest_stations[:] = [item for item in latest_stations if item.get("id") != source["id"]]
