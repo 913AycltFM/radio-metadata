@@ -218,7 +218,8 @@ class RDSProfile(BaseModel):
 
 class RDSOutput(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    transport: Literal["tcp", "udp", "serial"]
+    connection_type: Literal["ethernet", "serial_rs232", "usb", "builtin"] = "ethernet"
+    transport: Literal["tcp", "udp", "serial"] = "tcp"
     host: str = Field(default="", max_length=253)
     port: int | None = Field(default=None, ge=1, le=65535)
     serial_port: str = Field(default="", max_length=255)
@@ -227,11 +228,15 @@ class RDSOutput(BaseModel):
 
     @model_validator(mode="after")
     def validate_transport(self) -> "RDSOutput":
+        if self.connection_type == "ethernet" and self.transport not in {"tcp", "udp"}:
+            raise ValueError("Ethernet connections require TCP or UDP.")
+        if self.connection_type in {"serial_rs232", "usb"} and self.transport != "serial":
+            raise ValueError("RS-232 and USB connections require a serial interface.")
         if self.transport in {"tcp", "udp"}:
             if not self.host.strip() or self.port is None:
-                raise ValueError("TCP/IP and UDP outputs require a host and port.")
+                raise ValueError("Network connections require a host and port.")
         elif not self.serial_port.strip():
-            raise ValueError("USB/Serial outputs require a serial device path.")
+            raise ValueError("Serial and USB connections require a device path.")
         return self
 
 
