@@ -34,6 +34,8 @@ from app.database import (
     get_output_logs, record_output_log, list_rds_profiles, get_rds_profile, save_rds_profile, delete_rds_profile,
     list_scheduled_messages, get_scheduled_message, save_scheduled_message,
     delete_scheduled_message, get_active_scheduled_message,
+    list_live_overrides, get_live_override, save_live_override,
+    delete_live_override, get_active_live_override,
     list_merge_profiles, get_merge_profile, save_merge_profile,
     list_data_rules, get_data_rule, save_data_rule, delete_data_rule,
     list_input_schedules, get_input_schedule, save_input_schedule, delete_input_schedule,
@@ -269,6 +271,33 @@ class ScheduledMessage(BaseModel):
 
 
 
+class LiveOverride(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    station_id: str = Field(default="*", min_length=1, max_length=120)
+    artist: str = Field(default="", max_length=300)
+    title: str = Field(min_length=1, max_length=500)
+    album: str = Field(default="", max_length=300)
+    artwork_url: str = Field(default="", max_length=2048)
+    expires_at: datetime | None = None
+    enabled: bool = True
+
+    @field_validator("station_id")
+    @classmethod
+    def validate_override_station_id(cls, value: str) -> str:
+        if value != "*" and not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", value):
+            raise ValueError("Station ID may contain only letters, numbers, dots, underscores, and hyphens.")
+        return value
+
+    @field_validator("expires_at")
+    @classmethod
+    def require_override_expiry_timezone(cls, value: datetime | None) -> datetime | None:
+        if value is not None:
+            if value.tzinfo is None or value.utcoffset() is None:
+                raise ValueError("Expiry time must include a timezone.")
+            return value.astimezone(timezone.utc)
+        return value
+
+
 class MergeProfile(BaseModel):
     station_id: str = Field(min_length=1, max_length=120)
     source_ids: list[str] = Field(default_factory=list, max_length=50)
@@ -445,20 +474,32 @@ def input_payload(
 
 async def dispatch_metadata(metadata: dict[str, Any]) -> None:
     station_key = str(metadata.get("station_id") or metadata.get("id") or "")
-    active = get_active_scheduled_message(
-        station_key,
-        datetime.now(timezone.utc).isoformat(),
-    )
-    if active:
+    now = datetime.now(timezone.utc).isoformat()
+    override = get_active_live_override(station_key, now)
+    if override:
         metadata = {
             **metadata,
-            "artist": active["artist"],
-            "title": active["title"],
-            "album": active["album"],
-            "art": active["artwork_url"],
-            "scheduled_message_id": active["id"],
-            "scheduled_message_name": active["name"],
+            "artist": override["artist"],
+            "title": override["title"],
+            "album": override["album"],
+            "art": override["artwork_url"],
+            "live_override_id": override["id"],
+            "live_override_name": override["name"],
+            "metadata_override": "live",
         }
+    else:
+        active = get_active_scheduled_message(station_key, now)
+        if active:
+            metadata = {
+                **metadata,
+                "artist": active["artist"],
+                "title": active["title"],
+                "album": active["album"],
+                "art": active["artwork_url"],
+                "scheduled_message_id": active["id"],
+                "scheduled_message_name": active["name"],
+                "metadata_override": "scheduled",
+            }
     metadata = apply_artwork(metadata, list_artwork_entries())
     metadata, accepted, applied_rules = apply_data_rules(metadata, list_data_rules(station_key or "*"), station_key or "*")
     if not accepted:
@@ -1242,6 +1283,52 @@ async def update_message(message_id: str, item: ScheduledMessage) -> dict[str, A
 async def remove_message(message_id: str) -> Response:
     if not delete_scheduled_message(message_id):
         raise HTTPException(status_code=404, detail="Scheduled message not found")
+    return Response(status_code=204)
+
+
+def live_override_payload(item: LiveOverride, override_id: str | None = None) -> dict[str, Any]:
+    return {
+        "id": override_id or str(uuid4()),
+        "name": item.name.strip(),
+        "station_id": item.station_id,
+        "artist": item.artist.strip(),
+        "title": item.title.strip(),
+        "album": item.album.strip(),
+        "artwork_url": item.artwork_url.strip(),
+        "expires_at": item.expires_at.isoformat() if item.expires_at else None,
+        "enabled": item.enabled,
+    }
+
+
+@app.get("/api/live-overrides")
+async def live_overrides() -> dict[str, Any]:
+    values = list_live_overrides()
+    return {"count": len(values), "overrides": values}
+
+
+@app.post("/api/live-overrides", status_code=201)
+async def create_live_override(item: LiveOverride) -> dict[str, Any]:
+    now = datetime.now(timezone.utc)
+    if item.expires_at and item.expires_at <= now:
+        raise HTTPException(status_code=422, detail="Expiry time must be in the future.")
+    saved = save_live_override(live_override_payload(item))
+    return {"override": saved}
+
+
+@app.put("/api/live-overrides/{override_id}")
+async def update_live_override(override_id: str, item: LiveOverride) -> dict[str, Any]:
+    if not get_live_override(override_id):
+        raise HTTPException(status_code=404, detail="Live override not found")
+    if item.expires_at and item.expires_at <= datetime.now(timezone.utc):
+        raise HTTPException(status_code=422, detail="Expiry time must be in the future.")
+    saved = save_live_override(live_override_payload(item, override_id))
+    return {"override": saved}
+
+
+@app.delete("/api/live-overrides/{override_id}", status_code=204)
+async def remove_live_override(override_id: str) -> Response:
+    if not delete_live_override(override_id):
+        raise HTTPException(status_code=404, detail="Live override not found")
     return Response(status_code=204)
 
 
