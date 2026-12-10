@@ -1,7 +1,7 @@
-"""Timezone-aware weekly input schedule selection."""
+"""Timezone-aware weekly input schedule selection with date overrides."""
 from __future__ import annotations
 
-from datetime import datetime, time, timedelta, timezone
+from datetime import datetime, time, timezone
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -18,12 +18,16 @@ def _parse_clock(value: str) -> time:
 
 
 def schedule_is_active(schedule: dict[str, Any], now: datetime) -> bool:
-    """Check a weekly window. Overnight windows belong to their start day."""
-    if now.tzinfo is None:
+    """Check a weekly window with date-specific inclusion and exclusion.
+
+    Date overrides refer to the local date on which an overnight window starts.
+    Excluded dates take precedence over included dates.
+    """
+    if now.tzinfo is None or now.utcoffset() is None:
         raise ScheduleError("Current time must be timezone-aware")
     try:
         zone = ZoneInfo(str(schedule["timezone"]))
-    except (KeyError, ZoneInfoNotFoundError) as exc:
+    except (KeyError, ZoneInfoNotFoundError, ValueError) as exc:
         raise ScheduleError(f"Unknown time zone: {schedule.get('timezone')}") from exc
 
     local_now = now.astimezone(zone)
@@ -37,16 +41,29 @@ def schedule_is_active(schedule: dict[str, Any], now: datetime) -> bool:
     if any(day < 0 or day > 6 for day in days):
         raise ScheduleError("Schedule days must be 0 (Monday) through 6 (Sunday)")
 
-    weekday = local_now.weekday()
     if start < end:
-        return weekday in days and start <= local_time < end
+        schedule_date = local_now.date()
+        within_window = start <= local_time < end
+    elif local_time >= start:
+        schedule_date = local_now.date()
+        within_window = True
+    elif local_time < end:
+        schedule_date = (local_now.date() - __import__("datetime").timedelta(days=1))
+        within_window = True
+    else:
+        schedule_date = local_now.date()
+        within_window = False
 
-    # For an overnight window, the after-midnight portion belongs to yesterday.
-    if local_time >= start:
-        return weekday in days
-    if local_time < end:
-        return (weekday - 1) % 7 in days
-    return False
+    date_key = schedule_date.isoformat()
+    excluded = set(schedule.get("excluded_dates") or [])
+    included = set(schedule.get("included_dates") or [])
+    if date_key in excluded:
+        return False
+    if not within_window:
+        return False
+    if date_key in included:
+        return True
+    return schedule_date.weekday() in days
 
 
 def resolve_input_schedule(
@@ -56,7 +73,7 @@ def resolve_input_schedule(
 ) -> dict[str, Any]:
     """Choose the first online input by priority; retain offline candidates for failover diagnostics."""
     now = now or datetime.now(timezone.utc)
-    if now.tzinfo is None:
+    if now.tzinfo is None or now.utcoffset() is None:
         raise ScheduleError("Current time must be timezone-aware")
     active = [
         item for item in schedules
