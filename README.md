@@ -52,7 +52,7 @@ POLL_INTERVAL_SECONDS=15
 
 The four default AzuraCast inputs are seeded only when the Inputs table is empty. After first startup, manage connections from **Inputs** in the dashboard; changes are saved in SQLite and are not overwritten by environment defaults.
 
-The polling interval accepts 5–300 seconds. Restart the service after changing environment settings:
+The environment variable sets the default polling interval for the four inputs created on first startup. Each input can then have its own 5–300 second interval in the Inputs editor. Restart the service after changing environment defaults:
 
 ```bash
 sudo systemctl restart radio-metadata
