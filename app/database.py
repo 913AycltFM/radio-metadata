@@ -71,6 +71,23 @@ def initialize_database() -> None:
             "CREATE INDEX IF NOT EXISTS idx_inputs_enabled ON inputs(enabled)"
         )
 
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS outputs (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                method TEXT NOT NULL DEFAULT 'POST',
+                url TEXT NOT NULL,
+                content_type TEXT NOT NULL DEFAULT 'application/json',
+                payload_template TEXT NOT NULL DEFAULT '',
+                enabled INTEGER NOT NULL DEFAULT 1,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_outputs_enabled ON outputs(enabled)"
+        )
+
 
 def list_inputs() -> list[dict[str, Any]]:
     with db_connection() as connection:
@@ -165,3 +182,41 @@ def get_song_history(limit: int = 50, station_id: str | None = None) -> list[dic
                 "SELECT * FROM song_history ORDER BY id DESC LIMIT ?", (limit,)
             ).fetchall()
     return [dict(row) for row in rows]
+
+
+
+def list_outputs() -> list[dict[str, Any]]:
+    with db_connection() as connection:
+        rows = connection.execute(
+            "SELECT id, name, method, url, content_type, payload_template, enabled, created_at, updated_at "
+            "FROM outputs ORDER BY name COLLATE NOCASE"
+        ).fetchall()
+    return [{**dict(row), "enabled": bool(row["enabled"])} for row in rows]
+
+
+def get_output(output_id: str) -> dict[str, Any] | None:
+    with db_connection() as connection:
+        row = connection.execute(
+            "SELECT id, name, method, url, content_type, payload_template, enabled, created_at, updated_at "
+            "FROM outputs WHERE id = ?", (output_id,)
+        ).fetchone()
+    return {**dict(row), "enabled": bool(row["enabled"])} if row else None
+
+
+def save_output(item: dict[str, Any]) -> dict[str, Any]:
+    with db_connection() as connection:
+        connection.execute("""
+            INSERT INTO outputs (id, name, method, url, content_type, payload_template, enabled)
+            VALUES (:id, :name, :method, :url, :content_type, :payload_template, :enabled)
+            ON CONFLICT(id) DO UPDATE SET
+                name=excluded.name, method=excluded.method, url=excluded.url,
+                content_type=excluded.content_type, payload_template=excluded.payload_template,
+                enabled=excluded.enabled, updated_at=CURRENT_TIMESTAMP
+        """, {**item, "enabled": int(bool(item["enabled"]))})
+    return get_output(item["id"]) or item
+
+
+def delete_output(output_id: str) -> bool:
+    with db_connection() as connection:
+        cursor = connection.execute("DELETE FROM outputs WHERE id = ?", (output_id,))
+    return cursor.rowcount > 0
