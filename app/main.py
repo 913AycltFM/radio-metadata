@@ -440,6 +440,8 @@ class InputSchedule(BaseModel):
     station_id: str = Field(min_length=1, max_length=120)
     input_id: str = Field(min_length=1, max_length=120)
     days: list[int] = Field(default_factory=lambda: [0, 1, 2, 3, 4, 5, 6], min_length=1, max_length=7)
+    included_dates: list[str] = Field(default_factory=list, max_length=366)
+    excluded_dates: list[str] = Field(default_factory=list, max_length=366)
     start_time: str
     end_time: str
     timezone: str = Field(default="UTC", min_length=1, max_length=100)
@@ -459,6 +461,20 @@ class InputSchedule(BaseModel):
         if len(set(values)) != len(values) or any(day < 0 or day > 6 for day in values):
             raise ValueError("Days must be unique values from 0 (Monday) through 6 (Sunday).")
         return values
+
+    @field_validator("included_dates", "excluded_dates")
+    @classmethod
+    def validate_schedule_dates(cls, values: list[str]) -> list[str]:
+        if len(set(values)) != len(values):
+            raise ValueError("Date exceptions must not contain duplicates.")
+        normalized = []
+        for value in values:
+            try:
+                parsed = datetime.strptime(value, "%Y-%m-%d")
+            except (TypeError, ValueError) as exc:
+                raise ValueError("Date exceptions must use YYYY-MM-DD format.") from exc
+            normalized.append(parsed.strftime("%Y-%m-%d"))
+        return normalized
 
     @field_validator("start_time", "end_time")
     @classmethod
@@ -1477,6 +1493,8 @@ def input_schedule_payload(item: InputSchedule, schedule_id: str | None = None) 
         "station_id": item.station_id,
         "input_id": item.input_id,
         "days": item.days,
+        "included_dates": item.included_dates,
+        "excluded_dates": item.excluded_dates,
         "start_time": item.start_time,
         "end_time": item.end_time,
         "timezone": item.timezone,
