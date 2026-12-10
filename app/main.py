@@ -182,6 +182,18 @@ class InputCreate(BaseModel):
         if self.input_type == "azuracast":
             if self.base_url is None or not self.station_shortcode.strip():
                 raise ValueError("AzuraCast inputs require a server URL and station shortcode.")
+        elif self.input_type == "nprmetapub":
+            fqdn = self.station_shortcode.strip().lower()
+            if not re.fullmatch(r"(?=.{1,253}$)[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?", fqdn) or ".." in fqdn:
+                raise ValueError("NPR PRSS MetaPub requires the FQDN from the MetaPub Service Information (SI) document.")
+            if not re.fullmatch(r"[A-Za-z0-9._-]{1,80}", self.metapub_service_id.strip()):
+                raise ValueError("Enter a valid MetaPub service ID from the Service Information (SI) document.")
+            if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", self.station_id.strip()):
+                raise ValueError("Enter the destination station ID used by Radio Metadata outputs.")
+            if not self.metapub_api_key.strip():
+                raise ValueError("NPR PRSS MetaPub National PI requires the API client ID supplied by NPR Distribution.")
+            if self.base_url is None or self.base_url.scheme != "https" or self.base_url.host not in {"radiodns.prss.org", "radiodnsstage.prss.org", "radiodnsdev.mgmt.prss.org"}:
+                raise ValueError("MetaPub URL must use an approved HTTPS RadioDNS PRSS host.")
         elif self.input_type == "nprcomposer":
             if not re.fullmatch(r"[A-Fa-f0-9]{24}", self.station_shortcode.strip()):
                 raise ValueError("NPR Composer 2 requires the 24-character hexadecimal UCS / widget ID.")
