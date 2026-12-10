@@ -7,7 +7,7 @@ from urllib.parse import quote
 
 import httpx
 
-PLACEHOLDER = re.compile(r"\\{(artist|title|album|artwork_url|station|duration|played_at)\\}")
+PLACEHOLDER = re.compile(r"\{(artist|title|album|artwork_url|station|duration|played_at)\}")
 DEFAULT_TEMPLATE = '{"artist":"{artist}","title":"{title}","album":"{album}","artwork_url":"{artwork_url}","station":"{station}","duration":{duration},"played_at":"{played_at}"}'
 
 
