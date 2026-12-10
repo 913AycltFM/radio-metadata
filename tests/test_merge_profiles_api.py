@@ -63,6 +63,14 @@ class MergeProfilesApiTests(unittest.TestCase):
         response = self.client.put("/api/merge/main-fm", json=payload)
         self.assertEqual(response.status_code, 422)
 
+    def test_rejects_priority_source_outside_explicit_group(self):
+        payload = self.payload()
+        payload["source_ids"] = ["primary", "backup"]
+        payload["priorities"]["title"] = ["artwork"]
+        response = self.client.put("/api/merge/main-fm", json=payload)
+        self.assertEqual(response.status_code, 422)
+        self.assertIn("artwork", response.json()["detail"])
+
     def test_merge_preview_uses_explicit_source_group(self):
         saved = self.client.put("/api/merge/main-fm", json=self.payload())
         self.assertEqual(saved.status_code, 200, saved.text)
