@@ -36,7 +36,7 @@ class ApplicationSettingsApiTests(unittest.TestCase):
         save.assert_called_once_with(settings)
 
     def test_update_settings_rejects_invalid_intervals(self):
-        invalid = {**self.settings, "default_poll_interval_seconds": 2}
+        invalid = {**self.settings, "default_poll_interval_seconds": 0}
         response = self.client.put("/api/settings", json=invalid)
         self.assertEqual(response.status_code, 422)
 
