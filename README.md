@@ -60,11 +60,11 @@ sudo bash install.sh
 
 The installer creates the `radiometa` service account, Python virtual environment, systemd service, and persistent database directory at `/var/lib/radio-metadata`.
 
-Open `http://SERVER-IP:8000` in a browser for a LAN or direct-IP installation.
+The installer configures Nginx to serve the dashboard at `http://SERVER-IP` on standard port **80**. The FastAPI/Uvicorn process listens only on `127.0.0.1` at its internal application port; users do not need to enter `:8000`.
 
 ### Optional free HTTPS (Let's Encrypt)
 
-The installer can configure Nginx as a reverse proxy and obtain a free Let's Encrypt certificate. During an interactive install, answer **yes** when asked to configure HTTPS, then enter a public DNS name (for example, `metadata.example.com`) and an email address.
+Nginx is installed and configured automatically as the public reverse proxy on port **80**. To enable port **443** with a free Let's Encrypt certificate, during an interactive install answer **yes** when asked to configure HTTPS, then enter a public DNS name (for example, `metadata.example.com`) and an email address.
 
 For an unattended install, provide the domain and email as environment variables:
 
@@ -78,7 +78,7 @@ The domain must already resolve to this server, and inbound TCP ports **80 and 4
 sudo certbot --nginx -d metadata.example.com
 ```
 
-HTTPS is optional. If it is not selected, the existing HTTP/LAN installation behavior is retained. A domain name is required for this installer workflow; do not enter a bare IP address. Radio Metadata includes a one-time administrator setup flow and private administrator sign-in for the dashboard and management API. HTTPS encrypts the connection in transit; use it whenever credentials or station configuration cross an untrusted network. Configured incoming webhook routes are integration endpoints and should be protected by network controls or an authenticated reverse proxy when exposed beyond a trusted network.
+HTTPS requires a public DNS domain name; do not enter a bare IP address. If HTTPS is not enabled, the dashboard remains available over HTTP on port 80. Uvicorn remains bound to localhost behind Nginx in either case. Radio Metadata includes a one-time administrator setup flow and private administrator sign-in for the dashboard and management API. HTTPS encrypts the connection in transit; use it whenever credentials or station configuration cross an untrusted network. Configured incoming webhook routes are integration endpoints and should be protected by network controls or an authenticated reverse proxy when exposed beyond a trusted network.
 
 ## Configure
 
