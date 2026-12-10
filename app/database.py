@@ -94,7 +94,7 @@ def initialize_database() -> None:
                 region TEXT NOT NULL DEFAULT 'rbds',
                 pi_code TEXT NOT NULL DEFAULT '0000',
                 ps_name TEXT NOT NULL DEFAULT 'RADIO',
-                pty_code INTEGER NOT NULL DEFAULT  Pop,
+                pty_code INTEGER NOT NULL DEFAULT 0,
                 radio_text TEXT NOT NULL DEFAULT '',
                 rt_plus_enabled INTEGER NOT NULL DEFAULT 0,
                 tp INTEGER NOT NULL DEFAULT 0,
@@ -104,7 +104,7 @@ def initialize_database() -> None:
                 enabled INTEGER NOT NULL DEFAULT 0,
                 updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             )
-        """.replace("DEFAULT  Pop", "DEFAULT 0"))
+        """)
 
         connection.execute("""
             CREATE TABLE IF NOT EXISTS output_logs (
