@@ -70,6 +70,24 @@ class DatabaseTests(unittest.TestCase):
         self.assertFalse(saved["enabled"])
         self.assertEqual(database.get_rds_profile("station-a")["station_name"], "Example FM")
 
+    def test_global_artwork_provider_priority_round_trip(self):
+        saved = database.save_application_settings({"artwork_provider_order": ["deezer", "itunes"]})
+        self.assertEqual(saved["artwork_provider_order"], ["deezer", "itunes"])
+
+    def test_station_artwork_settings_round_trip_and_partial_update(self):
+        saved = database.save_station_artwork_settings("main", {
+            "fallback_url": "https://cdn.example.com/main.jpg",
+            "provider_order": ["deezer", "itunes"],
+        })
+        self.assertEqual(saved["fallback_url"], "https://cdn.example.com/main.jpg")
+        self.assertEqual(saved["provider_order"], ["deezer", "itunes"])
+        updated = database.save_station_artwork_settings("main", {"fallback_url": ""})
+        self.assertEqual(updated["fallback_url"], "")
+        self.assertEqual(updated["provider_order"], ["deezer", "itunes"])
+        inherited = database.get_station_artwork_settings("hd2")
+        self.assertEqual(inherited["fallback_url"], "")
+        self.assertIsNone(inherited["provider_order"])
+
     def test_seed_inputs_only_populates_empty_table(self):
         defaults = [{
             "id": "main", "name": "91.3 Ayclt FM", "input_type": "azuracast",
