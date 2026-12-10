@@ -43,7 +43,7 @@ from app.database import (
     list_input_schedules, get_input_schedule, save_input_schedule, delete_input_schedule,
     get_application_settings, save_application_settings, get_station_artwork_settings, save_station_artwork_settings,
     list_rds_outputs, get_rds_output, save_rds_output, delete_rds_output,
-    list_artwork_entries, get_artwork_entry, save_artwork_entry, delete_artwork_entry,
+    list_artwork_entries, get_artwork_entry, save_artwork_entry, delete_artwork_entry, database_path,
 )
 from app.metadata.scheduling import resolve_input_schedule
 from app.metadata.artwork import apply_artwork, preview_artwork
@@ -56,6 +56,8 @@ from app.rds.transports import TCPTransport, UDPTransport, SerialTransport
 
 
 ROOT = Path(__file__).resolve().parent.parent
+ARTWORK_DIR = database_path().parent / "artwork"
+ARTWORK_UPLOAD_MAX_BYTES = 8 * 1024 * 1024
 poll_task: asyncio.Task | None = None
 poll_lock = asyncio.Lock()
 latest_stations: list[dict[str, Any]] = []
@@ -1215,7 +1217,7 @@ _auth_attempts: dict[str, list[float]] = {}
 @app.middleware('http')
 async def require_dashboard_login(request: Request, call_next):
     path = request.url.path
-    public = path == '/login' or path in {'/api/auth/status', '/api/auth/setup', '/api/auth/login'} or path.startswith('/static/') or path.startswith('/api/webhooks/')
+    public = path == '/login' or path in {'/api/auth/status', '/api/auth/setup', '/api/auth/login'} or path.startswith('/static/') or path.startswith('/api/webhooks/') or path.startswith('/artwork/')
     if os.getenv('RADIO_METADATA_TESTING') == '1' or public:
         return await call_next(request)
     username = session_username(request.cookies.get('radio_metadata_session'))
@@ -1738,6 +1740,71 @@ async def artwork_library() -> dict[str, Any]:
     return {"count": len(entries), "entries": entries}
 
 
+def _uploaded_artwork_path(filename: str) -> Path:
+    if not re.fullmatch(r"[0-9a-f]{32}\\.(?:jpg|png|gif|webp)", filename):
+        raise HTTPException(status_code=404, detail="Artwork file not found.")
+    return ARTWORK_DIR / filename
+
+
+def _cleanup_unreferenced_artwork(url: str) -> None:
+    path = urlsplit(str(url or "")).path
+    match = re.fullmatch(r"/artwork/([0-9a-f]{32}\\.(?:jpg|png|gif|webp))", path)
+    if not match:
+        return
+    filename = match.group(1)
+    if any(urlsplit(str(item.get("artwork_url") or "")).path == path for item in list_artwork_entries()):
+        return
+    try:
+        _uploaded_artwork_path(filename).unlink(missing_ok=True)
+    except OSError:
+        logger.warning("Unable to remove unreferenced artwork file %s", filename)
+
+
+@app.post("/api/artwork/upload")
+async def upload_artwork_file(request: Request) -> dict[str, Any]:
+    content_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    allowed_types = {"image/jpeg", "image/png", "image/gif", "image/webp"}
+    if content_type not in allowed_types:
+        raise HTTPException(status_code=415, detail="Upload a JPEG, PNG, GIF, or WebP image.")
+    data = bytearray()
+    async for chunk in request.stream():
+        if len(data) + len(chunk) > ARTWORK_UPLOAD_MAX_BYTES:
+            raise HTTPException(status_code=413, detail="Artwork images must be 8 MB or smaller.")
+        data.extend(chunk)
+    raw = bytes(data)
+    signatures = {
+        "image/jpeg": (raw.startswith(b"\\xff\\xd8\\xff"), "jpg"),
+        "image/png": (raw.startswith(b"\\x89PNG\\r\\n\\x1a\\n"), "png"),
+        "image/gif": (raw.startswith((b"GIF87a", b"GIF89a")), "gif"),
+        "image/webp": (len(raw) >= 12 and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP", "webp"),
+    }
+    valid, extension = signatures[content_type]
+    if not valid:
+        raise HTTPException(status_code=422, detail="The uploaded file does not match its declared image type.")
+    filename = f"{uuid4().hex}.{extension}"
+    try:
+        ARTWORK_DIR.mkdir(parents=True, exist_ok=True)
+        target = _uploaded_artwork_path(filename)
+        target.write_bytes(raw)
+    except OSError as exc:
+        logger.exception("Unable to store uploaded artwork")
+        raise HTTPException(status_code=500, detail="Unable to store the artwork image.") from exc
+    image_url = str(request.base_url).rstrip("/") + f"/artwork/{filename}"
+    return {"filename": filename, "artwork_url": image_url, "content_type": content_type, "size": len(raw)}
+
+
+@app.get("/artwork/{filename}")
+async def serve_artwork_file(filename: str) -> Response:
+    path = _uploaded_artwork_path(filename)
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Artwork file not found.")
+    media_type = {"jpg": "image/jpeg", "png": "image/png", "gif": "image/gif", "webp": "image/webp"}[path.suffix[1:]]
+    return FileResponse(path, media_type=media_type, headers={
+        "Cache-Control": "public, max-age=31536000, immutable",
+        "X-Content-Type-Options": "nosniff",
+    })
+
+
 @app.post("/api/artwork", status_code=201)
 async def create_artwork_entry(item: ArtworkEntry) -> dict[str, Any]:
     payload = item.model_dump()
@@ -1749,15 +1816,21 @@ async def create_artwork_entry(item: ArtworkEntry) -> dict[str, Any]:
 
 @app.put("/api/artwork/{entry_id}")
 async def update_artwork_entry(entry_id: str, item: ArtworkEntry) -> dict[str, Any]:
-    if not get_artwork_entry(entry_id):
+    existing = get_artwork_entry(entry_id)
+    if not existing:
         raise HTTPException(status_code=404, detail="Artwork entry not found.")
-    return {"entry": save_artwork_entry({**item.model_dump(), "id": entry_id})}
+    saved = save_artwork_entry({**item.model_dump(), "id": entry_id})
+    if existing.get("artwork_url") != saved.get("artwork_url"):
+        _cleanup_unreferenced_artwork(existing.get("artwork_url", ""))
+    return {"entry": saved}
 
 
 @app.delete("/api/artwork/{entry_id}")
 async def remove_artwork_entry(entry_id: str) -> dict[str, Any]:
-    if not delete_artwork_entry(entry_id):
+    existing = get_artwork_entry(entry_id)
+    if not existing or not delete_artwork_entry(entry_id):
         raise HTTPException(status_code=404, detail="Artwork entry not found.")
+    _cleanup_unreferenced_artwork(existing.get("artwork_url", ""))
     return {"deleted": True, "entry_id": entry_id}
 
 
