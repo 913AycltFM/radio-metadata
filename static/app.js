@@ -56,7 +56,8 @@ function messageForm(id=null){
  };
 }
 async function deleteMessage(id){const item=scheduledMessages.find(x=>x.id===id);if(!item||!confirm('Delete scheduled message "'+item.name+'"?'))return;try{await api("/api/messages/"+encodeURIComponent(id),{method:"DELETE"});await loadMessages()}catch(e){alert("Unable to delete message: "+e.message)}}
-\nasync function loadUpdatePanel(){
+
+async function loadUpdatePanel(){
  const el=document.getElementById("update-panel");if(!el)return;
  el.innerHTML='<div class="empty">Checking GitHub for updates…</div>';
  try{
