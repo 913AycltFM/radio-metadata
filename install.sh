@@ -19,9 +19,10 @@ if ! id "${APP_USER}" >/dev/null 2>&1; then
 fi
 
 if [[ -d "${APP_DIR}/.git" ]]; then
-  git -C "${APP_DIR}" fetch origin
-  git -C "${APP_DIR}" checkout "${BRANCH}"
-  git -C "${APP_DIR}" pull --ff-only origin "${BRANCH}"
+  GIT=(git -c "safe.directory=${APP_DIR}" -C "${APP_DIR}")
+  "${GIT[@]}" fetch origin
+  "${GIT[@]}" checkout "${BRANCH}"
+  "${GIT[@]}" pull --ff-only origin "${BRANCH}"
 else
   install -d -o "${APP_USER}" -g "${APP_USER}" "${APP_DIR}"
   git clone --branch "${BRANCH}" "${REPO_URL}" "${APP_DIR}"
