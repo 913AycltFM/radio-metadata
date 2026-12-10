@@ -131,11 +131,19 @@ def initialize_database() -> None:
         connection.execute("""
             CREATE TABLE IF NOT EXISTS merge_profiles (
                 station_id TEXT PRIMARY KEY,
+                source_ids_json TEXT NOT NULL DEFAULT '[]',
                 priorities_json TEXT NOT NULL DEFAULT '{}',
                 fallback_json TEXT NOT NULL DEFAULT '{}',
                 updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             )
         """)
+        merge_columns = {
+            row["name"] for row in connection.execute("PRAGMA table_info(merge_profiles)").fetchall()
+        }
+        if "source_ids_json" not in merge_columns:
+            connection.execute(
+                "ALTER TABLE merge_profiles ADD COLUMN source_ids_json TEXT NOT NULL DEFAULT '[]'"
+            )
 
         connection.execute("""
             CREATE TABLE IF NOT EXISTS data_rules (
@@ -472,10 +480,11 @@ def list_merge_profiles() -> list[dict[str, Any]]:
     import json
     with db_connection() as connection:
         rows = connection.execute(
-            "SELECT station_id, priorities_json, fallback_json, updated_at FROM merge_profiles ORDER BY station_id"
+            "SELECT station_id, source_ids_json, priorities_json, fallback_json, updated_at FROM merge_profiles ORDER BY station_id"
         ).fetchall()
     return [{
         "station_id": row["station_id"],
+        "source_ids": json.loads(row["source_ids_json"]),
         "priorities": json.loads(row["priorities_json"]),
         "fallback": json.loads(row["fallback_json"]),
         "updated_at": row["updated_at"],
@@ -486,7 +495,7 @@ def get_merge_profile(station_id: str) -> dict[str, Any] | None:
     import json
     with db_connection() as connection:
         row = connection.execute(
-            "SELECT station_id, priorities_json, fallback_json, updated_at FROM merge_profiles WHERE station_id = ?",
+            "SELECT station_id, source_ids_json, priorities_json, fallback_json, updated_at FROM merge_profiles WHERE station_id = ?",
             (station_id,),
         ).fetchone()
     if not row:
@@ -503,14 +512,16 @@ def save_merge_profile(item: dict[str, Any]) -> dict[str, Any]:
     import json
     with db_connection() as connection:
         connection.execute("""
-            INSERT INTO merge_profiles (station_id, priorities_json, fallback_json)
-            VALUES (?, ?, ?)
+            INSERT INTO merge_profiles (station_id, source_ids_json, priorities_json, fallback_json)
+            VALUES (?, ?, ?, ?)
             ON CONFLICT(station_id) DO UPDATE SET
+                source_ids_json=excluded.source_ids_json,
                 priorities_json=excluded.priorities_json,
                 fallback_json=excluded.fallback_json,
                 updated_at=CURRENT_TIMESTAMP
         """, (
             item["station_id"],
+            json.dumps(item.get("source_ids", []), separators=(",", ":")),
             json.dumps(item.get("priorities", {}), separators=(",", ":")),
             json.dumps(item.get("fallback", {}), separators=(",", ":")),
         ))
