@@ -38,6 +38,13 @@ def initialize_database() -> None:
     with db_connection() as connection:
         connection.execute("PRAGMA journal_mode=WAL")
         connection.execute("""
+            CREATE TABLE IF NOT EXISTS application_settings (
+                setting_key TEXT PRIMARY KEY,
+                setting_value TEXT NOT NULL,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        connection.execute("""
             CREATE TABLE IF NOT EXISTS song_history (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 station_id TEXT NOT NULL,
@@ -208,6 +215,40 @@ def initialize_database() -> None:
             "CREATE INDEX IF NOT EXISTS idx_scheduled_messages_window "
             "ON scheduled_messages(enabled, starts_at, ends_at)"
         )
+
+
+
+def get_application_settings() -> dict[str, Any]:
+    defaults = {
+        "application_name": "Radio Metadata",
+        "default_poll_interval_seconds": 15,
+        "dashboard_refresh_seconds": 30,
+    }
+    with db_connection() as connection:
+        rows = connection.execute(
+            "SELECT setting_key, setting_value FROM application_settings"
+        ).fetchall()
+    values = {row["setting_key"]: row["setting_value"] for row in rows}
+    return {
+        "application_name": values.get("application_name", defaults["application_name"]),
+        "default_poll_interval_seconds": int(values.get("default_poll_interval_seconds", defaults["default_poll_interval_seconds"])),
+        "dashboard_refresh_seconds": int(values.get("dashboard_refresh_seconds", defaults["dashboard_refresh_seconds"])),
+    }
+
+
+def save_application_settings(item: dict[str, Any]) -> dict[str, Any]:
+    with db_connection() as connection:
+        connection.executemany(
+            """
+            INSERT INTO application_settings (setting_key, setting_value)
+            VALUES (?, ?)
+            ON CONFLICT(setting_key) DO UPDATE SET
+                setting_value=excluded.setting_value,
+                updated_at=CURRENT_TIMESTAMP
+            """,
+            [(key, str(value)) for key, value in item.items()],
+        )
+    return get_application_settings()
 
 
 def list_inputs() -> list[dict[str, Any]]:
