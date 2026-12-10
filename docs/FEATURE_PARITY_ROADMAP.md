@@ -43,7 +43,7 @@ with every vendor.
 | TCP, UDP and serial byte transports | Implemented primitives; no encoder protocol framing |
 | Timed generic metadata override | Alpha prototype for HTTP outputs; not complete RDS or streaming-server scheduling |
 | Per-field metadata merge | Initial persistence, API, UI, preview, and live dispatch integrated; grouping/failover semantics need hardening |
-| Data Rules | Baseline persistence, API, UI create/list/delete, deterministic transforms/filters, and live dispatch integrated; edit/preview UI and advanced conditions remain |
+| Data Rules | Persistence, API, dashboard create/edit/list/delete, sample-metadata preview, deterministic transforms/filters, and live dispatch integrated; advanced conditions and broader integration coverage remain |
 | Input scheduling | Weekly recurrence, IANA time zones, overnight windows, priority-based online failover, persistence/API/UI, and live metadata source selection implemented; date exceptions and broader integration tests remain |
 | StationPlaylist integration | Not implemented |
 | Artwork library/cache | Not implemented |
