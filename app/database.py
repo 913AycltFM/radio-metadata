@@ -108,6 +108,7 @@ def initialize_database() -> None:
             "host": "ALTER TABLE outputs ADD COLUMN host TEXT NOT NULL DEFAULT ''",
             "port": "ALTER TABLE outputs ADD COLUMN port INTEGER",
             "append_newline": "ALTER TABLE outputs ADD COLUMN append_newline INTEGER NOT NULL DEFAULT 1",
+            "server_config": "ALTER TABLE outputs ADD COLUMN server_config TEXT NOT NULL DEFAULT '{}'",
         }
         for column, statement in output_migrations.items():
             if column not in output_columns:
@@ -369,7 +370,14 @@ def get_webhook_input(input_id: str) -> dict[str, Any] | None:
             "FROM inputs WHERE id = ? AND input_type = 'webhook'",
             (input_id,),
         ).fetchone()
-    return {**dict(row), "enabled": bool(row["enabled"]), "append_newline": bool(row["append_newline"])} if row else None
+    if not row:
+        return None
+    item = dict(row)
+    config = json.loads(item.pop("server_config") or "{}")
+    item.update(config)
+    item["enabled"] = bool(item["enabled"])
+    item["append_newline"] = bool(item["append_newline"])
+    return item
 
 
 def save_input(item: dict[str, Any]) -> dict[str, Any]:
@@ -461,16 +469,25 @@ def clear_song_history() -> int:
 def list_outputs() -> list[dict[str, Any]]:
     with db_connection() as connection:
         rows = connection.execute(
-            "SELECT id, name, method, url, transport, host, port, append_newline, content_type, payload_template, enabled, created_at, updated_at "
+            "SELECT id, name, method, url, transport, host, port, append_newline, content_type, payload_template, enabled, created_at, updated_at, server_config "
             "FROM outputs ORDER BY name COLLATE NOCASE"
         ).fetchall()
-    return [{**dict(row), "enabled": bool(row["enabled"]), "append_newline": bool(row["append_newline"])} for row in rows]
+    result = []
+    for row in rows:
+        item = dict(row)
+        config = json.loads(item.pop("server_config") or "{}")
+        item.update({k: v for k, v in config.items() if k != "server_password"})
+        item["password_configured"] = bool(config.get("server_password"))
+        item["enabled"] = bool(item["enabled"])
+        item["append_newline"] = bool(item["append_newline"])
+        result.append(item)
+    return result
 
 
 def get_output(output_id: str) -> dict[str, Any] | None:
     with db_connection() as connection:
         row = connection.execute(
-            "SELECT id, name, method, url, transport, host, port, append_newline, content_type, payload_template, enabled, created_at, updated_at "
+            "SELECT id, name, method, url, transport, host, port, append_newline, content_type, payload_template, enabled, created_at, updated_at, server_config "
             "FROM outputs WHERE id = ?", (output_id,)
         ).fetchone()
     return {**dict(row), "enabled": bool(row["enabled"]), "append_newline": bool(row["append_newline"])} if row else None
@@ -479,15 +496,16 @@ def get_output(output_id: str) -> dict[str, Any] | None:
 def save_output(item: dict[str, Any]) -> dict[str, Any]:
     with db_connection() as connection:
         connection.execute("""
-            INSERT INTO outputs (id, name, method, url, transport, host, port, append_newline, content_type, payload_template, enabled)
-            VALUES (:id, :name, :method, :url, :transport, :host, :port, :append_newline, :content_type, :payload_template, :enabled)
+            INSERT INTO outputs (id, name, method, url, transport, host, port, append_newline, content_type, payload_template, enabled, server_config)
+            VALUES (:id, :name, :method, :url, :transport, :host, :port, :append_newline, :content_type, :payload_template, :enabled, :server_config)
             ON CONFLICT(id) DO UPDATE SET
                 name=excluded.name, method=excluded.method, url=excluded.url,
                 transport=excluded.transport, host=excluded.host, port=excluded.port,
                 append_newline=excluded.append_newline,
                 content_type=excluded.content_type, payload_template=excluded.payload_template,
+                server_config=excluded.server_config,
                 enabled=excluded.enabled, updated_at=CURRENT_TIMESTAMP
-        """, {**item, "transport": item.get("transport", "http"), "host": item.get("host", ""), "port": item.get("port"), "append_newline": int(bool(item.get("append_newline", True))), "enabled": int(bool(item["enabled"]))})
+        """, {**item, "transport": item.get("transport", "http"), "host": item.get("host", ""), "port": item.get("port"), "append_newline": int(bool(item.get("append_newline", True))), "server_config": json.dumps({k:item.get(k) for k in ("server_username","server_password","mount","stream_id")}), "enabled": int(bool(item["enabled"]))})
     return get_output(item["id"]) or item
 
 
