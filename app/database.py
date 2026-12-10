@@ -88,6 +88,28 @@ def initialize_database() -> None:
             "CREATE INDEX IF NOT EXISTS idx_outputs_enabled ON outputs(enabled)"
         )
 
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS output_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                output_id TEXT NOT NULL,
+                output_name TEXT NOT NULL,
+                success INTEGER NOT NULL,
+                status_code INTEGER,
+                message TEXT NOT NULL,
+                artist TEXT NOT NULL DEFAULT '',
+                title TEXT NOT NULL DEFAULT '',
+                attempted_at TEXT NOT NULL
+            )
+        """)
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_output_logs_attempted "
+            "ON output_logs(attempted_at DESC)"
+        )
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_output_logs_output "
+            "ON output_logs(output_id, attempted_at DESC)"
+        )
+
 
 def list_inputs() -> list[dict[str, Any]]:
     with db_connection() as connection:
@@ -220,3 +242,35 @@ def delete_output(output_id: str) -> bool:
     with db_connection() as connection:
         cursor = connection.execute("DELETE FROM outputs WHERE id = ?", (output_id,))
     return cursor.rowcount > 0
+
+
+def record_output_log(
+    destination: dict[str, Any], metadata: dict[str, Any], result: dict[str, Any],
+    attempted_at: str,
+) -> None:
+    with db_connection() as connection:
+        connection.execute("""
+            INSERT INTO output_logs
+                (output_id, output_name, success, status_code, message, artist, title, attempted_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            destination["id"], destination["name"], int(bool(result.get("success"))),
+            result.get("status_code"), str(result.get("message") or "")[:500],
+            str(metadata.get("artist") or "")[:300], str(metadata.get("title") or "")[:500],
+            attempted_at,
+        ))
+
+
+def get_output_logs(limit: int = 100, output_id: str | None = None) -> list[dict[str, Any]]:
+    limit = max(1, min(int(limit), 500))
+    with db_connection() as connection:
+        if output_id:
+            rows = connection.execute(
+                "SELECT * FROM output_logs WHERE output_id = ? ORDER BY id DESC LIMIT ?",
+                (output_id, limit),
+            ).fetchall()
+        else:
+            rows = connection.execute(
+                "SELECT * FROM output_logs ORDER BY id DESC LIMIT ?", (limit,)
+            ).fetchall()
+    return [{**dict(row), "success": bool(row["success"])} for row in rows]
