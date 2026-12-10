@@ -105,7 +105,7 @@ async function checkOutputConnection(id){const button=document.querySelector('[d
 
 let scheduledMessages=[];
 function localDateTimeValue(date){const d=new Date(date.getTime()-date.getTimezoneOffset()*60000);return d.toISOString().slice(0,16)}
-function messageStatus(item){const now=Date.now(),start=Date.parse(item.starts_at),end=Date.parse(item.ends_at);if(!item.enabled)return "DISABLED";if(now<start)return "SCHEDULED";if(now<end)return "ACTIVE";return "EXPIRED"}
+function messageStatus(item){const now=Date.now(),start=Date.parse(item.starts_at),end=Date.parse(item.ends_at);if(!item.enabled)return "DISABLED";if(item.recurrence_days?.length)return now<start?"SCHEDULED":now>end?"EXPIRED":"RECURRING";if(now<start)return "SCHEDULED";if(now<end)return "ACTIVE";return "EXPIRED"}
 async function loadMessages(){
  const el=document.getElementById("message-list");if(!el)return;
  el.innerHTML='<div class="empty">Loading scheduled messages…</div>';
