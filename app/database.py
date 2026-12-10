@@ -502,6 +502,7 @@ def get_merge_profile(station_id: str) -> dict[str, Any] | None:
         return None
     return {
         "station_id": row["station_id"],
+        "source_ids": json.loads(row["source_ids_json"]),
         "priorities": json.loads(row["priorities_json"]),
         "fallback": json.loads(row["fallback_json"]),
         "updated_at": row["updated_at"],
