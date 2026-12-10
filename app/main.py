@@ -28,7 +28,7 @@ from app.metadata.rules import apply_data_rules, RULE_FIELDS, RULE_ACTIONS
 from app.version import __version__
 
 from app.database import (
-    delete_input, get_song_history, initialize_database, list_inputs,
+    delete_input, get_song_history, clear_song_history, initialize_database, list_inputs,
     record_now_playing, save_input, get_webhook_input,
     delete_output, get_output, list_outputs, save_output,
     get_output_logs, record_output_log, list_rds_profiles, get_rds_profile, save_rds_profile, delete_rds_profile,
@@ -1428,6 +1428,12 @@ async def history(
 ) -> dict[str, Any]:
     entries = get_song_history(limit=limit, station_id=station_id)
     return {"count": len(entries), "history": entries}
+
+
+@app.delete("/api/history")
+async def clear_history() -> dict[str, int]:
+    deleted = clear_song_history()
+    return {"deleted": deleted}
 
 
 @app.get("/")
