@@ -62,13 +62,15 @@ update_lock = asyncio.Lock()
 
 
 class ApplicationSettingsUpdate(BaseModel):
-    application_name: str = Field(min_length=1, max_length=80)
-    default_poll_interval_seconds: int = Field(ge=5, le=300)
-    dashboard_refresh_seconds: int = Field(ge=10, le=300)
+    application_name: str | None = Field(default=None, min_length=1, max_length=80)
+    default_poll_interval_seconds: int | None = Field(default=None, ge=5, le=300)
+    dashboard_refresh_seconds: int | None = Field(default=None, ge=10, le=300)
 
     @field_validator("application_name")
     @classmethod
-    def normalize_application_name(cls, value: str) -> str:
+    def normalize_application_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
         value = value.strip()
         if not value:
             raise ValueError("Application name cannot be blank.")
@@ -759,7 +761,7 @@ async def application_settings() -> dict[str, Any]:
 
 @app.put("/api/settings")
 async def update_application_settings(item: ApplicationSettingsUpdate) -> dict[str, Any]:
-    settings = save_application_settings(item.model_dump())
+    payload = item.model_dump(exclude_unset=True, exclude_none=True)\n    if not payload:\n        raise HTTPException(status_code=400, detail="No settings were provided.")\n    settings = save_application_settings(payload)
     return {"settings": settings, "message": "Application settings saved."}
 
 
