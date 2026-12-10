@@ -432,7 +432,7 @@ async def poll_sources(due_only: bool = False) -> list[dict[str, Any]]:
                     changed_ids.add(value["id"])
                 latest_by_id[item["id"]] = value
                 last_polled[item["id"]] = now
-        latest_stations = [latest_by_id[item["id"]] for item in sources if item["id"] in latest_by_id]
+        latest_stations = [latest_by_id[item["id"]] for item in all_enabled_inputs if item["id"] in latest_by_id]
         if changed_ids:
             all_schedules = list_input_schedules()
             scheduled_source_ids = {item["input_id"] for item in all_schedules if item["enabled"]}
