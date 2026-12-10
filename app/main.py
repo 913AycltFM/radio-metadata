@@ -642,7 +642,15 @@ async def put_station_merge_profile(station_id: str, item: MergeProfile) -> dict
     if station_id != item.station_id:
         raise HTTPException(status_code=400, detail="Station ID in URL and request body must match.")
     known_sources = {source["id"] for source in list_inputs()}
-    referenced_sources = set(item.source_ids) | {source_id for ids in item.priorities.values() for source_id in ids}
+    priority_sources = {source_id for ids in item.priorities.values() for source_id in ids}
+    if item.source_ids:
+        outside_group = priority_sources - set(item.source_ids)
+        if outside_group:
+            raise HTTPException(
+                status_code=422,
+                detail="Field-priority sources must be members of the configured source group: " + ", ".join(sorted(outside_group)),
+            )
+    referenced_sources = set(item.source_ids) | priority_sources
     unknown_sources = referenced_sources - known_sources
     if unknown_sources:
         raise HTTPException(status_code=422, detail="Unknown input source IDs: " + ", ".join(sorted(unknown_sources)))
