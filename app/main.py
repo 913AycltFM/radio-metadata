@@ -9,6 +9,7 @@ import xml.etree.ElementTree as ET
 import subprocess
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pathlib import Path
 from typing import Any, Literal
 import hashlib
@@ -345,7 +346,25 @@ class ScheduledMessage(BaseModel):
     artwork_url: str = Field(default="", max_length=2048)
     starts_at: datetime
     ends_at: datetime
+    recurrence_days: list[int] = Field(default_factory=list, max_length=7)
+    recurrence_timezone: str = Field(default="UTC", min_length=1, max_length=100)
     enabled: bool = True
+
+    @field_validator("recurrence_days")
+    @classmethod
+    def validate_recurrence_days(cls, values: list[int]) -> list[int]:
+        if any(day < 0 or day > 6 for day in values) or len(set(values)) != len(values):
+            raise ValueError("Recurring weekdays must be unique values from 0 (Monday) through 6 (Sunday).")
+        return sorted(values)
+
+    @field_validator("recurrence_timezone")
+    @classmethod
+    def validate_recurrence_timezone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError):
+            raise ValueError("Enter a valid IANA time zone, such as America/Chicago.")
+        return value
 
     @field_validator("station_id")
     @classmethod
@@ -1738,6 +1757,8 @@ def scheduled_message_payload(item: ScheduledMessage, message_id: str | None = N
         "artwork_url": item.artwork_url.strip(),
         "starts_at": item.starts_at.isoformat(),
         "ends_at": item.ends_at.isoformat(),
+        "recurrence_days": item.recurrence_days,
+        "recurrence_timezone": item.recurrence_timezone,
         "enabled": item.enabled,
     }
 
