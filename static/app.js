@@ -304,10 +304,11 @@ async function loadRdsOutputs(){
 function renderRdsOutputs(){
  const root=document.getElementById("rds-output-list");if(!root)return;
  root.innerHTML=rdsOutputs.map(x=>{
-  const transport=x.transport==="serial"?"USB / SERIAL":x.transport.toUpperCase();
+  const connectionLabels={ethernet:"ETHERNET / TCP",serial_rs232:"SERIAL / RS-232",usb:"USB",builtin:"BUILT-IN RDS"};
+  const transport=connectionLabels[x.connection_type]||x.transport.toUpperCase();
   const target=x.transport==="serial"?x.serial_port:x.host+":"+x.port;
   return '<article class="input-card"><div class="input-card-head"><div><span class="type-pill">'+transport+'</span><h3>'+esc(x.name)+'</h3><div class="sub">'+esc(target)+'</div></div><span class="status '+(x.enabled?"":"offline")+'">'+(x.enabled?"ENABLED":"DISABLED")+'</span></div><div class="input-meta"><span><small>TRANSPORT</small><b>'+transport+'</b></span><span><small>PROTOCOL</small><b>Not configured · Transport only</b></span></div><div class="input-actions"><button class="secondary" data-rds-output-test="'+esc(x.id)+'">Test connection</button><button class="secondary" data-rds-output-edit="'+esc(x.id)+'">Edit</button><button class="danger-button" data-rds-output-delete="'+esc(x.id)+'">Remove</button></div><div class="sub" id="rds-output-test-'+esc(x.id)+'"></div></article>'
- }).join("")||'<div class="empty">No RDS encoder connections configured. Add a TCP/IP, UDP, or USB/Serial output.</div>';
+ }).join("")||'<div class="empty">No RDS encoder connections configured. Add an Ethernet, RS-232, USB, or built-in RDS encoder connection.</div>';
 }
 function rdsOutputForm(id=null){
  const item=rdsOutputs.find(x=>x.id===id)||null;editingRdsOutput=item?.id||null;
