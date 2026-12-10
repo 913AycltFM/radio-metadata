@@ -1,6 +1,6 @@
 # Radio Metadata
 
-An independent, open-source radio metadata platform for Linux radio stations. It connects playout and streaming systems, normalizes now-playing data, and distributes metadata to configured destinations.
+An independent, open-source **FM Radio Data System (RDS/RBDS) controller** for radio stations. It receives metadata from playout/automation systems, prepares station RDS information, and sends supported data to compatible FM RDS encoders. It is not an internet-radio streaming metadata platform, DAB system, or FM audio transmitter.
 
 **No licensing system:** no trials, license keys, activation, expiration, or license-based feature restrictions.
 
@@ -8,7 +8,7 @@ An independent, open-source radio metadata platform for Linux radio stations. It
 
 **Development track: `1.0.0-alpha.2`**. This is a pre-release build, not the stable 1.0.0 release. See [the 1.0.0 release plan](docs/RELEASE_1.0.0.md) for required functionality, testing, and release gates.
 
-## Current capabilities
+## Product scope\n\nRadio Metadata is specifically for **FM broadcast RDS/RBDS**. RDS is the European system and RBDS is its North American variant. The application will manage station identity, Program Service, Program Type, RadioText, RT+, Alternative Frequencies, traffic flags, schedules, and communication with compatible RDS encoders. Playout/automation integrations are metadata sources; the intended on-air destination is an FM RDS encoder.\n\nThe current HTTP output and AzuraCast input modules are early development scaffolding, not the definition of the product. The Message Scheduler in alpha.2 is also a prototype metadata override and is not yet an RDS text scheduler or encoder scheduler. These areas will be refocused on the FM RDS workflow before a stable release.\n\n## Current capabilities
 
 - FastAPI dashboard and JSON API.
 - Configurable AzuraCast inputs, stored persistently in SQLite.
@@ -23,7 +23,7 @@ An independent, open-source radio metadata platform for Linux radio stations. It
 - JSON-safe template rendering and URL-encoded GET placeholders.
 - Linux systemd installer and persistent database storage.
 - Configurable RDS/RBDS profiles with creation, editing, validation, and preview (encoder transmission is not yet connected).
-- Scheduled station messages with persistent time windows, station-specific or all-station targeting, and automatic metadata overrides at start/end times.
+- Alpha.2 scheduled metadata override prototype; not yet connected to RDS/RT/RT+ fields or encoder transmission.
 - Foundational TCP, UDP, and optional RS-232/USB serial byte transports for future encoder adapters; these are not yet connected to live RDS transmission.
 
 ## Requirements
@@ -47,7 +47,7 @@ Open `http://SERVER-IP:8000` in a browser.
 
 ## Configure
 
-Configure connections from **Inputs** in the dashboard. Radio Metadata starts with an empty Inputs list and does not create station-specific connections automatically. Add each station's display name, AzuraCast base URL, station shortcode, and polling interval. Connections are saved in SQLite and remain configured across restarts.
+The current alpha input screen supports AzuraCast as a temporary metadata-source adapter. The intended FM workflow is to connect supported playout/automation software, configure each station's RDS/RBDS profile, then configure a compatible RDS encoder. No station is preconfigured.
 
 ## API
 
