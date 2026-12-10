@@ -55,6 +55,24 @@ class DataRuleTests(unittest.TestCase):
         self.assertFalse(accepted_sweeper)
         self.assertEqual(applied, ["music-only"])
 
+    def test_ascii_transliteration_converts_accents_and_typographic_punctuation(self):
+        rules = [{"id": "ascii-title", "station_id": "*", "field": "title", "action": "ascii", "priority": 1}]
+        result, accepted, applied = apply_data_rules(
+            {"title": "Beyoncé — “Déjà Vu” • Straße Æther…"},
+            rules,
+            "main",
+        )
+        self.assertTrue(accepted)
+        self.assertEqual(result["title"], 'Beyonce - "Deja Vu" * Strasse AEther...')
+        self.assertEqual(applied, ["ascii-title"])
+
+    def test_ascii_transliteration_is_station_scoped(self):
+        rules = [{"id": "ascii-main", "station_id": "main", "field": "artist", "action": "ascii", "priority": 1}]
+        result, accepted, applied = apply_data_rules({"artist": "Björk"}, rules, "hd2")
+        self.assertTrue(accepted)
+        self.assertEqual(result["artist"], "Björk")
+        self.assertEqual(applied, [])
+
     def test_missing_duration_does_not_trigger_minimum_filter(self):
         rules = [{"id": "min-duration", "station_id": "*", "field": "duration", "action": "drop_if_less_than", "value": "30", "priority": 1}]
         _, accepted, _ = apply_data_rules({"title": "Song"}, rules, "main")
