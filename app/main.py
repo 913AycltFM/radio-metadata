@@ -79,8 +79,15 @@ class ApplicationSettingsUpdate(BaseModel):
 
 class InputCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    input_type: Literal["azuracast", "webhook"] = "azuracast"
+    input_type: Literal["azuracast", "webhook", "http"] = "azuracast"
     base_url: HttpUrl | None = None
+    request_method: Literal["GET", "POST"] = "GET"
+    auth_type: Literal["none", "bearer", "basic"] = "none"
+    auth_token: str = Field(default="", max_length=2048)
+    auth_username: str = Field(default="", max_length=300)
+    auth_password: str = Field(default="", max_length=2048)
+    custom_headers: dict[str, str] = Field(default_factory=dict)
+    field_mapping: dict[str, str] = Field(default_factory=lambda: {"artist":"artist","title":"title","album":"album","art":"artwork_url"})
     station_shortcode: str = Field(default="", max_length=120)
     station_id: str = Field(default="", max_length=120)
     enabled: bool = True
@@ -91,8 +98,21 @@ class InputCreate(BaseModel):
         if self.input_type == "azuracast":
             if self.base_url is None or not self.station_shortcode.strip():
                 raise ValueError("AzuraCast inputs require a server URL and station shortcode.")
-        elif not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", self.station_id.strip()):
-            raise ValueError("Webhook inputs require a station ID using letters, numbers, dots, underscores, or hyphens.")
+        elif self.input_type == "webhook":
+            if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", self.station_id.strip()):
+                raise ValueError("Webhook inputs require a station ID using letters, numbers, dots, underscores, or hyphens.")
+        else:
+            if self.base_url is None or self.base_url.scheme not in {"http", "https"}:
+                raise ValueError("HTTP inputs require an HTTP or HTTPS URL.")
+            if self.auth_type == "bearer" and not self.auth_token.strip():
+                raise ValueError("Enter a bearer token.")
+            if self.auth_type == "basic" and not self.auth_username.strip():
+                raise ValueError("Enter a basic-auth username.")
+            if len(self.custom_headers) > 20 or any(not re.fullmatch(r"[A-Za-z0-9-]{1,100}", k) or len(v)>2000 for k,v in self.custom_headers.items()):
+                raise ValueError("Custom headers are invalid.")
+            allowed = {"artist","title","album","art","duration","dj","listeners","next_title"}
+            if set(self.field_mapping)-allowed or not self.field_mapping.get("title"):
+                raise ValueError("Map a JSON field to Title; only supported metadata fields can be mapped.")
         return self
 
 
@@ -470,6 +490,7 @@ def input_payload(
         "station_shortcode": item.station_shortcode.strip(),
         "station_id": item.station_id.strip(),
         "webhook_secret_hash": webhook_secret_hash,
+        "input_config": json.dumps({"request_method":item.request_method,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"field_mapping":item.field_mapping}),
         "enabled": item.enabled,
         "poll_interval_seconds": item.poll_interval_seconds,
     }
@@ -539,7 +560,51 @@ async def dispatch_metadata(metadata: dict[str, Any]) -> None:
             logger.warning("Output %s failed: %s", destination["name"], result["message"])
 
 
+
+def _read_json_path(data: Any, path: str) -> Any:
+    value = data
+    for part in path.split("."):
+        if isinstance(value, dict):
+            value = value.get(part)
+        elif isinstance(value, list) and part.isdigit() and int(part) < len(value):
+            value = value[int(part)]
+        else:
+            return None
+    return value
+
+
+async def read_http_input(client: httpx.AsyncClient, source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
+    config = json.loads(source.get("input_config") or "{}")
+    headers = {"Accept": "application/json", **config.get("custom_headers", {})}
+    auth = None
+    if config.get("auth_type") == "bearer":
+        headers["Authorization"] = "Bearer " + config.get("auth_token", "")
+    elif config.get("auth_type") == "basic":
+        auth = (config.get("auth_username", ""), config.get("auth_password", ""))
+    result = {"id": source["id"], "name": source["name"], "shortcode": source["id"], "input_type": "http", "online": False}
+    try:
+        method = config.get("request_method", "GET")
+        response = await client.request(method, source["base_url"], headers=headers, auth=auth, json={} if method == "POST" else None)
+        response.raise_for_status()
+        if len(response.content) > 262144:
+            raise ValueError("Metadata response exceeds 256 KiB.")
+        data = response.json()
+        mapping = config.get("field_mapping", {})
+        values = {key: _read_json_path(data, path) for key, path in mapping.items()}
+        title = str(values.get("title") or "").strip()
+        if not title:
+            raise ValueError("Mapped Title field is empty or missing.")
+        result.update({"online": True, "title": title, "artist": str(values.get("artist") or ""), "album": str(values.get("album") or ""), "art": str(values.get("art") or ""), "duration": values.get("duration"), "dj": values.get("dj"), "listeners": values.get("listeners"), "next_title": str(values.get("next_title") or ""), "received_at": datetime.now(timezone.utc).isoformat()})
+        if record_history:
+            result["metadata_changed"] = record_now_playing(result, result["received_at"])
+    except (httpx.HTTPError, ValueError, TypeError) as exc:
+        result["error"] = str(exc)
+    return result
+
+
 async def read_station(client: httpx.AsyncClient, source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
+    if source.get("input_type") == "http":
+        return await read_http_input(client, source, record_history=record_history)
     endpoint = f"{source['base_url'].rstrip('/')}/api/nowplaying/{source['station_shortcode']}"
     result: dict[str, Any] = {
         "id": source["id"], "name": source["name"],
@@ -581,7 +646,7 @@ async def poll_sources(due_only: bool = False) -> list[dict[str, Any]]:
     global latest_stations, last_polled
     async with poll_lock:
         all_enabled_inputs = [item for item in list_inputs() if item["enabled"]]
-        sources = [item for item in all_enabled_inputs if item["input_type"] == "azuracast"]
+        sources = [item for item in all_enabled_inputs if item["input_type"] in {"azuracast", "http"}]
         active_ids = {item["id"] for item in all_enabled_inputs}
         latest_by_id = {item["id"]: item for item in latest_stations if item["id"] in active_ids}
         now = asyncio.get_running_loop().time()
@@ -853,7 +918,7 @@ async def run_input_connection_test(source: dict[str, Any]) -> dict[str, Any]:
     timeout = httpx.Timeout(8.0, connect=4.0)
     async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
         result = await read_station(client, source, record_history=False)
-    summary = {"name": source["name"], "base_url": source["base_url"], "station_shortcode": source["station_shortcode"]}
+    summary = {"name": source["name"], "base_url": source["base_url"], "station_shortcode": source["station_shortcode"], "input_type": source["input_type"]}
     if result.get("error"):
         return {"success": False, "online": False, "input": summary, "error": result["error"]}
     return {
