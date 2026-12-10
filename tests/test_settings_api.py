@@ -65,7 +65,7 @@ class ApplicationSettingsApiTests(unittest.TestCase):
         self.assertEqual(response.json()["settings"], settings)
 
     def test_station_artwork_settings_reject_invalid_station_or_url(self):
-        invalid_id = self.client.get("/api/artwork/settings/bad!id")
+        invalid_id = self.client.get("/api/artwork/settings/bad%20id")
         invalid_url = self.client.put("/api/artwork/settings/main_fm", json={"fallback_url": "http://example.com/cover.jpg"})
         self.assertEqual(invalid_id.status_code, 400)
         self.assertEqual(invalid_url.status_code, 422)
