@@ -1,0 +1,79 @@
+import unittest
+from unittest.mock import patch
+
+import httpx
+
+from app.metadata.artwork_lookup import lookup_artwork
+
+
+class ArtworkLookupTests(unittest.IsolatedAsyncioTestCase):
+    async def test_lookup_returns_exact_artist_and_title_match(self):
+        payload = {
+            "resultCount": 2,
+            "results": [
+                {"artistName": "Other Artist", "trackName": "Song", "artworkUrl100": "https://is1-ssl.mzstatic.com/image/100x100bb.jpg"},
+                {"artistName": "Example Artist", "trackName": "Example Song", "artworkUrl100": "https://is1-ssl.mzstatic.com/image/100x100bb.jpg"},
+            ],
+        }
+
+        async def handler(request):
+            self.assertEqual(request.url.host, "itunes.apple.com")
+            self.assertEqual(request.url.params["entity"], "song")
+            return httpx.Response(200, json=payload)
+
+        client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        with patch("app.metadata.artwork_lookup.get_artwork_cache", return_value=None), patch(
+            "app.metadata.artwork_lookup.save_artwork_cache"
+        ) as save:
+            result = await lookup_artwork({"artist": "Example Artist", "title": "Example Song", "art": ""}, client)
+        await client.aclose()
+
+        self.assertEqual(result["art"], "https://is1-ssl.mzstatic.com/image/600x600bb.jpg")
+        self.assertEqual(result["artwork_source"], "iTunes Search")
+        save.assert_called_once()
+        self.assertTrue(save.call_args.args[0]["artwork_url"])
+
+    async def test_existing_artwork_is_never_replaced(self):
+        with patch("app.metadata.artwork_lookup.get_artwork_cache") as cache:
+            result = await lookup_artwork({
+                "artist": "Artist", "title": "Song", "art": "https://station.example/cover.jpg"
+            })
+        self.assertEqual(result["art"], "https://station.example/cover.jpg")
+        cache.assert_not_called()
+
+    async def test_missing_artist_or_title_skips_lookup(self):
+        with patch("app.metadata.artwork_lookup.get_artwork_cache") as cache:
+            result = await lookup_artwork({"artist": "", "title": "Song", "art": ""})
+        self.assertEqual(result["art"], "")
+        cache.assert_not_called()
+
+    async def test_cached_negative_result_skips_network(self):
+        with patch("app.metadata.artwork_lookup.get_artwork_cache", return_value={
+            "artwork_url": "", "expires_at": "2999-01-01T00:00:00+00:00"
+        }):
+            result = await lookup_artwork({"artist": "Artist", "title": "Song", "art": ""})
+        self.assertNotIn("artwork_source", result)
+        self.assertEqual(result["art"], "")
+
+    async def test_non_exact_results_are_not_used(self):
+        payload = {"results": [{
+            "artistName": "Example Artist", "trackName": "Example Song (Live)",
+            "artworkUrl100": "https://is1-ssl.mzstatic.com/image/100x100bb.jpg",
+        }]}
+
+        async def handler(request):
+            return httpx.Response(200, json=payload)
+
+        client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        with patch("app.metadata.artwork_lookup.get_artwork_cache", return_value=None), patch(
+            "app.metadata.artwork_lookup.save_artwork_cache"
+        ) as save:
+            result = await lookup_artwork({"artist": "Example Artist", "title": "Example Song", "art": ""}, client)
+        await client.aclose()
+
+        self.assertEqual(result["art"], "")
+        self.assertEqual(save.call_args.args[0]["artwork_url"], "")
+
+
+if __name__ == "__main__":
+    unittest.main()
