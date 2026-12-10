@@ -164,13 +164,13 @@ class InputCreate(BaseModel):
         elif self.input_type == "tcp":
             if not self.tcp_host.strip() or self.tcp_port is None:
                 raise ValueError("Generic TCP inputs require a host and port.")
-            allowed = {"artist","title","album","art","duration","dj","listeners","next_title"}
+            allowed = {"artist","title","album","art","duration","asset_type","dj","listeners","next_title"}
             if set(self.field_mapping)-allowed or not self.field_mapping.get("title"):
                 raise ValueError("Map a JSON field to Title; only supported metadata fields can be mapped.")
         elif self.input_type in {"file", "stationplaylist"}:
             if not self.file_path.strip() or not Path(self.file_path).is_absolute():
                 raise ValueError("File inputs require an absolute path.")
-            allowed = {"artist","title","album","art","duration","dj","listeners","next_title"}
+            allowed = {"artist","title","album","art","duration","asset_type","dj","listeners","next_title"}
             if set(self.field_mapping)-allowed or not self.field_mapping.get("title"):
                 raise ValueError("Map a JSON or XML file field to Title; only supported metadata fields can be mapped.")
         else:
@@ -183,7 +183,7 @@ class InputCreate(BaseModel):
                     raise ValueError("Enter a basic-auth username.")
                 if len(self.custom_headers) > 20 or any(not re.fullmatch(r"[A-Za-z0-9-]{1,100}", k) or len(v)>2000 for k,v in self.custom_headers.items()):
                     raise ValueError("Custom headers are invalid.")
-            allowed = {"artist","title","album","art","duration","dj","listeners","next_title"}
+            allowed = {"artist","title","album","art","duration","asset_type","dj","listeners","next_title"}
             if set(self.field_mapping)-allowed or not self.field_mapping.get("title"):
                 raise ValueError("Map a JSON or feed field to Title; only supported metadata fields can be mapped.")
         return self
@@ -199,6 +199,7 @@ class WebhookMetadata(BaseModel):
     album: str = Field(default="", max_length=300)
     artwork_url: str = Field(default="", max_length=2048)
     duration: int | None = Field(default=None, ge=0, le=86400)
+    asset_type: str = Field(default="", max_length=80)
     is_live: bool = False
     dj: str | None = Field(default=None, max_length=200)
     listeners: int | None = Field(default=None, ge=0, le=10000000)
@@ -1488,7 +1489,7 @@ async def receive_webhook(input_id: str, request: Request) -> dict[str, Any]:
         "input_type": "webhook", "online": True,
         "artist": item.artist.strip(), "title": item.title.strip(),
         "album": item.album.strip(), "art": item.artwork_url.strip(),
-        "duration": item.duration, "is_live": item.is_live,
+        "duration": item.duration, "asset_type": item.asset_type.strip(), "is_live": item.is_live,
         "dj": item.dj, "listeners": item.listeners,
         "next_title": item.next_title.strip(),
         "received_at": received_at.isoformat(),
