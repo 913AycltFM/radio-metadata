@@ -38,7 +38,7 @@ with every vendor.
 |---|---|
 | Generic metadata inputs | AzuraCast, HTTP/HTTPS JSON (GET/POST, Basic/Bearer, headers, nested mapping), RSS/Atom field mapping, newline-delimited JSON over TCP, and local JSON files are implemented with polling and test connection. Vendor-specific automation adapters, retries, SSRF hardening, and production integration tests remain |
 | HTTP/TCP/UDP/Icecast/SHOUTcast metadata outputs | HTTP GET/POST, TCP/UDP, Icecast `/admin/metadata` mount updates with Basic authentication and positive response parsing, SHOUTcast `admin.cgi` stream updates, bounded retries for transient failures, automatic dispatch, test sends, secret-safe API responses, and delivery logs are implemented; real-server interoperability and reliability testing remain |
-| Song history and delivery logs | Baseline implemented; retention and failure-path tests remain |
+| Song history and delivery logs | Persistent history, station filtering, text search across artist/title/album, bounded pagination, a public station-scoped JSON API, and a responsive searchable HTML iframe embed are implemented; retention and failure-path tests remain |
 | RDS/RBDS profile CRUD and preview | Implemented; enabled profiles now feed the initial UECP PS/RadioText output path |
 | TCP, UDP and serial byte transports | Implemented primitives and initial UECP framing/dispatch; model-specific hardware verification remains |
 | Timed scheduled messages | One-time and weekly recurring station messages, IANA time zones, overnight windows, station/global scope, persistence/API/UI, and live dispatch are implemented for generic HTTP outputs and matching enabled UECP RDS outputs; streaming-server-specific scheduling remains |
