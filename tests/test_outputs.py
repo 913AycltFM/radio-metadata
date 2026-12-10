@@ -27,6 +27,14 @@ class OutputTemplateTests(unittest.TestCase):
         self.assertEqual(payload["station"], metadata["name"])
         self.assertEqual(payload["duration"], 211)
 
+    def test_form_placeholders_are_encoded(self):
+        rendered = render_template(
+            "artist={artist}&title={title}",
+            {"artist": "A & B", "title": "Song Name"},
+            form_mode=True,
+        )
+        self.assertEqual(rendered, "artist=A+%26+B&title=Song+Name")
+
     def test_url_placeholders_are_encoded(self):
         rendered = render_template(
             "https://example.invalid/now-playing?artist={artist}&title={title}",
