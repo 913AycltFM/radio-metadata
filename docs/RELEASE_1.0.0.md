@@ -2,7 +2,7 @@
 
 ## Release track
 
-The project is targeting the first stable release, **1.0.0**. Until the release gates below are met, builds use an explicit pre-release suffix. The first tracked milestone is **1.0.0-alpha.1**; it is not a stable or production-certified release.
+The project is targeting the first stable release, **1.0.0**. Until the release gates below are met, builds use an explicit pre-release suffix. The first tracked milestone was **1.0.0-alpha.1**; scheduled messaging is included in **1.0.0-alpha.2**; it is not a stable or production-certified release.
 
 Semantic versioning is used: pre-1.0 and alpha builds may change, while 1.0.0 will define the supported public API and compatibility expectations. See https://semver.org/spec/v2.0.0.html.
 
@@ -46,11 +46,11 @@ A stable release is not published until all required gates are met:
 
 - Only AzuraCast is implemented as an input provider.
 - HTTP GET/POST is the only implemented output family.
-- Merge Data, Message Scheduler, Input Scheduling, Data Rules, Artwork Library, Live Overrides, and RadioText+ navigation currently leads to placeholder screens.
+- Merge Data, Input Scheduling, Data Rules, Artwork Library, Live Overrides, and RadioText+ navigation still leads to placeholder screens. Message Scheduler now supports persistent timed metadata overrides.
 - RDS/RBDS profiles and raw TCP/UDP/serial byte transports exist, but UECP framing, RDS message builders, encoder configuration, live dispatch, and hardware verification do not.
 - Dashboard has no built-in authentication. Do not expose it directly to the public internet.
 - API and installer/updater workflows need broader integration and failure-path tests.
-- First-run dashboard still contains station-specific presentation defaults; these are being removed as part of the alpha baseline.
+- The first-run station-specific dashboard defaults and branding were removed in the alpha baseline; continue checking for regressions.
 
 ## Version policy
 
