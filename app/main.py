@@ -86,6 +86,7 @@ class ApplicationSettingsUpdate(BaseModel):
     application_name: str | None = Field(default=None, min_length=1, max_length=80)
     default_poll_interval_seconds: int | None = Field(default=None, ge=1, le=300)
     dashboard_refresh_seconds: int | None = Field(default=None, ge=10, le=300)
+    artwork_fallback_url: str | None = Field(default=None, max_length=2048)
 
     @field_validator("application_name")
     @classmethod
@@ -95,6 +96,19 @@ class ApplicationSettingsUpdate(BaseModel):
         value = value.strip()
         if not value:
             raise ValueError("Application name cannot be blank.")
+        return value
+
+    @field_validator("artwork_fallback_url")
+    @classmethod
+    def validate_artwork_fallback_url(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        value = value.strip()
+        if not value:
+            return ""
+        parsed = urlsplit(value)
+        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+            raise ValueError("Fallback artwork URL must be a valid HTTPS URL without embedded credentials.")
         return value
 
 
@@ -724,7 +738,8 @@ async def dispatch_metadata(metadata: dict[str, Any]) -> None:
                 "metadata_override": "scheduled",
             }
     metadata = apply_artwork(metadata, list_artwork_entries())
-    metadata = await lookup_artwork(metadata)
+    artwork_settings = get_application_settings()
+    metadata = await lookup_artwork(metadata, fallback_url=artwork_settings.get("artwork_fallback_url", ""))
     metadata, accepted, applied_rules = apply_data_rules(metadata, list_data_rules(station_key or "*"), station_key or "*")
     if not accepted:
         logger.info("Metadata filtered by data rule(s): %s", ", ".join(applied_rules))
