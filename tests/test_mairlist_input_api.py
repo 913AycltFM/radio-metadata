@@ -66,6 +66,17 @@ class MAirListInputApiTests(unittest.TestCase):
             )
         self.assertEqual(response.status_code, 200, response.text)
 
+
+    def test_accepts_token_in_post_form_body(self):
+        with patch("app.main.get_mairlist_input", return_value=self.source), patch(
+            "app.main.record_now_playing", return_value=False
+        ):
+            response = self.client.post(
+                "/api/mairlist/mairlist-main",
+                data={"token": "ml-secret", "artist": "Artist", "title": "Title"},
+            )
+        self.assertEqual(response.status_code, 200, response.text)
+
     def test_accepts_json_and_bearer_token(self):
         with patch("app.main.get_mairlist_input", return_value=self.source), patch(
             "app.main.record_now_playing", return_value=False
