@@ -53,6 +53,75 @@ def initialize_database() -> None:
             "CREATE INDEX IF NOT EXISTS idx_song_history_station_recorded "
             "ON song_history(station_id, recorded_at DESC)"
         )
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS inputs (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                input_type TEXT NOT NULL,
+                base_url TEXT NOT NULL,
+                station_shortcode TEXT NOT NULL,
+                enabled INTEGER NOT NULL DEFAULT 1,
+                poll_interval_seconds INTEGER NOT NULL DEFAULT 15,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_inputs_enabled ON inputs(enabled)"
+        )
+
+
+def list_inputs() -> list[dict[str, Any]]:
+    with db_connection() as connection:
+        rows = connection.execute(
+            "SELECT id, name, input_type, base_url, station_shortcode, enabled, "
+            "poll_interval_seconds, created_at, updated_at FROM inputs ORDER BY name COLLATE NOCASE"
+        ).fetchall()
+    return [{**dict(row), "enabled": bool(row["enabled"])} for row in rows]
+
+
+def get_input(input_id: str) -> dict[str, Any] | None:
+    with db_connection() as connection:
+        row = connection.execute(
+            "SELECT id, name, input_type, base_url, station_shortcode, enabled, "
+            "poll_interval_seconds, created_at, updated_at FROM inputs WHERE id = ?",
+            (input_id,),
+        ).fetchone()
+    return {**dict(row), "enabled": bool(row["enabled"])} if row else None
+
+
+def save_input(item: dict[str, Any]) -> dict[str, Any]:
+    with db_connection() as connection:
+        connection.execute("""
+            INSERT INTO inputs (id, name, input_type, base_url, station_shortcode, enabled, poll_interval_seconds)
+            VALUES (:id, :name, :input_type, :base_url, :station_shortcode, :enabled, :poll_interval_seconds)
+            ON CONFLICT(id) DO UPDATE SET
+                name=excluded.name,
+                input_type=excluded.input_type,
+                base_url=excluded.base_url,
+                station_shortcode=excluded.station_shortcode,
+                enabled=excluded.enabled,
+                poll_interval_seconds=excluded.poll_interval_seconds,
+                updated_at=CURRENT_TIMESTAMP
+        """, {**item, "enabled": int(bool(item["enabled"]))})
+    return get_input(item["id"]) or item
+
+
+def delete_input(input_id: str) -> bool:
+    with db_connection() as connection:
+        cursor = connection.execute("DELETE FROM inputs WHERE id = ?", (input_id,))
+    return cursor.rowcount > 0
+
+
+def seed_inputs(defaults: list[dict[str, Any]]) -> None:
+    with db_connection() as connection:
+        count = connection.execute("SELECT COUNT(*) FROM inputs").fetchone()[0]
+        if count:
+            return
+        connection.executemany("""
+            INSERT INTO inputs (id, name, input_type, base_url, station_shortcode, enabled, poll_interval_seconds)
+            VALUES (:id, :name, :input_type, :base_url, :station_shortcode, 1, 15)
+        """, defaults)
 
 
 def record_now_playing(station: dict[str, Any], recorded_at: str) -> bool:
