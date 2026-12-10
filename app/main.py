@@ -1938,6 +1938,8 @@ async def create_input(item: InputCreate) -> dict[str, Any]:
         raise HTTPException(status_code=422, detail="ACRCloud access key and access secret are required.")
     if item.input_type == "nprmetapub" and not item.metapub_api_key.strip():
         raise HTTPException(status_code=422, detail="NPR PRSS MetaPub National PI requires the API client ID supplied by NPR Distribution.")
+    if item.input_type == "openweather" and not item.weather_api_key.strip():
+        raise HTTPException(status_code=422, detail="OpenWeather requires an API key from your OpenWeather account.")
     payload = input_payload(item)
     if any(existing["id"] == payload["id"] for existing in list_inputs()):
         payload["id"] = f"{payload['id']}-{uuid4().hex[:6]}"
