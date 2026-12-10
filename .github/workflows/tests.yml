@@ -12,6 +12,8 @@ permissions:
 jobs:
   unit-tests:
     runs-on: ubuntu-latest
+    env:
+      RADIO_METADATA_TESTING: "1"
     steps:
       - name: Check out repository
         uses: actions/checkout@v4

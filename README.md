@@ -184,3 +184,8 @@ The SQLite database defaults to `data/radio-metadata.sqlite3` for development. S
 ## Security
 
 The dashboard and configuration API do not yet include user authentication. Do not expose the dashboard directly to the public internet. Keep it on a trusted LAN until authentication and HTTPS are implemented through a trusted reverse proxy or access gateway.
+
+
+## Sign-in and first-run setup
+
+On first launch, open the application URL. Radio MetaData displays a one-time administrator setup page. Create the administrator username and a strong password (at least 12 characters). After setup, the dashboard and management API require a signed-in administrator session. Sessions use an HTTP-only, SameSite cookie and expire after 12 hours. Passwords are stored as salted PBKDF2-HMAC-SHA256 hashes. Incoming webhook endpoints remain accessible for configured integrations. Serve the application over HTTPS in production. The automated test workflow sets `RADIO_METADATA_TESTING=1` to exercise API tests without interactive sign-in; do not set this variable on a production server.
