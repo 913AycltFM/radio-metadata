@@ -18,7 +18,7 @@ An independent, open-source radio metadata platform for Linux radio stations. It
 - Persistent output delivery logs with HTTP status, result, destination, and track details.
 - Metadata placeholders for artist, title, album, artwork, station, duration, and observed time.
 - JSON-safe template rendering and URL-encoded GET placeholders.
-- Linux systemd installer and persistent database storage.
+- Linux systemd installer and persistent database storage.\n- Initial RDS/RBDS profile storage and preview API.\n- Foundational TCP, UDP, and optional RS-232/USB serial byte transports for future encoder adapters; these are not yet connected to live RDS transmission.
 
 ## Requirements
 
@@ -141,7 +141,7 @@ python -m unittest discover -s tests -v
 
 ## Roadmap
 
-Next modules include metadata merge and source priority, StationPlaylist integration, data transformations, message and input scheduling, artwork management, live overrides, RadioText+, and universal RDS/RBDS support. The RDS/RBDS implementation plan is documented in [docs/RDS_RBDS_SUPPORT.md](docs/RDS_RBDS_SUPPORT.md).
+Next modules include UECP frame encoding and RDS message builders, live encoder configuration and dispatch, capability discovery, StationPlaylist integration, metadata merge and source priority, data transformations, scheduling, artwork management, and live overrides. Current RDS/RBDS status and the implementation plan are documented in [docs/RDS_RBDS_SUPPORT.md](docs/RDS_RBDS_SUPPORT.md).
 
 ## Security
 
