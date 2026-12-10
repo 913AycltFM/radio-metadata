@@ -13,7 +13,7 @@ import httpx
 from fastapi import FastAPI, HTTPException, Query, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field, HttpUrl
+from pydantic import BaseModel, Field, HttpUrl, field_validator
 from urllib.parse import urlsplit
 
 from app.outputs import DEFAULT_TEMPLATE, deliver_output
@@ -60,6 +60,7 @@ class OutputCreate(BaseModel):
     payload_template: str = Field(default=DEFAULT_TEMPLATE, max_length=20000)
     enabled: bool = True
 
+    @field_validator("url")
     @classmethod
     def validate_url(cls, value: str) -> str:
         parsed = urlsplit(value)
@@ -74,7 +75,7 @@ def output_payload(item: OutputCreate, output_id: str | None = None) -> dict[str
     safe_id = output_id or re.sub(r"[^a-z0-9]+", "-", item.name.lower()).strip("-") or str(uuid4())
     return {
         "id": safe_id, "name": item.name.strip(), "method": item.method,
-        "url": OutputCreate.validate_url(item.url),
+        "url": item.url,
         "content_type": item.content_type, "payload_template": item.payload_template,
         "enabled": item.enabled,
     }
