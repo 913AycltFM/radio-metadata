@@ -152,6 +152,17 @@ def initialize_database() -> None:
                 updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             )
         """)
+        rds_output_columns = {
+            row["name"] for row in connection.execute("PRAGMA table_info(rds_outputs)").fetchall()
+        }
+        if "connection_type" not in rds_output_columns:
+            connection.execute(
+                "ALTER TABLE rds_outputs ADD COLUMN connection_type TEXT NOT NULL DEFAULT 'ethernet'"
+            )
+            connection.execute(
+                "UPDATE rds_outputs SET connection_type = CASE "
+                "WHEN transport = 'serial' THEN 'serial_rs232' ELSE 'ethernet' END"
+            )
         connection.execute("CREATE INDEX IF NOT EXISTS idx_rds_outputs_enabled ON rds_outputs(enabled)")
 
         connection.execute("""
@@ -726,13 +737,15 @@ def get_rds_output(output_id: str) -> dict[str, Any] | None:
 def save_rds_output(item: dict[str, Any]) -> dict[str, Any]:
     with db_connection() as connection:
         connection.execute("""
-            INSERT INTO rds_outputs (id, name, transport, host, port, serial_port, baud_rate, enabled)
-            VALUES (:id, :name, :transport, :host, :port, :serial_port, :baud_rate, :enabled)
+            INSERT INTO rds_outputs
+                (id, name, connection_type, transport, host, port, serial_port, baud_rate, enabled)
+            VALUES
+                (:id, :name, :connection_type, :transport, :host, :port, :serial_port, :baud_rate, :enabled)
             ON CONFLICT(id) DO UPDATE SET
-                name=excluded.name, transport=excluded.transport, host=excluded.host,
-                port=excluded.port, serial_port=excluded.serial_port,
-                baud_rate=excluded.baud_rate, enabled=excluded.enabled,
-                updated_at=CURRENT_TIMESTAMP
+                name=excluded.name, connection_type=excluded.connection_type,
+                transport=excluded.transport, host=excluded.host, port=excluded.port,
+                serial_port=excluded.serial_port, baud_rate=excluded.baud_rate,
+                enabled=excluded.enabled, updated_at=CURRENT_TIMESTAMP
         """, {**item, "enabled": int(bool(item["enabled"]))})
     return get_rds_output(item["id"]) or item
 
