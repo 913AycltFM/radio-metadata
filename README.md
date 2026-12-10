@@ -4,6 +4,10 @@ An independent, open-source radio metadata platform for Linux radio stations. It
 
 **No licensing system:** no trials, license keys, activation, expiration, or license-based feature restrictions.
 
+## Release status
+
+**Development track: `1.0.0-alpha.1`**. This is a pre-release build, not the stable 1.0.0 release. See [the 1.0.0 release plan](docs/RELEASE_1.0.0.md) for required functionality, testing, and release gates.
+
 ## Current capabilities
 
 - FastAPI dashboard and JSON API.
