@@ -33,6 +33,19 @@ class ApplicationSettingsApiTests(unittest.TestCase):
         response = self.client.put("/api/settings", json=invalid)
         self.assertEqual(response.status_code, 422)
 
+
+    def test_delete_rds_profile_removes_profile(self):
+        with patch("app.main.delete_rds_profile", return_value=True) as remove:
+            response = self.client.delete("/api/rds/example_fm")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"deleted": True, "station_id": "example_fm"})
+        remove.assert_called_once_with("example_fm")
+
+    def test_delete_missing_rds_profile_returns_404(self):
+        with patch("app.main.delete_rds_profile", return_value=False):
+            response = self.client.delete("/api/rds/example_fm")
+        self.assertEqual(response.status_code, 404)
+
     def test_update_settings_rejects_blank_application_name(self):
         invalid = {**self.settings, "application_name": "   "}
         response = self.client.put("/api/settings", json=invalid)
