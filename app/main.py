@@ -117,6 +117,7 @@ class InputCreate(BaseModel):
     input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file"] = "azuracast"
     base_url: HttpUrl | None = None
     request_method: Literal["GET", "POST"] = "GET"
+    response_format: Literal["json", "xml"] = "json"
     auth_type: Literal["none", "bearer", "basic"] = "none"
     auth_token: str = Field(default="", max_length=2048)
     auth_username: str = Field(default="", max_length=300)
@@ -560,7 +561,7 @@ def input_payload(
         "station_shortcode": item.station_shortcode.strip(),
         "station_id": item.station_id.strip(),
         "webhook_secret_hash": webhook_secret_hash,
-        "input_config": json.dumps({"request_method":item.request_method,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"file_path":item.file_path,"file_format":item.file_format,"field_mapping":item.field_mapping}),
+        "input_config": json.dumps({"request_method":item.request_method,"response_format":item.response_format,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"file_path":item.file_path,"file_format":item.file_format,"field_mapping":item.field_mapping}),
         "enabled": item.enabled,
         "poll_interval_seconds": item.poll_interval_seconds,
     }
@@ -643,9 +644,26 @@ def _read_json_path(data: Any, path: str) -> Any:
     return value
 
 
+def _read_xml_path(root: ET.Element, path: str) -> str | None:
+    """Read a simple, namespace-tolerant XML element path."""
+    parts = [part for part in str(path).strip().strip("/").split("/") if part and part != "."]
+    if parts and root.tag.rsplit("}", 1)[-1] == parts[0]:
+        parts = parts[1:]
+    node = root
+    for part in parts:
+        node = next((child for child in list(node) if child.tag.rsplit("}", 1)[-1] == part), None)
+        if node is None:
+            return None
+    return "".join(node.itertext()).strip() if parts or root is not None else None
+
+
 async def read_http_input(client: httpx.AsyncClient, source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
     config = json.loads(source.get("input_config") or "{}")
-    headers = {"Accept": "application/json", **config.get("custom_headers", {})}
+    response_format = str(config.get("response_format") or "json").lower()
+    if response_format not in {"json", "xml"}:
+        response_format = "json"
+    accept = "application/xml, text/xml" if response_format == "xml" else "application/json"
+    headers = {"Accept": accept, **config.get("custom_headers", {})}
     auth = None
     if config.get("auth_type") == "bearer":
         headers["Authorization"] = "Bearer " + config.get("auth_token", "")
@@ -658,16 +676,20 @@ async def read_http_input(client: httpx.AsyncClient, source: dict[str, Any], *, 
         response.raise_for_status()
         if len(response.content) > 262144:
             raise ValueError("Metadata response exceeds 256 KiB.")
-        data = response.json()
         mapping = config.get("field_mapping", {})
-        values = {key: _read_json_path(data, path) for key, path in mapping.items()}
+        if response_format == "xml":
+            root = ET.fromstring(response.content)
+            values = {key: _read_xml_path(root, path) for key, path in mapping.items()}
+        else:
+            data = response.json()
+            values = {key: _read_json_path(data, path) for key, path in mapping.items()}
         title = str(values.get("title") or "").strip()
         if not title:
             raise ValueError("Mapped Title field is empty or missing.")
-        result.update({"online": True, "title": title, "artist": str(values.get("artist") or ""), "album": str(values.get("album") or ""), "art": str(values.get("art") or ""), "duration": values.get("duration"), "dj": values.get("dj"), "listeners": values.get("listeners"), "next_title": str(values.get("next_title") or ""), "received_at": datetime.now(timezone.utc).isoformat()})
+        result.update({"online": True, "title": title, "artist": str(values.get("artist") or ""), "album": str(values.get("album") or ""), "art": str(values.get("art") or ""), "duration": _coerce_optional_int(values.get("duration")), "dj": values.get("dj"), "listeners": _coerce_optional_int(values.get("listeners")), "next_title": str(values.get("next_title") or ""), "received_at": datetime.now(timezone.utc).isoformat()})
         if record_history:
             result["metadata_changed"] = record_now_playing(result, result["received_at"])
-    except (httpx.HTTPError, ValueError, TypeError) as exc:
+    except (httpx.HTTPError, ET.ParseError, ValueError, TypeError) as exc:
         result["error"] = str(exc)
     return result
 
