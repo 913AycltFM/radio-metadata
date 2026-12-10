@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Station Song History</title>
+<style>
+:root{color-scheme:light dark;font-family:system-ui,-apple-system,Segoe UI,sans-serif}*{box-sizing:border-box}body{margin:0;padding:14px;background:transparent;color:CanvasText}.wrap{max-width:900px;margin:auto;border:1px solid color-mix(in srgb,CanvasText 18%,transparent);border-radius:12px;padding:14px}.head{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}.head h2{font-size:1.05rem;margin:0}.search{display:flex;gap:8px;min-width:min(100%,360px)}input{min-width:0;flex:1;padding:9px 11px;border:1px solid color-mix(in srgb,CanvasText 25%,transparent);border-radius:8px;background:Canvas;color:CanvasText}button{padding:9px 13px;border:0;border-radius:8px;background:#2563eb;color:white;cursor:pointer}.track{display:grid;grid-template-columns:54px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid color-mix(in srgb,CanvasText 12%,transparent)}.track:last-child{border:0}.art{width:54px;height:54px;object-fit:cover;border-radius:7px;background:color-mix(in srgb,CanvasText 10%,transparent)}.title{font-weight:650}.sub,.date,.status{font-size:.82rem;opacity:.72}.date{text-align:right}.empty{padding:24px 8px;text-align:center;opacity:.7}.pages{display:flex;gap:10px;align-items:center;justify-content:flex-end;margin-top:12px}.pages button:disabled{opacity:.4;cursor:not-allowed}@media(max-width:560px){.track{grid-template-columns:44px minmax(0,1fr)}.art{width:44px;height:44px}.date{grid-column:2;text-align:left}.search{width:100%}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head"><h2 id="heading">Song History</h2><form class="search" id="search"><input id="q" type="search" maxlength="120" placeholder="Search artist, title, or album" aria-label="Search song history"><button>Search</button></form></div>
+  <div id="tracks" aria-live="polite"><div class="empty">Loading song history…</div></div>
+  <div class="pages"><span class="status" id="count"></span><button id="previous" type="button">Previous</button><button id="next" type="button">Next</button></div>
+</div>
+<script>
+const params=new URLSearchParams(location.search),station=params.get("station_id")||"",limit=Math.min(100,Math.max(1,Number(params.get("limit"))||20));
+let offset=0,query="";
+const el=id=>document.getElementById(id);
+function escapeHtml(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+async function load(){if(!station){el("tracks").innerHTML='<div class="empty">Add a station_id parameter to the embed URL.</div>';return}el("tracks").innerHTML='<div class="empty">Loading…</div>';try{const url=new URL("/api/public/history/"+encodeURIComponent(station),location.origin);url.searchParams.set("limit",String(limit));url.searchParams.set("offset",String(offset));if(query)url.searchParams.set("q",query);const response=await fetch(url);if(!response.ok)throw new Error("History could not be loaded.");const data=await response.json();el("heading").textContent=data.history[0]?.station_name||"Song History";el("count").textContent=data.total+" track"+(data.total===1?"":"s");el("tracks").innerHTML=data.history.length?data.history.map(x=>'<article class="track"><img class="art" loading="lazy" src="'+escapeHtml(x.artwork_url||"")+'" alt="" onerror="this.style.visibility=\'hidden\'"><div><div class="title">'+escapeHtml(x.title)+'</div><div class="sub">'+escapeHtml(x.artist)+(x.album?" · "+escapeHtml(x.album):"")+'</div></div><time class="date">'+escapeHtml(new Date(x.recorded_at).toLocaleString())+'</time></article>').join(""):'<div class="empty">No matching tracks found.</div>';el("previous").disabled=offset===0;el("next").disabled=offset+limit>=data.total}catch(e){el("tracks").innerHTML='<div class="empty">'+escapeHtml(e.message)+'</div>'}}
+el("search").addEventListener("submit",e=>{e.preventDefault();query=el("q").value.trim();offset=0;load()});el("previous").onclick=()=>{offset=Math.max(0,offset-limit);load()};el("next").onclick=()=>{offset+=limit;load()};load();
+</script>
+</body></html>
