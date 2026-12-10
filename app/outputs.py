@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import re
+import socket
 from typing import Any
 from urllib.parse import quote, quote_plus
 
@@ -34,11 +36,59 @@ def render_template(template: str, metadata: dict[str, Any], *, url: bool = Fals
 
 
 async def deliver_output(destination: dict[str, Any], metadata: dict[str, Any]) -> dict[str, Any]:
+    transport = str(destination.get("transport") or "http").lower()
+    body_template = destination.get("payload_template") or DEFAULT_TEMPLATE
+    content_type = destination.get("content_type") or "application/json"
+    body = render_template(
+        body_template, metadata,
+        json_mode=content_type == "application/json",
+        form_mode=content_type == "application/x-www-form-urlencoded",
+    )
+    payload = body.encode("utf-8")
+    if transport in {"tcp", "udp"}:
+        host = str(destination.get("host") or "").strip()
+        port = int(destination.get("port") or 0)
+        if not host or not 1 <= port <= 65535:
+            return {"success": False, "status_code": None, "message": "TCP/UDP host or port is not configured."}
+        if transport == "tcp":
+            writer = None
+            try:
+                reader, writer = await asyncio.wait_for(asyncio.open_connection(host, port), timeout=5.0)
+                writer.write(payload + (b"\\n" if destination.get("append_newline", True) else b""))
+                await asyncio.wait_for(writer.drain(), timeout=5.0)
+                return {"success": True, "status_code": None, "message": f"Sent {len(payload)} bytes over TCP to {host}:{port}."}
+            except (OSError, asyncio.TimeoutError) as exc:
+                return {"success": False, "status_code": None, "message": str(exc)[:500] or "TCP delivery failed."}
+            finally:
+                if writer is not None:
+                    writer.close()
+                    try:
+                        await writer.wait_closed()
+                    except OSError:
+                        pass
+        try:
+            loop = asyncio.get_running_loop()
+            addresses = await asyncio.wait_for(
+                loop.getaddrinfo(host, port, type=socket.SOCK_DGRAM), timeout=5.0
+            )
+            if not addresses:
+                raise OSError("Destination host did not resolve.")
+            family, socktype, proto, _, address = addresses[0]
+            sock = socket.socket(family, socktype, proto)
+            try:
+                sock.setblocking(False)
+                await asyncio.wait_for(
+                    loop.run_in_executor(None, sock.sendto, payload, address), timeout=5.0
+                )
+            finally:
+                sock.close()
+            return {"success": True, "status_code": None, "message": f"Sent {len(payload)} bytes over UDP to {host}:{port}."}
+        except (OSError, asyncio.TimeoutError) as exc:
+            return {"success": False, "status_code": None, "message": str(exc)[:500] or "UDP delivery failed."}
+
     method = destination["method"].upper()
     url = render_template(destination["url"], metadata, url=True)
     headers = {"Accept": "application/json, text/plain, */*"}
-    content_type = destination.get("content_type") or "application/json"
-    body = render_template(destination.get("payload_template") or DEFAULT_TEMPLATE, metadata, json_mode=content_type == "application/json", form_mode=content_type == "application/x-www-form-urlencoded")
     timeout = httpx.Timeout(10.0, connect=5.0)
     try:
         async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
@@ -48,7 +98,7 @@ async def deliver_output(destination: dict[str, Any], metadata: dict[str, Any]) 
                 headers["Content-Type"] = content_type
                 if content_type == "application/json":
                     json.loads(body)
-                response = await client.post(url, content=body.encode("utf-8"), headers=headers)
+                response = await client.post(url, content=payload, headers=headers)
             else:
                 return {"success": False, "status_code": None, "message": "Unsupported HTTP method"}
         return {
