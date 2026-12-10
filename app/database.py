@@ -490,7 +490,14 @@ def get_output(output_id: str) -> dict[str, Any] | None:
             "SELECT id, name, method, url, transport, host, port, append_newline, content_type, payload_template, enabled, created_at, updated_at, server_config "
             "FROM outputs WHERE id = ?", (output_id,)
         ).fetchone()
-    return {**dict(row), "enabled": bool(row["enabled"]), "append_newline": bool(row["append_newline"])} if row else None
+    if not row:
+        return None
+    item = dict(row)
+    config = json.loads(item.pop("server_config") or "{}")
+    item.update(config)
+    item["enabled"] = bool(item["enabled"])
+    item["append_newline"] = bool(item["append_newline"])
+    return item
 
 
 def save_output(item: dict[str, Any]) -> dict[str, Any]:
