@@ -28,6 +28,17 @@ class ApplicationSettingsApiTests(unittest.TestCase):
         self.assertEqual(response.json()["settings"], self.settings)
         save.assert_called_once_with(self.settings)
 
+    def test_update_settings_accepts_https_artwork_fallback(self):
+        value = "https://cdn.example.com/default.jpg"
+        with patch("app.main.save_application_settings", return_value={**self.settings, "artwork_fallback_url": value}) as save:
+            response = self.client.put("/api/settings", json={"artwork_fallback_url": value})
+        self.assertEqual(response.status_code, 200, response.text)
+        save.assert_called_once_with({"artwork_fallback_url": value})
+
+    def test_update_settings_rejects_non_https_artwork_fallback(self):
+        response = self.client.put("/api/settings", json={"artwork_fallback_url": "http://example.com/default.jpg"})
+        self.assertEqual(response.status_code, 422)
+
     def test_update_settings_accepts_one_second_poll_interval(self):
         settings = {**self.settings, "default_poll_interval_seconds": 1}
         with patch("app.main.save_application_settings", return_value=settings) as save:
