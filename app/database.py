@@ -19,7 +19,7 @@ def connect() -> sqlite3.Connection:
     path.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(path, timeout=10)
     connection.row_factory = sqlite3.Row
-    connection.execute("PRAGMA journal_mode=WAL")
+    connection.execute("PRAGMA busy_timeout=10000")
     connection.execute("PRAGMA foreign_keys=ON")
     return connection
 
@@ -36,6 +36,7 @@ def db_connection() -> Iterator[sqlite3.Connection]:
 
 def initialize_database() -> None:
     with db_connection() as connection:
+        connection.execute("PRAGMA journal_mode=WAL")
         connection.execute("""
             CREATE TABLE IF NOT EXISTS song_history (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
