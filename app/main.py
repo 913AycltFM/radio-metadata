@@ -1741,14 +1741,14 @@ async def artwork_library() -> dict[str, Any]:
 
 
 def _uploaded_artwork_path(filename: str) -> Path:
-    if not re.fullmatch(r"[0-9a-f]{32}\\.(?:jpg|png|gif|webp)", filename):
+    if not re.fullmatch(r"[0-9a-f]{32}\.(?:jpg|png|gif|webp)", filename):
         raise HTTPException(status_code=404, detail="Artwork file not found.")
     return ARTWORK_DIR / filename
 
 
 def _cleanup_unreferenced_artwork(url: str) -> None:
     path = urlsplit(str(url or "")).path
-    match = re.fullmatch(r"/artwork/([0-9a-f]{32}\\.(?:jpg|png|gif|webp))", path)
+    match = re.fullmatch(r"/artwork/([0-9a-f]{32}\.(?:jpg|png|gif|webp))", path)
     if not match:
         return
     filename = match.group(1)
@@ -1773,8 +1773,8 @@ async def upload_artwork_file(request: Request) -> dict[str, Any]:
         data.extend(chunk)
     raw = bytes(data)
     signatures = {
-        "image/jpeg": (raw.startswith(b"\\xff\\xd8\\xff"), "jpg"),
-        "image/png": (raw.startswith(b"\\x89PNG\\r\\n\\x1a\\n"), "png"),
+        "image/jpeg": (raw.startswith(b"\xff\xd8\xff"), "jpg"),
+        "image/png": (raw.startswith(b"\x89PNG\r\n\x1a\n"), "png"),
         "image/gif": (raw.startswith((b"GIF87a", b"GIF89a")), "gif"),
         "image/webp": (len(raw) >= 12 and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP", "webp"),
     }
