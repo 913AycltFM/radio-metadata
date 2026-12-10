@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field, HttpUrl, field_validator
 from urllib.parse import urlsplit
 
 from app.outputs import DEFAULT_TEMPLATE, deliver_output
+from app.version import __version__
 
 from app.database import (
     delete_input, get_song_history, initialize_database, list_inputs,
@@ -247,7 +248,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(
     title="Radio Metadata",
     description="Radio metadata management and integration API.",
-    version="0.6.0",
+    version=__version__,
     lifespan=lifespan,
 )
 
