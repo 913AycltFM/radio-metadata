@@ -128,6 +128,27 @@ def initialize_database() -> None:
             "ON output_logs(output_id, attempted_at DESC)"
         )
 
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS scheduled_messages (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                station_id TEXT NOT NULL DEFAULT '*',
+                artist TEXT NOT NULL DEFAULT '',
+                title TEXT NOT NULL,
+                album TEXT NOT NULL DEFAULT '',
+                artwork_url TEXT NOT NULL DEFAULT '',
+                starts_at TEXT NOT NULL,
+                ends_at TEXT NOT NULL,
+                enabled INTEGER NOT NULL DEFAULT 1,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_scheduled_messages_window "
+            "ON scheduled_messages(enabled, starts_at, ends_at)"
+        )
+
 
 def list_inputs() -> list[dict[str, Any]]:
     with db_connection() as connection:
@@ -345,3 +366,58 @@ def delete_rds_profile(station_id: str) -> bool:
     with db_connection() as connection:
         cursor = connection.execute("DELETE FROM rds_profiles WHERE station_id = ?", (station_id,))
     return cursor.rowcount > 0
+
+
+def list_scheduled_messages() -> list[dict[str, Any]]:
+    with db_connection() as connection:
+        rows = connection.execute(
+            "SELECT * FROM scheduled_messages ORDER BY starts_at ASC, name COLLATE NOCASE"
+        ).fetchall()
+    return [{**dict(row), "enabled": bool(row["enabled"])} for row in rows]
+
+
+def get_scheduled_message(message_id: str) -> dict[str, Any] | None:
+    with db_connection() as connection:
+        row = connection.execute(
+            "SELECT * FROM scheduled_messages WHERE id = ?", (message_id,)
+        ).fetchone()
+    return {**dict(row), "enabled": bool(row["enabled"])} if row else None
+
+
+def save_scheduled_message(item: dict[str, Any]) -> dict[str, Any]:
+    with db_connection() as connection:
+        connection.execute("""
+            INSERT INTO scheduled_messages
+                (id, name, station_id, artist, title, album, artwork_url,
+                 starts_at, ends_at, enabled)
+            VALUES
+                (:id, :name, :station_id, :artist, :title, :album, :artwork_url,
+                 :starts_at, :ends_at, :enabled)
+            ON CONFLICT(id) DO UPDATE SET
+                name=excluded.name, station_id=excluded.station_id,
+                artist=excluded.artist, title=excluded.title, album=excluded.album,
+                artwork_url=excluded.artwork_url, starts_at=excluded.starts_at,
+                ends_at=excluded.ends_at, enabled=excluded.enabled,
+                updated_at=CURRENT_TIMESTAMP
+        """, {**item, "enabled": int(bool(item["enabled"]))})
+    return get_scheduled_message(item["id"]) or item
+
+
+def delete_scheduled_message(message_id: str) -> bool:
+    with db_connection() as connection:
+        cursor = connection.execute(
+            "DELETE FROM scheduled_messages WHERE id = ?", (message_id,)
+        )
+    return cursor.rowcount > 0
+
+
+def get_active_scheduled_message(station_id: str, now: str) -> dict[str, Any] | None:
+    with db_connection() as connection:
+        row = connection.execute("""
+            SELECT * FROM scheduled_messages
+            WHERE enabled = 1 AND station_id IN (?, '*')
+              AND starts_at <= ? AND ends_at > ?
+            ORDER BY CASE WHEN station_id = ? THEN 0 ELSE 1 END, starts_at DESC
+            LIMIT 1
+        """, (station_id, now, now, station_id)).fetchone()
+    return {**dict(row), "enabled": bool(row["enabled"])} if row else None
