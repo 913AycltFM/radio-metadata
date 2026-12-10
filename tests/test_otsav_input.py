@@ -52,7 +52,7 @@ class OtsAVPlayLogInputTests(unittest.IsolatedAsyncioTestCase):
                 "otsav_csv_has_header": False, "otsav_csv_delimiter": ",",
                 "otsav_csv_mapping": {"timestamp": "0", "artist": "1", "title": "2", "duration": "3"},
             })
-            result = await main.read_station(None, source)
+            result = await main.read_station(None, source, record_history=False)
         self.assertTrue(result["online"], result)
         self.assertEqual(result["artist"], "Artist A")
         self.assertEqual(result["title"], "Song A")
@@ -70,7 +70,7 @@ class OtsAVPlayLogInputTests(unittest.IsolatedAsyncioTestCase):
                 "otsav_path": str(path), "otsav_format": "txt",
                 "otsav_text_pattern": r"(?P<timestamp>[^|]+)\|\s*(?P<artist>[^|]+)\|\s*(?P<title>.+)",
             })
-            result = await main.read_station(None, source)
+            result = await main.read_station(None, source, record_history=False)
         self.assertTrue(result["online"], result)
         self.assertEqual(result["artist"], "Second Artist")
         self.assertEqual(result["title"], "Second Song")
@@ -85,7 +85,7 @@ class OtsAVPlayLogInputTests(unittest.IsolatedAsyncioTestCase):
                 "otsav_csv_has_header": True, "otsav_csv_delimiter": ",",
                 "otsav_csv_mapping": {"artist": "Artist", "title": "Title"},
             })
-            result = await main.read_station(None, source)
+            result = await main.read_station(None, source, record_history=False)
         self.assertTrue(result["online"], result)
         self.assertEqual(result["title"], "Daily Song")
 
@@ -98,7 +98,7 @@ class OtsAVPlayLogInputTests(unittest.IsolatedAsyncioTestCase):
                 "otsav_csv_has_header": True, "otsav_csv_delimiter": ";",
                 "otsav_csv_mapping": {"artist": "Artist", "title": "Title"},
             })
-            result = await main.read_station(None, source)
+            result = await main.read_station(None, source, record_history=False)
         self.assertTrue(result["online"], result)
         self.assertEqual(result["title"], "Semi Song")
 
@@ -107,7 +107,7 @@ class OtsAVPlayLogInputTests(unittest.IsolatedAsyncioTestCase):
             "otsav_path": "/no/such/otsav-playlog.csv", "otsav_format": "csv",
             "otsav_csv_has_header": True, "otsav_csv_mapping": {"artist": "Artist", "title": "Title"},
         })
-        result = await main.read_station(None, source)
+        result = await main.read_station(None, source, record_history=False)
         self.assertFalse(result["online"])
         self.assertIn("not found", result["error"])
         with tempfile.TemporaryDirectory() as directory:
@@ -118,7 +118,7 @@ class OtsAVPlayLogInputTests(unittest.IsolatedAsyncioTestCase):
                 "otsav_path": str(path), "otsav_format": "csv",
                 "otsav_csv_has_header": True, "otsav_csv_mapping": {"artist": "Artist", "title": "Title"},
             })
-            result = await main.read_station(None, source)
+            result = await main.read_station(None, source, record_history=False)
         self.assertFalse(result["online"])
         self.assertIn("empty", result["error"])
 
