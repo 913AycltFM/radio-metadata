@@ -4,6 +4,8 @@ import asyncio
 import logging
 import os
 import re
+import json
+import subprocess
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timezone
 from pathlib import Path
@@ -40,6 +42,8 @@ poll_lock = asyncio.Lock()
 latest_stations: list[dict[str, Any]] = []
 last_polled: dict[str, float] = {}
 logger = logging.getLogger("radio_metadata.outputs")
+UPDATE_STATUS_FILE = Path(os.getenv("RADIO_METADATA_UPDATE_STATUS", "/var/lib/radio-metadata/update-status.json"))
+GITHUB_REPO = "913AycltFM/radio-metadata"
 
 
 class InputCreate(BaseModel):
@@ -259,9 +263,49 @@ async def lifespan(_: FastAPI):
 app = FastAPI(
     title="Radio Metadata",
     description="Radio metadata management and integration API.",
-    version="0.5.0",
+    version="0.6.0",
     lifespan=lifespan,
 )
+
+
+
+@app.get("/api/update")
+async def check_update() -> dict[str, Any]:
+    try:
+        async with httpx.AsyncClient(timeout=8.0, headers={"Accept": "application/vnd.github+json"}) as client:
+            response = await client.get(f"https://api.github.com/repos/{GITHUB_REPO}/commits/main")
+            response.raise_for_status()
+            latest = response.json()
+        local = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True, timeout=3, check=True).stdout.strip()
+        latest_sha = latest["sha"]
+        return {"current_version": app.version, "current_commit": local[:7], "latest_commit": latest_sha[:7], "update_available": local != latest_sha, "checked_at": datetime.now(timezone.utc).isoformat()}
+    except (httpx.HTTPError, KeyError, OSError, subprocess.SubprocessError) as exc:
+        raise HTTPException(status_code=503, detail=f"Unable to check GitHub for updates: {exc}") from exc
+
+
+@app.get("/api/update/status")
+async def update_status() -> dict[str, Any]:
+    if not UPDATE_STATUS_FILE.exists():
+        return {"state": "idle", "message": "No update has been run yet."}
+    try:
+        return json.loads(UPDATE_STATUS_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"state": "unknown", "message": "Update status is temporarily unavailable."}
+
+
+@app.post("/api/update")
+async def start_update() -> dict[str, str]:
+    status = await update_status()
+    if status.get("state") == "running":
+        raise HTTPException(status_code=409, detail="An update is already running.")
+    helper = "/usr/local/sbin/radio-metadata-update"
+    if not Path(helper).is_file():
+        raise HTTPException(status_code=503, detail="Updater is not installed. Re-run the latest installer first.")
+    try:
+        subprocess.Popen(["sudo", "-n", helper], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, close_fds=True)
+    except OSError as exc:
+        raise HTTPException(status_code=503, detail=f"Unable to start updater: {exc}") from exc
+    return {"status": "started", "message": "Update started. The dashboard will reconnect when the service restarts."}
 
 
 @app.get("/api/health")
