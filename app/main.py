@@ -357,8 +357,9 @@ def input_payload(
 
 
 async def dispatch_metadata(metadata: dict[str, Any]) -> None:
+    station_key = str(metadata.get("station_id") or metadata.get("id") or "")
     active = get_active_scheduled_message(
-        str(metadata.get("id") or ""),
+        station_key,
         datetime.now(timezone.utc).isoformat(),
     )
     if active:
@@ -371,7 +372,7 @@ async def dispatch_metadata(metadata: dict[str, Any]) -> None:
             "scheduled_message_id": active["id"],
             "scheduled_message_name": active["name"],
         }
-    metadata, accepted, applied_rules = apply_data_rules(metadata, list_data_rules(str(metadata.get("id") or "*")), str(metadata.get("id") or "*"))
+    metadata, accepted, applied_rules = apply_data_rules(metadata, list_data_rules(station_key or "*"), station_key or "*")
     if not accepted:
         logger.info("Metadata filtered by data rule(s): %s", ", ".join(applied_rules))
         return
@@ -555,7 +556,7 @@ async def scheduled_message_loop() -> None:
             now = datetime.now(timezone.utc).isoformat()
             active_ids: set[str] = set()
             for station in latest_stations:
-                station_id = str(station.get("id") or "")
+                station_id = str(station.get("station_id") or station.get("id") or "")
                 if not station_id:
                     continue
                 active = get_active_scheduled_message(station_id, now)
@@ -750,7 +751,7 @@ async def receive_webhook(input_id: str, request: Request) -> dict[str, Any]:
     received_at = datetime.now(timezone.utc)
     played_at = item.played_at or received_at
     metadata = {
-        "id": source["id"], "name": source["name"],
+        "id": source["id"], "station_id": source.get("station_id") or source["id"], "name": source["name"],
         "shortcode": source.get("station_id") or source["id"],
         "input_type": "webhook", "online": True,
         "artist": item.artist.strip(), "title": item.title.strip(),
