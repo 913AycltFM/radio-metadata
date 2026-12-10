@@ -190,7 +190,7 @@ class InputCreate(BaseModel):
                 raise ValueError("Enter a valid MetaPub service ID from the Service Information (SI) document.")
             if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", self.station_id.strip()):
                 raise ValueError("Enter the destination station ID used by Radio Metadata outputs.")
-            if self.base_url is None or self.base_url.scheme != "https" or self.base_url.host not in {"radiodns.prss.org", "radiodnsstage.prss.org", "radiodnsdev.mgmt.prss.org"}:
+            if self.base_url is None or self.base_url.scheme != "https" or self.base_url.host not in {"contentdepot.prss.org"}:
                 raise ValueError("MetaPub URL must use an approved HTTPS RadioDNS PRSS host.")
             try:
                 ZoneInfo(self.metapub_timezone.strip())
@@ -690,7 +690,7 @@ def input_payload(
         "id": safe_id,
         "name": item.name.strip(),
         "input_type": item.input_type,
-        "base_url": (f"tcp://{item.tcp_host.strip()}:{item.tcp_port}" if item.input_type == "tcp" else item.file_path.strip() if item.input_type in {"file", "stationplaylist", "radiodj", "myriadocp"} else str(item.audio_url).rstrip("/") if item.input_type == "acrcloud" and item.audio_url else str(item.base_url).rstrip("/") if item.base_url else "https://radiodns.prss.org" if item.input_type == "nprmetapub" else ""),
+        "base_url": (f"tcp://{item.tcp_host.strip()}:{item.tcp_port}" if item.input_type == "tcp" else item.file_path.strip() if item.input_type in {"file", "stationplaylist", "radiodj", "myriadocp"} else str(item.audio_url).rstrip("/") if item.input_type == "acrcloud" and item.audio_url else str(item.base_url).rstrip("/") if item.base_url else "https://contentdepot.prss.org" if item.input_type == "nprmetapub" else ""),
         "station_shortcode": item.station_shortcode.strip(),
         "station_id": item.station_id.strip(),
         "webhook_secret_hash": webhook_secret_hash,
@@ -1271,7 +1271,7 @@ async def read_npr_metapub_input(client: httpx.AsyncClient, source: dict[str, An
         zone = ZoneInfo(timezone_name)
         now = datetime.now(timezone.utc)
         guide_date = now.astimezone(zone).strftime('%Y%m%d')
-        base_url = str(source.get('base_url') or 'https://radiodns.prss.org').rstrip('/')
+        base_url = str(source.get('base_url') or 'https://contentdepot.prss.org').rstrip('/')
         endpoint = f'{base_url}/radiodns/spi/3.1/id/{fqdn}/{service_id}/{guide_date}_PI.xml'
         response = await client.get(endpoint, headers={'Accept': 'application/xml', 'x-radiodnsspi-api-key': api_key})
         response.raise_for_status()
