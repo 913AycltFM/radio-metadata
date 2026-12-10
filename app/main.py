@@ -1924,10 +1924,10 @@ async def receive_megaseg_now_playing(input_id: str, request: Request) -> dict[s
                 return found
         return ""
 
-    artist = value("artist", "%artist")
-    title = value("title", "%title")
-    album = value("album", "%album")
-    now_playing = value("nowplaying", "now_playing", "%nowplaying")
+    artist = value("artist", "%artist", "%artist%")
+    title = value("title", "%title", "%title%")
+    album = value("album", "%album", "%album%")
+    now_playing = value("nowplaying", "now_playing", "%nowplaying", "%nowplaying%")
     if not title and now_playing:
         if " - " in now_playing:
             artist, title = (part.strip() for part in now_playing.split(" - ", 1))
@@ -1936,7 +1936,7 @@ async def receive_megaseg_now_playing(input_id: str, request: Request) -> dict[s
     if not title:
         raise HTTPException(status_code=422, detail="MegaSeg notification is missing title (%Title%)")
     duration = None
-    duration_raw = value("duration", "lengthseconds", "%lengthseconds", "seconds")
+    duration_raw = value("duration", "lengthseconds", "%lengthseconds", "%lengthseconds%", "seconds")
     if duration_raw:
         try:
             duration = int(float(duration_raw))
@@ -1961,8 +1961,8 @@ async def receive_megaseg_now_playing(input_id: str, request: Request) -> dict[s
         "asset_type": value("asset_type", "item_type")[:80],
         "dj": value("dj", "show", "show_name")[:200] or None,
         "listeners": listeners, "next_title": value("next_title", "nexttitle")[:500],
-        "record_id": value("recordid", "%recordid")[:300],
-        "notes": value("notes", "%notes")[:1000], "genre": value("genre", "%genre")[:120],
+        "record_id": value("recordid", "%recordid", "%recordid%")[:300],
+        "notes": value("notes", "%notes", "%notes%")[:1000], "genre": value("genre", "%genre", "%genre%")[:120],
         "received_at": received_at.isoformat(), "played_at": received_at.isoformat(),
     }
     changed = record_now_playing(metadata, metadata["received_at"])
