@@ -1321,7 +1321,7 @@ async def read_npr_metapub_input(client: httpx.AsyncClient, source: dict[str, An
         future_events.sort(key=lambda value: value[1])
         next_title = _spi_text(future_events[0][0], 'longName', 'mediumName', 'shortName') if future_events else ''
         program_id = str(programme.attrib.get('id') or programme.attrib.get('shortId') or '')
-        result.update({'online': True, 'title': title, 'artist': artist, 'album': '', 'art': artwork, 'duration': duration, 'asset_type': asset_type, 'dj': artist or None, 'program_name': programme_name, 'program_id': program_id, 'description': description, 'program_format': _spi_text(_spi_child(programme, 'genre')), 'next_title': next_title, 'is_live': str(programme.attrib.get('broadcast') or 'on-air').lower() == 'on-air', 'received_at': datetime.now(timezone.utc).isoformat(), 'program_start': programme_start.isoformat(), 'program_end': programme_end.isoformat()})
+        result.update({'online': True, 'title': title, 'artist': artist, 'album': '', 'art': artwork, 'duration': duration, 'asset_type': asset_type, 'dj': artist or None, 'program_name': programme_name, 'program_id': program_id, 'description': description, 'program_format': _spi_text(_spi_child(programme, 'genre')), 'next_title': next_title, 'received_at': datetime.now(timezone.utc).isoformat(), 'program_start': programme_start.isoformat(), 'program_end': programme_end.isoformat()})
         if record_history:
             result['metadata_changed'] = record_now_playing(result, result['received_at'])
     except (httpx.HTTPError, ValueError, TypeError, KeyError, ET.ParseError, ZoneInfoNotFoundError) as exc:
