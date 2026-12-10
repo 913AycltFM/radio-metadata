@@ -23,6 +23,7 @@ from app.database import (
     delete_input, get_song_history, initialize_database, list_inputs,
     record_now_playing, save_input, seed_inputs,
     delete_output, get_output, list_outputs, save_output,
+    get_output_logs, record_output_log,
 )
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -106,8 +107,9 @@ async def dispatch_metadata(metadata: dict[str, Any]) -> None:
     )
     for destination, result in zip(destinations, results):
         if isinstance(result, Exception):
-            logger.error("Output %s failed: %s", destination["name"], result)
-        elif result["success"]:
+            result = {"success": False, "status_code": None, "message": str(result)[:500]}
+        record_output_log(destination, metadata, result, datetime.now(timezone.utc).isoformat())
+        if result["success"]:
             logger.info("Output %s delivered metadata (HTTP %s)", destination["name"], result["status_code"])
         else:
             logger.warning("Output %s failed: %s", destination["name"], result["message"])
@@ -291,7 +293,17 @@ async def test_output(output_id: str) -> dict[str, Any]:
         "received_at": datetime.now(timezone.utc).isoformat(),
     }
     result = await deliver_output(destination, sample)
+    record_output_log(destination, sample, result, datetime.now(timezone.utc).isoformat())
     return {"output_id": output_id, **result}
+
+
+@app.get("/api/logs")
+async def output_logs(
+    limit: int = Query(default=100, ge=1, le=500),
+    output_id: str | None = Query(default=None, max_length=120),
+) -> dict[str, Any]:
+    entries = get_output_logs(limit=limit, output_id=output_id)
+    return {"count": len(entries), "logs": entries}
 
 
 @app.get("/api/stations")
