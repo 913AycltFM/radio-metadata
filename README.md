@@ -38,7 +38,7 @@ Playout and automation systems can provide metadata to either workflow. FM encod
 - Generic timed metadata override prototype for the current HTTP output path.
 - Initial metadata merge profiles, per-field source priorities, preview, and live dispatch integration.
 - Data Rules with persistence, API, baseline dashboard create/list/delete, deterministic transformations/filters, and live dispatch application.
-- Weekly Input Scheduling with IANA time zones, overnight windows, priority ordering, online-source failover, and live metadata source selection.
+- Weekly Input Scheduling with IANA time zones, overnight windows, included/excluded calendar dates, priority ordering, online-source failover, and live metadata source selection.
 - Terminal operation commands and a dashboard updater workflow.
 
 These are alpha capabilities. See the release plan for the verification still required before 1.0.0.
@@ -181,6 +181,7 @@ The SQLite database defaults to `data/radio-metadata.sqlite3` for development. S
 - [Feature-parity implementation roadmap](docs/FEATURE_PARITY_ROADMAP.md)
 - [RDS/RBDS support status](docs/RDS_RBDS_SUPPORT.md)
 - [HTTP webhook input integration](docs/WEBHOOK_INPUTS.md)
+- [Input Scheduling and date exceptions](docs/INPUT_SCHEDULING.md)
 
 ## Security
 
