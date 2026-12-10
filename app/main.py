@@ -30,7 +30,7 @@ from app.metadata.rules import apply_data_rules, RULE_FIELDS, RULE_ACTIONS
 from app.version import __version__
 
 from app.database import (
-    delete_input, get_song_history, clear_song_history, initialize_database, list_inputs, get_input,
+    delete_input, get_song_history, search_song_history, clear_song_history, initialize_database, list_inputs, get_input,
     record_now_playing, save_input, get_webhook_input,
     delete_output, get_output, list_outputs, save_output,
     get_output_logs, record_output_log, list_rds_profiles, get_rds_profile, save_rds_profile, delete_rds_profile,
@@ -2012,11 +2012,26 @@ async def get_stations(refresh: bool = False) -> dict[str, Any]:
 
 @app.get("/api/history")
 async def history(
-    limit: int = Query(default=50, ge=1, le=500),
+    limit: int = Query(default=50, ge=1, le=100),
     station_id: str | None = Query(default=None, max_length=120),
+    q: str = Query(default="", max_length=120),
+    offset: int = Query(default=0, ge=0, le=1000000),
 ) -> dict[str, Any]:
-    entries = get_song_history(limit=limit, station_id=station_id)
-    return {"count": len(entries), "history": entries}
+    entries, total = search_song_history(query=q, station_id=station_id, limit=limit, offset=offset)
+    return {"count": len(entries), "total": total, "limit": limit, "offset": offset, "query": q, "history": entries}
+
+
+@app.get("/api/public/history/{station_id}")
+async def public_song_history(
+    station_id: str,
+    q: str = Query(default="", max_length=120),
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0, le=1000000),
+) -> dict[str, Any]:
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", station_id):
+        raise HTTPException(status_code=400, detail="Invalid station ID.")
+    entries, total = search_song_history(query=q, station_id=station_id, limit=limit, offset=offset)
+    return {"station_id": station_id, "count": len(entries), "total": total, "limit": limit, "offset": offset, "query": q, "history": entries}
 
 
 @app.delete("/api/history")
