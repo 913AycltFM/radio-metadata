@@ -441,7 +441,7 @@ def save_application_settings(item: dict[str, Any]) -> dict[str, Any]:
                 setting_value=excluded.setting_value,
                 updated_at=CURRENT_TIMESTAMP
             """,
-            [(key, str(value)) for key, value in item.items()],
+            [(key, json.dumps(value) if isinstance(value, (list, dict)) else str(value)) for key, value in item.items()],
         )
     return get_application_settings()
 
