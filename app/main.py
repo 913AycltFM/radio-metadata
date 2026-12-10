@@ -21,6 +21,7 @@ from urllib.parse import urlsplit
 
 from app.outputs import DEFAULT_TEMPLATE, deliver_output
 from app.metadata.merge import merge_metadata, MERGE_FIELDS
+from app.metadata.rules import apply_data_rules, RULE_FIELDS, RULE_ACTIONS
 from app.version import __version__
 
 from app.database import (
@@ -31,6 +32,7 @@ from app.database import (
     list_scheduled_messages, get_scheduled_message, save_scheduled_message,
     delete_scheduled_message, get_active_scheduled_message,
     list_merge_profiles, get_merge_profile, save_merge_profile,
+    list_data_rules, get_data_rule, save_data_rule, delete_data_rule,
 )
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -164,6 +166,45 @@ class MergeProfile(BaseModel):
         return value
 
 
+class DataRule(BaseModel):
+    station_id: str = Field(default="*", min_length=1, max_length=120)
+    name: str = Field(min_length=1, max_length=100)
+    field: str
+    action: str
+    find_text: str = Field(default="", max_length=500)
+    replace_text: str = Field(default="", max_length=500)
+    value: str = Field(default="", max_length=1000)
+    max_length: int = Field(default=0, ge=0, le=1000)
+    priority: int = Field(default=100, ge=0, le=10000)
+    enabled: bool = True
+
+    @field_validator("station_id")
+    @classmethod
+    def validate_rule_station(cls, value: str) -> str:
+        if value != "*" and not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", value):
+            raise ValueError("Station ID may contain only letters, numbers, dots, underscores, and hyphens.")
+        return value
+
+    @field_validator("field")
+    @classmethod
+    def validate_rule_field(cls, value: str) -> str:
+        if value not in RULE_FIELDS:
+            raise ValueError("Unsupported metadata field.")
+        return value
+
+    @field_validator("action")
+    @classmethod
+    def validate_rule_action(cls, value: str) -> str:
+        if value not in RULE_ACTIONS:
+            raise ValueError("Unsupported data rule action.")
+        return value
+
+
+class DataRulePreview(BaseModel):
+    station_id: str = "preview"
+    metadata: dict[str, Any]
+
+
 class OutputCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     method: Literal["GET", "POST"] = "POST"
@@ -221,6 +262,12 @@ async def dispatch_metadata(metadata: dict[str, Any]) -> None:
             "scheduled_message_id": active["id"],
             "scheduled_message_name": active["name"],
         }
+    metadata, accepted, applied_rules = apply_data_rules(metadata, list_data_rules(str(metadata.get("id") or "*")), str(metadata.get("id") or "*"))
+    if not accepted:
+        logger.info("Metadata filtered by data rule(s): %s", ", ".join(applied_rules))
+        return
+    if applied_rules:
+        metadata["applied_rule_ids"] = applied_rules
     destinations = [item for item in list_outputs() if item["enabled"]]
     if not destinations:
         return
@@ -505,6 +552,40 @@ async def preview_station_merge(station_id: str) -> dict[str, Any]:
     return {"station_id": station_id, "merged": merge_metadata(
         sources, profile["priorities"], profile["fallback"]
     ), "source_count": len(sources), "preview_only": True}
+
+
+@app.get("/api/rules")
+async def data_rules(station_id: str | None = None) -> dict[str, Any]:
+    rules = list_data_rules(station_id)
+    return {"count": len(rules), "rules": rules, "fields": list(RULE_FIELDS), "actions": list(RULE_ACTIONS)}
+
+
+@app.post("/api/rules")
+async def create_data_rule(item: DataRule) -> dict[str, Any]:
+    payload = item.model_dump()
+    payload["id"] = str(uuid4())
+    return {"rule": save_data_rule(payload)}
+
+
+@app.put("/api/rules/{rule_id}")
+async def update_data_rule(rule_id: str, item: DataRule) -> dict[str, Any]:
+    if not get_data_rule(rule_id):
+        raise HTTPException(status_code=404, detail="Data rule not found")
+    return {"rule": save_data_rule({**item.model_dump(), "id": rule_id})}
+
+
+@app.delete("/api/rules/{rule_id}")
+async def remove_data_rule(rule_id: str) -> Response:
+    if not delete_data_rule(rule_id):
+        raise HTTPException(status_code=404, detail="Data rule not found")
+    return Response(status_code=204)
+
+
+@app.post("/api/rules/preview")
+async def preview_data_rules(item: DataRulePreview) -> dict[str, Any]:
+    rules = list_data_rules(item.station_id)
+    transformed, accepted, applied = apply_data_rules(item.metadata, rules, item.station_id)
+    return {"metadata": transformed, "accepted": accepted, "applied_rule_ids": applied, "preview_only": True}
 
 
 @app.get("/api/rds")
