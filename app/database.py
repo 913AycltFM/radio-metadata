@@ -262,6 +262,26 @@ def initialize_database() -> None:
             "ON scheduled_messages(enabled, starts_at, ends_at)"
         )
 
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS live_overrides (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                station_id TEXT NOT NULL UNIQUE,
+                artist TEXT NOT NULL DEFAULT '',
+                title TEXT NOT NULL,
+                album TEXT NOT NULL DEFAULT '',
+                artwork_url TEXT NOT NULL DEFAULT '',
+                expires_at TEXT,
+                enabled INTEGER NOT NULL DEFAULT 1,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_live_overrides_enabled "
+            "ON live_overrides(enabled, station_id, expires_at)"
+        )
+
 
 
 def get_application_settings() -> dict[str, Any]:
@@ -580,6 +600,59 @@ def get_active_scheduled_message(station_id: str, now: str) -> dict[str, Any] | 
             LIMIT 1
         """, (station_id, now, now, station_id)).fetchone()
     return {**dict(row), "enabled": bool(row["enabled"])} if row else None
+
+
+def list_live_overrides() -> list[dict[str, Any]]:
+    with db_connection() as connection:
+        rows = connection.execute(
+            "SELECT * FROM live_overrides ORDER BY station_id COLLATE NOCASE"
+        ).fetchall()
+    return [{**dict(row), "enabled": bool(row["enabled"])} for row in rows]
+
+
+def get_live_override(override_id: str) -> dict[str, Any] | None:
+    with db_connection() as connection:
+        row = connection.execute(
+            "SELECT * FROM live_overrides WHERE id = ?", (override_id,)
+        ).fetchone()
+    return {**dict(row), "enabled": bool(row["enabled"])} if row else None
+
+
+def save_live_override(item: dict[str, Any]) -> dict[str, Any]:
+    with db_connection() as connection:
+        connection.execute("""
+            INSERT INTO live_overrides
+                (id, name, station_id, artist, title, album, artwork_url, expires_at, enabled)
+            VALUES
+                (:id, :name, :station_id, :artist, :title, :album, :artwork_url, :expires_at, :enabled)
+            ON CONFLICT(station_id) DO UPDATE SET
+                id=excluded.id, name=excluded.name, artist=excluded.artist,
+                title=excluded.title, album=excluded.album, artwork_url=excluded.artwork_url,
+                expires_at=excluded.expires_at, enabled=excluded.enabled,
+                updated_at=CURRENT_TIMESTAMP
+        """, {**item, "enabled": int(bool(item["enabled"]))})
+    return get_live_override(item["id"]) or item
+
+
+def delete_live_override(override_id: str) -> bool:
+    with db_connection() as connection:
+        cursor = connection.execute(
+            "DELETE FROM live_overrides WHERE id = ?", (override_id,)
+        )
+    return cursor.rowcount > 0
+
+
+def get_active_live_override(station_id: str, now: str) -> dict[str, Any] | None:
+    with db_connection() as connection:
+        row = connection.execute("""
+            SELECT * FROM live_overrides
+            WHERE enabled = 1 AND station_id IN (?, '*')
+              AND (expires_at IS NULL OR expires_at = '' OR expires_at > ?)
+            ORDER BY CASE WHEN station_id = ? THEN 0 ELSE 1 END
+            LIMIT 1
+        """, (station_id, now, station_id)).fetchone()
+    return {**dict(row), "enabled": bool(row["enabled"])} if row else None
+
 
 
 def list_merge_profiles() -> list[dict[str, Any]]:
