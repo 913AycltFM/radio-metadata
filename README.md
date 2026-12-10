@@ -157,6 +157,10 @@ Run tests:
 python -m unittest discover -s tests -v
 ```
 
+## Feature-parity roadmap
+
+See [the complete MetaRadio-style feature-parity implementation plan](docs/FEATURE_PARITY_ROADMAP.md) for the full scope, current implementation status, and delivery order. The first independently tested metadata merge engine is present, but it is not yet wired into station configuration, dashboard controls, or live dispatch.
+
 ## Roadmap
 
 Next modules include UECP frame encoding and RDS message builders, live encoder configuration and dispatch, capability discovery, StationPlaylist integration, metadata merge and source priority, data transformations, input scheduling, artwork management, and live overrides. Current RDS/RBDS status and the implementation plan are documented in [docs/RDS_RBDS_SUPPORT.md](docs/RDS_RBDS_SUPPORT.md).
