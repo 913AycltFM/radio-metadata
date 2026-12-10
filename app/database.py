@@ -60,13 +60,20 @@ def initialize_database() -> None:
                 name TEXT NOT NULL,
                 input_type TEXT NOT NULL,
                 base_url TEXT NOT NULL,
-                station_shortcode TEXT NOT NULL,
+                station_shortcode TEXT NOT NULL DEFAULT '',
+                station_id TEXT NOT NULL DEFAULT '',
+                webhook_secret_hash TEXT,
                 enabled INTEGER NOT NULL DEFAULT 1,
                 poll_interval_seconds INTEGER NOT NULL DEFAULT 15,
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             )
         """)
+        input_columns = {row["name"] for row in connection.execute("PRAGMA table_info(inputs)").fetchall()}
+        if "station_id" not in input_columns:
+            connection.execute("ALTER TABLE inputs ADD COLUMN station_id TEXT NOT NULL DEFAULT ''")
+        if "webhook_secret_hash" not in input_columns:
+            connection.execute("ALTER TABLE inputs ADD COLUMN webhook_secret_hash TEXT")
         connection.execute(
             "CREATE INDEX IF NOT EXISTS idx_inputs_enabled ON inputs(enabled)"
         )
@@ -206,7 +213,7 @@ def initialize_database() -> None:
 def list_inputs() -> list[dict[str, Any]]:
     with db_connection() as connection:
         rows = connection.execute(
-            "SELECT id, name, input_type, base_url, station_shortcode, enabled, "
+            "SELECT id, name, input_type, base_url, station_shortcode, station_id, enabled, "
             "poll_interval_seconds, created_at, updated_at FROM inputs ORDER BY name COLLATE NOCASE"
         ).fetchall()
     return [{**dict(row), "enabled": bool(row["enabled"])} for row in rows]
@@ -215,8 +222,18 @@ def list_inputs() -> list[dict[str, Any]]:
 def get_input(input_id: str) -> dict[str, Any] | None:
     with db_connection() as connection:
         row = connection.execute(
-            "SELECT id, name, input_type, base_url, station_shortcode, enabled, "
+            "SELECT id, name, input_type, base_url, station_shortcode, station_id, enabled, "
             "poll_interval_seconds, created_at, updated_at FROM inputs WHERE id = ?",
+            (input_id,),
+        ).fetchone()
+    return {**dict(row), "enabled": bool(row["enabled"])} if row else None
+
+
+def get_webhook_input(input_id: str) -> dict[str, Any] | None:
+    with db_connection() as connection:
+        row = connection.execute(
+            "SELECT id, name, input_type, station_id, webhook_secret_hash, enabled "
+            "FROM inputs WHERE id = ? AND input_type = 'webhook'",
             (input_id,),
         ).fetchone()
     return {**dict(row), "enabled": bool(row["enabled"])} if row else None
@@ -225,17 +242,19 @@ def get_input(input_id: str) -> dict[str, Any] | None:
 def save_input(item: dict[str, Any]) -> dict[str, Any]:
     with db_connection() as connection:
         connection.execute("""
-            INSERT INTO inputs (id, name, input_type, base_url, station_shortcode, enabled, poll_interval_seconds)
-            VALUES (:id, :name, :input_type, :base_url, :station_shortcode, :enabled, :poll_interval_seconds)
+            INSERT INTO inputs (id, name, input_type, base_url, station_shortcode, station_id, webhook_secret_hash, enabled, poll_interval_seconds)
+            VALUES (:id, :name, :input_type, :base_url, :station_shortcode, :station_id, :webhook_secret_hash, :enabled, :poll_interval_seconds)
             ON CONFLICT(id) DO UPDATE SET
                 name=excluded.name,
                 input_type=excluded.input_type,
                 base_url=excluded.base_url,
                 station_shortcode=excluded.station_shortcode,
+                station_id=excluded.station_id,
+                webhook_secret_hash=COALESCE(excluded.webhook_secret_hash, inputs.webhook_secret_hash),
                 enabled=excluded.enabled,
                 poll_interval_seconds=excluded.poll_interval_seconds,
                 updated_at=CURRENT_TIMESTAMP
-        """, {**item, "enabled": int(bool(item["enabled"]))})
+        """, {**item, "station_id": item.get("station_id", ""), "webhook_secret_hash": item.get("webhook_secret_hash"), "enabled": int(bool(item["enabled"]))})
     return get_input(item["id"]) or item
 
 
