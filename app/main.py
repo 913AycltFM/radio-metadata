@@ -729,7 +729,7 @@ def input_payload(
         "id": safe_id,
         "name": item.name.strip(),
         "input_type": item.input_type,
-        "base_url": (f"tcp://{item.tcp_host.strip()}:{item.tcp_port}" if item.input_type == "tcp" else item.file_path.strip() if item.input_type in {"file", "stationplaylist", "radiodj", "myriadocp", "omniplayer", "otsav"} else str(item.audio_url).rstrip("/") if item.input_type == "acrcloud" and item.audio_url else str(item.base_url).rstrip("/") if item.base_url else "https://contentdepot.prss.org" if item.input_type == "nprmetapub" else "https://api.openweathermap.org/data/2.5/weather" if item.input_type == "openweather" else ""),
+        "base_url": (f"tcp://{item.tcp_host.strip()}:{item.tcp_port}" if item.input_type == "tcp" else item.file_path.strip() if item.input_type in {"file", "stationplaylist", "radiodj", "myriadocp", "omniplayer"} else item.otsav_path.strip() if item.input_type == "otsav" else str(item.audio_url).rstrip("/") if item.input_type == "acrcloud" and item.audio_url else str(item.base_url).rstrip("/") if item.base_url else "https://contentdepot.prss.org" if item.input_type == "nprmetapub" else "https://api.openweathermap.org/data/2.5/weather" if item.input_type == "openweather" else ""),
         "station_shortcode": item.station_shortcode.strip(),
         "station_id": item.station_id.strip(),
         "webhook_secret_hash": webhook_secret_hash,
@@ -1496,7 +1496,7 @@ async def read_otsav_input(source: dict[str, Any], *, record_history: bool = Tru
                 raw = handle.read(tail_size)
             decoded = raw.decode("utf-8-sig")
             if size > tail_size:
-                first_newline = decoded.find("\\n")
+                first_newline = decoded.find("\n")
                 decoded = decoded[first_newline + 1:] if first_newline >= 0 else decoded
             return decoded
         content = await asyncio.to_thread(read_tail)
@@ -1509,7 +1509,7 @@ async def read_otsav_input(source: dict[str, Any], *, record_history: bool = Tru
             if not rows:
                 raise ValueError("OtsAV CSV play log contains no records.")
             if has_header:
-                header = [cell.strip().lstrip("\\ufeff") for cell in rows[0]]
+                header = [cell.strip().lstrip("\ufeff") for cell in rows[0]]
                 if not header:
                     raise ValueError("OtsAV CSV header is empty.")
                 indexes = {name.casefold(): index for index, name in enumerate(header)}
@@ -1634,7 +1634,7 @@ async def poll_sources(due_only: bool = False) -> list[dict[str, Any]]:
     global latest_stations, last_polled
     async with poll_lock:
         all_enabled_inputs = [item for item in list_inputs() if item["enabled"]]
-        sources = [item for item in all_enabled_inputs if item["input_type"] in {"azuracast", "http", "rss", "tcp", "file", "stationplaylist", "myriadocp", "omniplayer", "icecast", "radiodj", "nprcomposer", "nprmetapub", "openweather"}]
+        sources = [item for item in all_enabled_inputs if item["input_type"] in {"azuracast", "http", "rss", "tcp", "file", "stationplaylist", "myriadocp", "omniplayer", "icecast", "radiodj", "nprcomposer", "nprmetapub", "openweather", "otsav"}]
         active_ids = {item["id"] for item in all_enabled_inputs}
         latest_by_id = {item["id"]: item for item in latest_stations if item["id"] in active_ids}
         now = asyncio.get_running_loop().time()
