@@ -91,6 +91,27 @@ class ApplicationSettingsUpdate(BaseModel):
         return value
 
 
+class LetsEncryptRequest(BaseModel):
+    domain: str = Field(min_length=4, max_length=253)
+    email: str = Field(min_length=6, max_length=254)
+
+    @field_validator("domain")
+    @classmethod
+    def validate_domain(cls, value: str) -> str:
+        value = value.strip().lower().rstrip(".")
+        if not re.fullmatch(r"(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}", value):
+            raise ValueError("Enter a valid public domain name, such as metadata.example.com.")
+        return value
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, value: str) -> str:
+        value = value.strip()
+        if not re.fullmatch(r"[^\\s@]+@[^\\s@]+\\.[^\\s@]+", value):
+            raise ValueError("Enter a valid email address.")
+        return value
+
+
 class InputCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file"] = "azuracast"
@@ -1067,6 +1088,49 @@ async def update_application_settings(item: ApplicationSettingsUpdate) -> dict[s
         raise HTTPException(status_code=400, detail="No settings were provided.")
     settings = save_application_settings(payload)
     return {"settings": settings, "message": "Application settings saved."}
+
+
+HTTPS_HELPER = Path(os.getenv("RADIO_METADATA_HTTPS_HELPER", "/usr/local/sbin/radio-metadata-https"))
+
+
+@app.get("/api/settings/https/status")
+async def https_status(domain: str = Query(min_length=4, max_length=253)) -> dict[str, Any]:
+    normalized = LetsEncryptRequest(domain=domain, email="admin@example.com").domain
+    if not HTTPS_HELPER.is_file():
+        return {"available": False, "configured": False, "message": "HTTPS management helper is not installed. Run the latest installer to enable this feature."}
+    try:
+        result = subprocess.run(
+            ["sudo", "-n", str(HTTPS_HELPER), "status", normalized],
+            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=15, check=False,
+        )
+        if result.returncode != 0:
+            return {"available": True, "configured": False, "message": (result.stderr or result.stdout or "Unable to read certificate status.").strip()[-500:]}
+        data = json.loads(result.stdout)
+        return {"available": True, **data}
+    except (OSError, subprocess.SubprocessError, ValueError) as exc:
+        return {"available": True, "configured": False, "message": f"Unable to read HTTPS status: {exc}"}
+
+
+@app.post("/api/settings/https/enable")
+async def enable_https(item: LetsEncryptRequest) -> dict[str, Any]:
+    if not HTTPS_HELPER.is_file():
+        raise HTTPException(status_code=503, detail="HTTPS management helper is not installed. Run the latest installer to enable this feature.")
+    try:
+        result = subprocess.run(
+            ["sudo", "-n", str(HTTPS_HELPER), "enable", item.domain, item.email],
+            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=300, check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise HTTPException(status_code=504, detail="Let's Encrypt setup timed out. Check the server logs and certificate status before retrying.") from exc
+    except OSError as exc:
+        raise HTTPException(status_code=503, detail=f"Unable to start HTTPS setup: {exc}") from exc
+    try:
+        data = json.loads(result.stdout or "{}")
+    except ValueError:
+        data = {"message": (result.stderr or result.stdout or "HTTPS setup failed.").strip()[-1000:]}
+    if result.returncode != 0 or not data.get("success"):
+        raise HTTPException(status_code=400, detail=data.get("message", "Let's Encrypt could not issue the certificate."))
+    return data
 
 
 @app.get("/api/update")

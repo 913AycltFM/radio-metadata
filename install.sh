@@ -187,6 +187,141 @@ chmod 750 /usr/local/sbin/radio-metadata-update
 printf '%s\n' 'radiometa ALL=(root) NOPASSWD: /usr/local/sbin/radio-metadata-update' >/etc/sudoers.d/radio-metadata-update
 chmod 440 /etc/sudoers.d/radio-metadata-update
 visudo -cf /etc/sudoers.d/radio-metadata-update
+# Install the restricted Let's Encrypt manager used by the Settings page.
+cat >/usr/local/sbin/radio-metadata-https <<'HTTPS_HELPER'
+#!/usr/bin/env python3
+import json
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+from pathlib import Path
+
+APP_DIR = Path("/opt/radio-metadata")
+NGINX_SITE = Path("/etc/nginx/sites-available/radio-metadata")
+NGINX_ENABLED = Path("/etc/nginx/sites-enabled/radio-metadata")
+DOMAIN_RE = re.compile(r"(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}")
+EMAIL_RE = re.compile(r"[^\\s@]+@[^\\s@]+\\.[^\\s@]+")
+def emit(ok, message, **extra):
+    print(json.dumps({"success": ok, "message": message, **extra}))
+def run(args, timeout=180):
+    return subprocess.run(args, capture_output=True, text=True, timeout=timeout, check=False)
+def valid_domain(value):
+    return bool(DOMAIN_RE.fullmatch(value)) and not value.endswith(".")
+def main():
+    if os.geteuid() != 0:
+        emit(False, "This HTTPS helper must run as root.")
+        return 1
+    if len(sys.argv) < 3:
+        emit(False, "Usage: radio-metadata-https enable DOMAIN EMAIL | status DOMAIN")
+        return 2
+    action, domain = sys.argv[1], sys.argv[2].strip().lower().rstrip(".")
+    if not valid_domain(domain):
+        emit(False, "Enter a valid public domain name.")
+        return 2
+    if action == "status":
+        cert = Path("/etc/letsencrypt/live") / domain / "fullchain.pem"
+        if not cert.is_file():
+            emit(True, "No certificate has been issued for this domain yet.", configured=False, domain=domain)
+            return 0
+        result = run(["certbot", "certificates", "--cert-name", domain], timeout=20)
+        output = result.stdout + result.stderr
+        expiry = next((line.strip() for line in output.splitlines() if "Expiry Date:" in line), "")
+        timer = run(["systemctl", "is-active", "certbot.timer"], timeout=10)
+        emit(True, "Certificate found." if result.returncode == 0 else "Certificate files found.", configured=True, domain=domain, expiry=expiry, renewal_timer=timer.stdout.strip() or "unknown")
+        return 0
+    if action != "enable" or len(sys.argv) != 4:
+        emit(False, "Unsupported HTTPS operation.")
+        return 2
+    email = sys.argv[3].strip()
+    if len(email) > 254 or not EMAIL_RE.fullmatch(email):
+        emit(False, "Enter a valid email address.")
+        return 2
+    try:
+        socket.getaddrinfo(domain, 80, type=socket.SOCK_STREAM)
+    except socket.gaierror:
+        emit(False, "The domain does not resolve in public DNS yet. Point its A/AAAA record to this server and try again.")
+        return 1
+    if not shutil.which("apt-get"):
+        emit(False, "Automatic dependency installation currently supports Ubuntu/Debian with apt-get.")
+        return 1
+    deps = run(["apt-get", "update"], timeout=180)
+    if deps.returncode:
+        emit(False, "Could not update package lists. Check apt and server connectivity.")
+        return 1
+    deps = run(["apt-get", "install", "-y", "nginx", "certbot", "python3-certbot-nginx"], timeout=240)
+    if deps.returncode:
+        emit(False, "Could not install Nginx and Certbot. Check the server package manager.")
+        return 1
+    env_file = APP_DIR / ".env"
+    port = "8000"
+    if env_file.is_file():
+        for line in env_file.read_text().splitlines():
+            if line.startswith("APP_PORT="):
+                candidate = line.split("=", 1)[1].strip()
+                if candidate.isdigit() and 1 <= int(candidate) <= 65535:
+                    port = candidate
+    if env_file.is_file():
+        lines = [line for line in env_file.read_text().splitlines() if not line.startswith("APP_HOST=")]
+        lines.append("APP_HOST=127.0.0.1")
+        env_file.write_text("\\n".join(lines) + "\\n")
+    config = f"""server {{
+    listen 80;
+    listen [::]:80;
+    server_name {domain};
+    client_max_body_size 1m;
+    location / {{
+        proxy_pass http://127.0.0.1:{port};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+    }}
+}}
+"""
+    NGINX_SITE.write_text(config)
+    NGINX_ENABLED.parent.mkdir(parents=True, exist_ok=True)
+    if NGINX_ENABLED.is_symlink() or NGINX_ENABLED.exists():
+        NGINX_ENABLED.unlink()
+    NGINX_ENABLED.symlink_to(NGINX_SITE)
+    test = run(["nginx", "-t"], timeout=20)
+    if test.returncode:
+        emit(False, "Nginx configuration test failed. Existing site files were not removed.")
+        return 1
+    run(["systemctl", "enable", "--now", "nginx"], timeout=30)
+    run(["systemctl", "restart", "radio-metadata"], timeout=30)
+    issue = run(["certbot", "--nginx", "--non-interactive", "--agree-tos", "--redirect", "--email", email, "-d", domain], timeout=240)
+    if issue.returncode:
+        emit(False, "Certificate issuance failed. Confirm DNS points to this server and inbound ports 80 and 443 are reachable; if using a DNS proxy, temporarily set the record to DNS-only.")
+        return 1
+    run(["systemctl", "enable", "--now", "certbot.timer"], timeout=20)
+    hook = Path("/etc/letsencrypt/renewal-hooks/deploy/reload-nginx")
+    hook.parent.mkdir(parents=True, exist_ok=True)
+    hook.write_text("#!/bin/sh\\nsystemctl reload nginx\\n")
+    hook.chmod(0o755)
+    emit(True, "HTTPS is enabled and automatic certificate renewal is configured.", configured=True, domain=domain, url="https://" + domain)
+    return 0
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except subprocess.TimeoutExpired:
+        emit(False, "A server command timed out. Check system logs and retry.")
+        sys.exit(1)
+    except Exception as exc:
+        emit(False, "HTTPS setup failed: " + str(exc)[:400])
+        sys.exit(1)
+HTTPS_HELPER
+chown root:root /usr/local/sbin/radio-metadata-https
+chmod 750 /usr/local/sbin/radio-metadata-https
+printf '%s\\n' 'radiometa ALL=(root) NOPASSWD: /usr/local/sbin/radio-metadata-https *' >/etc/sudoers.d/radio-metadata-https
+chmod 440 /etc/sudoers.d/radio-metadata-https
+visudo -cf /etc/sudoers.d/radio-metadata-https
+
 chown "${APP_USER}:${APP_USER}" /var/lib/radio-metadata
 chmod 750 /var/lib/radio-metadata
 

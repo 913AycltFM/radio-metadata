@@ -189,3 +189,16 @@ The dashboard and configuration API do not yet include user authentication. Do n
 ## Sign-in and first-run setup
 
 On first launch, open the application URL. Radio MetaData displays a one-time administrator setup page. Create the administrator username and a strong password (at least 12 characters). After setup, the dashboard and management API require a signed-in administrator session. Sessions use an HTTP-only, SameSite cookie and expire after 12 hours. Passwords are stored as salted PBKDF2-HMAC-SHA256 hashes. Incoming webhook endpoints remain accessible for configured integrations. Serve the application over HTTPS in production. The automated test workflow sets `RADIO_METADATA_TESTING=1` to exercise API tests without interactive sign-in; do not set this variable on a production server.
+
+
+## Managing HTTPS from Settings
+
+On Ubuntu/Debian installations, the **Settings → Let's Encrypt SSL** panel can request a free TLS certificate after the latest installer has been run. Enter the public domain name and a valid email address. The installer installs a root-owned HTTPS helper and grants the application account permission to run only that helper; the dashboard does not receive unrestricted root access.
+
+Before enabling HTTPS:
+- Create an A/AAAA DNS record pointing the chosen domain to this server.
+- Allow inbound TCP ports 80 and 443 through the server firewall and cloud firewall.
+- If a DNS proxy is enabled (for example, Cloudflare), temporarily use DNS-only mode while Let's Encrypt performs HTTP validation.
+- The feature currently supports Ubuntu/Debian systems using apt, Nginx, and Certbot.
+
+Certificate renewal is handled by the Certbot systemd timer. The Settings panel can display the certificate's expiry and renewal-timer status. Enabling HTTPS changes the app listener to localhost behind Nginx. Do not run the setup against a domain already serving another website on the same Nginx virtual host.
