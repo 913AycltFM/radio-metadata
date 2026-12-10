@@ -494,11 +494,8 @@ class OutputCreate(BaseModel):
                 raise ValueError("HTTP and streaming-server URLs must be absolute HTTP or HTTPS URLs.")
             if parsed.username or parsed.password or parsed.query or parsed.fragment:
                 raise ValueError("Server URL must not contain credentials, query parameters, or a fragment.")
-            if self.transport == "icecast":
-                if not self.mount.strip().startswith("/") or not self.server_password:
-                    raise ValueError("Icecast requires a mountpoint beginning with / and a password.")
-            if self.transport == "shoutcast" and not self.server_password:
-                raise ValueError("SHOUTcast requires the DNAS admin password.")
+            if self.transport == "icecast" and not self.mount.strip().startswith("/"):
+                raise ValueError("Icecast mountpoint must begin with /.")
         elif not self.host.strip() or self.port is None:
             raise ValueError("TCP and UDP outputs require a host and port.")
         return self
@@ -1604,6 +1601,8 @@ async def outputs() -> dict[str, Any]:
 
 @app.post("/api/outputs", status_code=201)
 async def create_output(item: OutputCreate) -> dict[str, Any]:
+    if item.transport in {"icecast", "shoutcast"} and not item.server_password:
+        raise HTTPException(status_code=422, detail="A streaming-server password is required.")
     payload = output_payload(item)
     if any(existing["id"] == payload["id"] for existing in list_outputs()):
         payload["id"] = f"{payload['id']}-{uuid4().hex[:6]}"
@@ -1621,6 +1620,8 @@ async def update_output(output_id: str, item: OutputCreate) -> dict[str, Any]:
     existing = get_output(output_id) or {}
     if not payload.get("server_password"):
         payload["server_password"] = existing.get("server_password", "")
+    if item.transport in {"icecast", "shoutcast"} and not payload.get("server_password"):
+        raise HTTPException(status_code=422, detail="A streaming-server password is required.")
     saved = save_output(payload)
     saved.pop("server_password", None)
     saved["password_configured"] = bool(payload.get("server_password"))
