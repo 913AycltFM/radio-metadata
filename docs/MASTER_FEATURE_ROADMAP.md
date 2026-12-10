@@ -53,7 +53,7 @@ The following baseline is based on the code and documentation in the repository 
 
 - Normalize common fields: artist, title, album, duration, artwork, station, show/program, DJ, track ID, asset type, start/end time, source, and provenance.
 - Improve merge profiles with field-level source priorities, fallback rules, source health, conflict visibility, and deterministic behavior.
-- Expand Data Rules: ordered mapping, cleanup, substitutions, truncation, Unicode/ASCII conversion, conditions, allow/deny filters, asset-type rules, duration thresholds, and preview/test fixtures.
+- Expand Data Rules: ordered mapping, cleanup, substitutions, truncation, Unicode/ASCII conversion, conditions, allow/deny filters, asset-type rules, duration thresholds, and preview/test fixtures. Minimum-duration filtering and asset-type allow-lists are now implemented in the core rule engine and dashboard.
 - Complete message scheduling with recurrence, date exceptions, time zones, priorities, expiry, manual start/stop, and restoration.
 - Complete input scheduling with calendar exceptions, health-aware failover, transition history, and deterministic recovery.
 - Add per-station metadata snapshots and delivery status.
