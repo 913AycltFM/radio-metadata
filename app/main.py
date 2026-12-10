@@ -1735,9 +1735,74 @@ async def preview_data_rules(item: DataRulePreview) -> dict[str, Any]:
 
 
 @app.get("/api/artwork")
-async def artwork_library() -> dict[str, Any]:
+async def artwork_library(
+    q: str = Query(default="", max_length=200),
+    station_id: str | None = Query(default=None, max_length=120),
+    enabled: bool | None = None,
+) -> dict[str, Any]:
     entries = list_artwork_entries()
+    if q.strip():
+        needle = q.casefold().strip()
+        entries = [entry for entry in entries if needle in " ".join(str(entry.get(key) or "") for key in ("name", "artist_match", "album_match", "station_id")).casefold()]
+    if station_id:
+        entries = [entry for entry in entries if entry.get("station_id") in {station_id, "*"}]
+    if enabled is not None:
+        entries = [entry for entry in entries if bool(entry.get("enabled")) is enabled]
     return {"count": len(entries), "entries": entries}
+
+
+def _artwork_match_key(entry: dict[str, Any]) -> tuple[str, str, str, str]:
+    def normalize(value: Any) -> str:
+        return re.sub(r"[^a-z0-9]+", "", str(value or "").casefold())
+    return (
+        str(entry.get("station_id") or "*"),
+        str(entry.get("match_type") or "exact"),
+        normalize(entry.get("artist_match")),
+        normalize(entry.get("album_match")),
+    )
+
+
+@app.get("/api/artwork/duplicates")
+async def artwork_duplicates() -> dict[str, Any]:
+    grouped: dict[tuple[str, str, str, str], list[dict[str, Any]]] = {}
+    for entry in list_artwork_entries():
+        grouped.setdefault(_artwork_match_key(entry), []).append(entry)
+    duplicates = [
+        {"match": {"station_id": key[0], "match_type": key[1], "artist_match": key[2], "album_match": key[3]}, "entries": values}
+        for key, values in grouped.items() if len(values) > 1
+    ]
+    return {"count": len(duplicates), "groups": duplicates}
+
+
+@app.get("/api/artwork/export")
+async def export_artwork_library() -> dict[str, Any]:
+    return {"format": "radio-metadata-artwork-library", "version": 1, "entries": list_artwork_entries()}
+
+
+@app.post("/api/artwork/import")
+async def import_artwork_library(request: Request) -> dict[str, Any]:
+    try:
+        payload = await request.json()
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail="Import must be valid JSON.") from exc
+    raw_entries = payload.get("entries") if isinstance(payload, dict) else None
+    if not isinstance(raw_entries, list) or len(raw_entries) > 500:
+        raise HTTPException(status_code=422, detail="Import must contain an entries array with no more than 500 items.")
+    created, skipped, errors = 0, 0, []
+    for index, raw in enumerate(raw_entries):
+        try:
+            item = ArtworkEntry.model_validate(raw)
+            data = item.model_dump()
+            entry_id = re.sub(r"[^a-z0-9]+", "-", item.name.lower()).strip("-") or str(uuid4())
+            if get_artwork_entry(entry_id):
+                skipped += 1
+                continue
+            data["id"] = entry_id
+            save_artwork_entry(data)
+            created += 1
+        except Exception as exc:
+            errors.append({"index": index, "error": str(exc)})
+    return {"created": created, "skipped": skipped, "errors": errors, "total": len(raw_entries)}
 
 
 def _uploaded_artwork_path(filename: str) -> Path:
