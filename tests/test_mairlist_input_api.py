@@ -51,6 +51,21 @@ class MAirListInputApiTests(unittest.TestCase):
             )
         self.assertEqual(response.status_code, 200, response.text)
 
+
+    def test_accepts_multipart_form_data(self):
+        with patch("app.main.get_mairlist_input", return_value=self.source), patch(
+            "app.main.record_now_playing", return_value=False
+        ):
+            response = self.client.post(
+                "/api/mairlist/mairlist-main?token=ml-secret",
+                files={
+                    "artist": (None, "Multipart Artist"),
+                    "title": (None, "Multipart Song"),
+                    "album": (None, "Multipart Album"),
+                },
+            )
+        self.assertEqual(response.status_code, 200, response.text)
+
     def test_accepts_json_and_bearer_token(self):
         with patch("app.main.get_mairlist_input", return_value=self.source), patch(
             "app.main.record_now_playing", return_value=False
