@@ -159,6 +159,7 @@ The SQLite database defaults to `data/radio-metadata.sqlite3` for development. S
 - [1.0.0 Release Plan](docs/RELEASE_1.0.0.md)
 - [Feature-parity implementation roadmap](docs/FEATURE_PARITY_ROADMAP.md)
 - [RDS/RBDS support status](docs/RDS_RBDS_SUPPORT.md)
+- [HTTP webhook input integration](docs/WEBHOOK_INPUTS.md)
 
 ## Security
 
