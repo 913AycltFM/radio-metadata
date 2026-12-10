@@ -85,6 +85,18 @@ class DataRulesApiTests(unittest.TestCase):
         self.assertEqual(preview.status_code, 200, preview.text)
         self.assertFalse(preview.json()["accepted"])
 
+    def test_ascii_transliteration_action_is_available_in_api_and_preview(self):
+        rule = self.payload()
+        rule.update({"name": "ASCII title", "field": "title", "action": "ascii"})
+        created = self.client.post("/api/rules", json=rule)
+        self.assertEqual(created.status_code, 200, created.text)
+        preview = self.client.post("/api/rules/preview", json={
+            "station_id": "station-a",
+            "metadata": {"artist": "Björk", "title": "Beyoncé — “Déjà Vu”"},
+        })
+        self.assertEqual(preview.status_code, 200, preview.text)
+        self.assertEqual(preview.json()["metadata"]["title"], 'Beyonce - "Deja Vu"')
+
     def test_rejects_unsupported_field_and_action(self):
         invalid_field = self.payload()
         invalid_field["field"] = "station_name"
