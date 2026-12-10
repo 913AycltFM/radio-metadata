@@ -1182,7 +1182,7 @@ def _spi_text(element: ET.Element | None, *names: str) -> str:
 
 def _spi_duration_seconds(value: str) -> int | None:
     value = (value or '').strip()
-    match = re.fullmatch(r'P(?:(?P<days>\\d+(?:\\.\\d+)?)D)?(?:T(?:(?P<hours>\\d+(?:\\.\\d+)?)H)?(?:(?P<minutes>\\d+(?:\\.\\d+)?)M)?(?:(?P<seconds>\\d+(?:\\.\\d+)?)S)?)?', value)
+    match = re.fullmatch(r'P(?:(?P<days>\d+(?:\.\d+)?)D)?(?:T(?:(?P<hours>\d+(?:\.\d+)?)H)?(?:(?P<minutes>\d+(?:\.\d+)?)M)?(?:(?P<seconds>\d+(?:\.\d+)?)S)?)?', value)
     if not match:
         return None
     parts = {key: float(raw or 0) for key, raw in match.groupdict().items()}
