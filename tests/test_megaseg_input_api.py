@@ -39,8 +39,8 @@ class MegaSegInputApiTests(unittest.TestCase):
 
     def test_accepts_mega_seg_variable_names_case_insensitively(self):
         with patch("app.main.get_megaseg_input", return_value=self.source), patch(
-            "app.main.record_now_playing", return_value=False
-        ):
+            "app.main.record_now_playing", return_value=True
+        ), patch.object(main, "dispatch_metadata", new=AsyncMock()) as dispatch:
             response = self.client.get(
                 "/api/megaseg/megaseg-main",
                 params={
@@ -50,6 +50,11 @@ class MegaSegInputApiTests(unittest.TestCase):
                 },
             )
         self.assertEqual(response.status_code, 200, response.text)
+        metadata = dispatch.await_args.args[0]
+        self.assertEqual(metadata["artist"], "Artist")
+        self.assertEqual(metadata["title"], "Title")
+        self.assertEqual(metadata["album"], "Album")
+        self.assertEqual(metadata["duration"], 180)
 
     def test_accepts_post_json_with_bearer_token(self):
         with patch("app.main.get_megaseg_input", return_value=self.source), patch(
