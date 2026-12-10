@@ -12,7 +12,17 @@ class RDSOutputAPITests(unittest.IsolatedAsyncioTestCase):
 
     async def test_serial_requires_device_path(self):
         with self.assertRaises(Exception):
-            main.RDSOutput(name="Encoder", transport="serial")
+            main.RDSOutput(name="Encoder", transport="serial", connection_type="serial_rs232")
+
+    async def test_all_connection_types_validate(self):
+        main.RDSOutput(name="Ethernet", connection_type="ethernet", transport="tcp", host="127.0.0.1", port=10001)
+        main.RDSOutput(name="RS-232", connection_type="serial_rs232", transport="serial", serial_port="/dev/ttyS0")
+        main.RDSOutput(name="USB", connection_type="usb", transport="serial", serial_port="/dev/ttyUSB0")
+        main.RDSOutput(name="Built-in", connection_type="builtin", transport="tcp", host="127.0.0.1", port=10001)
+
+    async def test_usb_rejects_network_transport(self):
+        with self.assertRaises(Exception):
+            main.RDSOutput(name="USB", connection_type="usb", transport="tcp", host="127.0.0.1", port=10001)
 
     async def test_create_generates_unique_id(self):
         item = main.RDSOutput(name="Studio Encoder", transport="tcp", host="127.0.0.1", port=10001)
