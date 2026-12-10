@@ -121,6 +121,22 @@ def initialize_database() -> None:
         """)
 
         connection.execute("""
+            CREATE TABLE IF NOT EXISTS rds_outputs (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                transport TEXT NOT NULL,
+                host TEXT NOT NULL DEFAULT '',
+                port INTEGER,
+                serial_port TEXT NOT NULL DEFAULT '',
+                baud_rate INTEGER NOT NULL DEFAULT 9600,
+                enabled INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        connection.execute("CREATE INDEX IF NOT EXISTS idx_rds_outputs_enabled ON rds_outputs(enabled)")
+
+        connection.execute("""
             CREATE TABLE IF NOT EXISTS output_logs (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 output_id TEXT NOT NULL,
@@ -674,4 +690,36 @@ def save_input_schedule(item: dict[str, Any]) -> dict[str, Any]:
 def delete_input_schedule(schedule_id: str) -> bool:
     with db_connection() as connection:
         cursor = connection.execute("DELETE FROM input_schedules WHERE id = ?", (schedule_id,))
+    return cursor.rowcount > 0
+
+
+def list_rds_outputs() -> list[dict[str, Any]]:
+    with db_connection() as connection:
+        rows = connection.execute("SELECT * FROM rds_outputs ORDER BY name COLLATE NOCASE").fetchall()
+    return [{**dict(row), "enabled": bool(row["enabled"])} for row in rows]
+
+
+def get_rds_output(output_id: str) -> dict[str, Any] | None:
+    with db_connection() as connection:
+        row = connection.execute("SELECT * FROM rds_outputs WHERE id = ?", (output_id,)).fetchone()
+    return {**dict(row), "enabled": bool(row["enabled"])} if row else None
+
+
+def save_rds_output(item: dict[str, Any]) -> dict[str, Any]:
+    with db_connection() as connection:
+        connection.execute("""
+            INSERT INTO rds_outputs (id, name, transport, host, port, serial_port, baud_rate, enabled)
+            VALUES (:id, :name, :transport, :host, :port, :serial_port, :baud_rate, :enabled)
+            ON CONFLICT(id) DO UPDATE SET
+                name=excluded.name, transport=excluded.transport, host=excluded.host,
+                port=excluded.port, serial_port=excluded.serial_port,
+                baud_rate=excluded.baud_rate, enabled=excluded.enabled,
+                updated_at=CURRENT_TIMESTAMP
+        """, {**item, "enabled": int(bool(item["enabled"]))})
+    return get_rds_output(item["id"]) or item
+
+
+def delete_rds_output(output_id: str) -> bool:
+    with db_connection() as connection:
+        cursor = connection.execute("DELETE FROM rds_outputs WHERE id = ?", (output_id,))
     return cursor.rowcount > 0
