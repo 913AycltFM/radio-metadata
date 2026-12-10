@@ -579,7 +579,7 @@ async def dispatch_metadata(metadata: dict[str, Any]) -> None:
         return
     if applied_rules:
         metadata["applied_rule_ids"] = applied_rules
-    destinations = [item for item in list_outputs() if item["enabled"]]
+    destinations = [item for item in list_outputs(include_secrets=True) if item["enabled"]]
     if not destinations:
         return
     results = await asyncio.gather(
