@@ -413,8 +413,9 @@ async def read_station(client: httpx.AsyncClient, source: dict[str, Any], *, rec
 async def poll_sources(due_only: bool = False) -> list[dict[str, Any]]:
     global latest_stations, last_polled
     async with poll_lock:
-        sources = [item for item in list_inputs() if item["enabled"] and item["input_type"] == "azuracast"]
-        active_ids = {item["id"] for item in sources}
+        all_enabled_inputs = [item for item in list_inputs() if item["enabled"]]
+        sources = [item for item in all_enabled_inputs if item["input_type"] == "azuracast"]
+        active_ids = {item["id"] for item in all_enabled_inputs}
         latest_by_id = {item["id"]: item for item in latest_stations if item["id"] in active_ids}
         now = asyncio.get_running_loop().time()
         if due_only:
