@@ -315,10 +315,10 @@ def main():
         lines.append("APP_HOST=127.0.0.1")
         env_file.write_text("\n".join(lines) + "\n")
     config = f"""server {{
-    listen 80;
-    listen [::]:80;
-    server_name {domain} _;
-    client_max_body_size 1m;
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    server_name _;
+    client_max_body_size 10m;
     location / {{
         proxy_pass http://127.0.0.1:{port};
         proxy_http_version 1.1;
@@ -329,6 +329,12 @@ def main():
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection "upgrade";
     }}
+}}
+server {{
+    listen 80;
+    listen [::]:80;
+    server_name {domain};
+    return 301 https://{domain}$request_uri;
 }}
 """
     NGINX_ENABLED.parent.mkdir(parents=True, exist_ok=True)
@@ -415,11 +421,11 @@ if [[ "$ENABLE_LETSENCRYPT" =~ ^(1|yes|true|y)$ || -n "$RADIO_METADATA_DOMAIN" ]
 
     cat >"/etc/nginx/sites-available/radio-metadata" <<NGINX
 server {
-    listen 80;
-    listen [::]:80;
-    server_name $RADIO_METADATA_DOMAIN _;
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    server_name _;
 
-    client_max_body_size 1m;
+    client_max_body_size 10m;
 
     location / {
         proxy_pass http://127.0.0.1:$APP_PORT_VALUE;
@@ -431,6 +437,13 @@ server {
         proxy_set_header Upgrade \$http_upgrade;
         proxy_set_header Connection "upgrade";
     }
+}
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name $RADIO_METADATA_DOMAIN;
+    return 301 https://$RADIO_METADATA_DOMAIN\$request_uri;
 }
 NGINX
     ln -sfn /etc/nginx/sites-available/radio-metadata /etc/nginx/sites-enabled/radio-metadata
