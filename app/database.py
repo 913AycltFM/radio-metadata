@@ -87,6 +87,24 @@ def initialize_database() -> None:
         connection.execute(
             "CREATE INDEX IF NOT EXISTS idx_outputs_enabled ON outputs(enabled)"
         )
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS rds_profiles (
+                station_id TEXT PRIMARY KEY,
+                station_name TEXT NOT NULL,
+                region TEXT NOT NULL DEFAULT 'rbds',
+                pi_code TEXT NOT NULL DEFAULT '0000',
+                ps_name TEXT NOT NULL DEFAULT 'RADIO',
+                pty_code INTEGER NOT NULL DEFAULT  Pop,
+                radio_text TEXT NOT NULL DEFAULT '',
+                rt_plus_enabled INTEGER NOT NULL DEFAULT 0,
+                tp INTEGER NOT NULL DEFAULT 0,
+                ta INTEGER NOT NULL DEFAULT 0,
+                ms INTEGER NOT NULL DEFAULT 1,
+                af_frequencies TEXT NOT NULL DEFAULT '[]',
+                enabled INTEGER NOT NULL DEFAULT 0,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """.replace("DEFAULT  Pop", "DEFAULT 0"))
 
         connection.execute("""
             CREATE TABLE IF NOT EXISTS output_logs (
@@ -274,3 +292,56 @@ def get_output_logs(limit: int = 100, output_id: str | None = None) -> list[dict
                 "SELECT * FROM output_logs ORDER BY id DESC LIMIT ?", (limit,)
             ).fetchall()
     return [{**dict(row), "success": bool(row["success"])} for row in rows]
+
+
+def list_rds_profiles() -> list[dict[str, Any]]:
+    import json
+    with db_connection() as connection:
+        rows = connection.execute("SELECT * FROM rds_profiles ORDER BY station_name COLLATE NOCASE").fetchall()
+    result = []
+    for row in rows:
+        item = dict(row)
+        item["enabled"] = bool(item["enabled"])
+        item["rt_plus_enabled"] = bool(item["rt_plus_enabled"])
+        item["tp"] = bool(item["tp"])
+        item["ta"] = bool(item["ta"])
+        item["ms"] = bool(item["ms"])
+        try:
+            item["af_frequencies"] = json.loads(item["af_frequencies"])
+        except (TypeError, ValueError):
+            item["af_frequencies"] = []
+        result.append(item)
+    return result
+
+
+def get_rds_profile(station_id: str) -> dict[str, Any] | None:
+    return next((item for item in list_rds_profiles() if item["station_id"] == station_id), None)
+
+
+def save_rds_profile(item: dict[str, Any]) -> dict[str, Any]:
+    import json
+    with db_connection() as connection:
+        connection.execute("""
+            INSERT INTO rds_profiles
+                (station_id, station_name, region, pi_code, ps_name, pty_code, radio_text,
+                 rt_plus_enabled, tp, ta, ms, af_frequencies, enabled)
+            VALUES
+                (:station_id, :station_name, :region, :pi_code, :ps_name, :pty_code, :radio_text,
+                 :rt_plus_enabled, :tp, :ta, :ms, :af_frequencies, :enabled)
+            ON CONFLICT(station_id) DO UPDATE SET
+                station_name=excluded.station_name, region=excluded.region,
+                pi_code=excluded.pi_code, ps_name=excluded.ps_name, pty_code=excluded.pty_code,
+                radio_text=excluded.radio_text, rt_plus_enabled=excluded.rt_plus_enabled,
+                tp=excluded.tp, ta=excluded.ta, ms=excluded.ms,
+                af_frequencies=excluded.af_frequencies, enabled=excluded.enabled,
+                updated_at=CURRENT_TIMESTAMP
+        """, {**item, "af_frequencies": json.dumps(item.get("af_frequencies", [])),
+              "enabled": int(bool(item["enabled"])), "rt_plus_enabled": int(bool(item["rt_plus_enabled"])),
+              "tp": int(bool(item["tp"])), "ta": int(bool(item["ta"])), "ms": int(bool(item["ms"]))})
+    return get_rds_profile(item["station_id"]) or item
+
+
+def delete_rds_profile(station_id: str) -> bool:
+    with db_connection() as connection:
+        cursor = connection.execute("DELETE FROM rds_profiles WHERE station_id = ?", (station_id,))
+    return cursor.rowcount > 0
