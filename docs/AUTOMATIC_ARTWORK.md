@@ -1,0 +1,35 @@
+# Automatic album artwork lookup
+
+Radio Metadata can fill a missing artwork URL using the public Apple iTunes Search API. This is an automatic fallback after the manually curated Artwork Library rules have been applied.
+
+## How it works
+
+1. Incoming metadata is checked against the Artwork Library.
+2. If no artwork URL is present, and both artist and title are available, Radio Metadata searches iTunes for a song.
+3. A result is accepted only when both artist and track title match exactly (case-insensitive, whitespace-normalized). A similar or ambiguous result is not used.
+4. A valid HTTPS artwork URL is added to the metadata as `art` and tagged with `artwork_source: iTunes Search`.
+5. The normal Data Rules and output-delivery pipeline then processes the enriched metadata.
+
+Existing artwork supplied by an input or selected by a manual Artwork Library rule is never overwritten by automatic lookup.
+
+## Cache
+
+Results are stored in the application's SQLite database:
+
+- Successful artwork matches are cached for 180 days.
+- No-match results are cached for 24 hours.
+- Network/API failures do not create a cache entry, allowing a later retry.
+
+The cache is persistent across application restarts and does not require a separate database service.
+
+## Network and privacy
+
+The feature requires outbound HTTPS access to `itunes.apple.com`. It does not require an API key or paid subscription. Artist and track title are included in the search query sent to Apple. The lookup uses a short timeout and failures do not interrupt metadata delivery.
+
+## Current scope
+
+This is the first automatic artwork provider. It is not yet a multi-provider artwork engine and does not download or host image files locally. The returned HTTPS image URL is forwarded through the existing metadata output template as `{artwork_url}`. Additional providers, provider priority, configurable fallback artwork, attribution controls, and managed local image caching remain roadmap work.
+
+## Manual artwork
+
+The Artwork Library remains available for station-specific or global rules. Its manual match takes precedence over automatic lookup, and existing input artwork is preserved.
