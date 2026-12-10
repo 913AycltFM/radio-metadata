@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import os
 import sqlite3
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -23,8 +24,18 @@ def connect() -> sqlite3.Connection:
     return connection
 
 
+@contextmanager
+def db_connection() -> Iterator[sqlite3.Connection]:
+    connection = connect()
+    try:
+        with connection:
+            yield connection
+    finally:
+        connection.close()
+
+
 def initialize_database() -> None:
-    with connect() as connection:
+    with db_connection() as connection:
         connection.execute("""
             CREATE TABLE IF NOT EXISTS song_history (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -49,7 +60,7 @@ def record_now_playing(station: dict[str, Any], recorded_at: str) -> bool:
     title = str(station.get("title") or "").strip()
     if not title or title == "Unknown title":
         return False
-    with connect() as connection:
+    with db_connection() as connection:
         previous = connection.execute(
             "SELECT artist, title FROM song_history WHERE station_id = ? ORDER BY id DESC LIMIT 1",
             (station["id"],),
