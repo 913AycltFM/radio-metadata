@@ -38,6 +38,7 @@ from app.database import (
     list_data_rules, get_data_rule, save_data_rule, delete_data_rule,
     list_input_schedules, get_input_schedule, save_input_schedule, delete_input_schedule,
     get_application_settings, save_application_settings,
+    list_rds_outputs, get_rds_output, save_rds_output, delete_rds_output,
 )
 from app.metadata.scheduling import resolve_input_schedule
 
@@ -169,6 +170,25 @@ class RDSProfile(BaseModel):
         if len(set(values)) != len(values):
             raise ValueError("AF frequencies must not contain duplicates")
         return values
+
+
+class RDSOutput(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    transport: Literal["tcp", "udp", "serial"]
+    host: str = Field(default="", max_length=253)
+    port: int | None = Field(default=None, ge=1, le=65535)
+    serial_port: str = Field(default="", max_length=255)
+    baud_rate: int = Field(default=9600, ge=300, le=921600)
+    enabled: bool = False
+
+    @model_validator(mode="after")
+    def validate_transport(self) -> "RDSOutput":
+        if self.transport in {"tcp", "udp"}:
+            if not self.host.strip() or self.port is None:
+                raise ValueError("TCP/IP and UDP outputs require a host and port.")
+        elif not self.serial_port.strip():
+            raise ValueError("USB/Serial outputs require a serial device path.")
+        return self
 
 
 class ScheduledMessage(BaseModel):
@@ -1004,6 +1024,77 @@ async def remove_rds_profile(station_id: str) -> dict[str, Any]:
     if not delete_rds_profile(station_id):
         raise HTTPException(status_code=404, detail="RDS profile not found.")
     return {"deleted": True, "station_id": station_id}
+
+
+@app.get("/api/rds/outputs")
+async def rds_output_list() -> dict[str, Any]:
+    items = list_rds_outputs()
+    return {"count": len(items), "outputs": items}
+
+
+@app.post("/api/rds/outputs", status_code=201)
+async def create_rds_output(item: RDSOutput) -> dict[str, Any]:
+    payload = item.model_dump()
+    payload["id"] = re.sub(r"[^a-z0-9]+", "-", item.name.lower()).strip("-") or str(uuid4())
+    if get_rds_output(payload["id"]):
+        payload["id"] = f"{payload['id']}-{uuid4().hex[:6]}"
+    return {"output": save_rds_output(payload)}
+
+
+@app.put("/api/rds/outputs/{output_id}")
+async def update_rds_output(output_id: str, item: RDSOutput) -> dict[str, Any]:
+    if not get_rds_output(output_id):
+        raise HTTPException(status_code=404, detail="RDS output not found.")
+    payload = item.model_dump()
+    payload["id"] = output_id
+    return {"output": save_rds_output(payload)}
+
+
+@app.delete("/api/rds/outputs/{output_id}")
+async def remove_rds_output(output_id: str) -> dict[str, Any]:
+    if not delete_rds_output(output_id):
+        raise HTTPException(status_code=404, detail="RDS output not found.")
+    return {"deleted": True, "output_id": output_id}
+
+
+@app.post("/api/rds/outputs/{output_id}/test")
+async def test_rds_output(output_id: str) -> dict[str, Any]:
+    import socket
+    import asyncio
+    from concurrent.futures import ThreadPoolExecutor
+    item = get_rds_output(output_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="RDS output not found.")
+    if item["transport"] == "tcp":
+        try:
+            reader, writer = await asyncio.wait_for(
+                asyncio.open_connection(item["host"], item["port"]), timeout=5.0
+            )
+            writer.close()
+            await writer.wait_closed()
+            return {"success": True, "transport": "tcp", "message": "TCP connection established. No encoder command was sent."}
+        except (OSError, asyncio.TimeoutError) as exc:
+            return {"success": False, "transport": "tcp", "message": str(exc)[:300]}
+    if item["transport"] == "udp":
+        try:
+            loop = asyncio.get_running_loop()
+            def resolve_target():
+                return socket.getaddrinfo(item["host"], item["port"], type=socket.SOCK_DGRAM)
+            await asyncio.wait_for(loop.run_in_executor(None, resolve_target), timeout=5.0)
+            return {"success": True, "transport": "udp", "message": "Host and port resolved. UDP has no connection handshake, so receiver availability is not verified; no datagram was sent."}
+        except (OSError, asyncio.TimeoutError) as exc:
+            return {"success": False, "transport": "udp", "message": str(exc)[:300]}
+    try:
+        import serial
+        def open_serial():
+            connection = serial.Serial(item["serial_port"], item["baud_rate"], timeout=1, write_timeout=1)
+            connection.close()
+        await asyncio.wait_for(asyncio.get_running_loop().run_in_executor(None, open_serial), timeout=5.0)
+        return {"success": True, "transport": "serial", "message": "Serial port opened successfully. No encoder command or data was sent."}
+    except ImportError:
+        return {"success": False, "transport": "serial", "message": "USB/Serial support is unavailable because pyserial is not installed."}
+    except Exception as exc:
+        return {"success": False, "transport": "serial", "message": str(exc)[:300]}
 
 
 @app.get("/api/rds/{station_id}/preview")
