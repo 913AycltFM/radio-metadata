@@ -23,20 +23,12 @@ from app.outputs import DEFAULT_TEMPLATE, deliver_output
 
 from app.database import (
     delete_input, get_song_history, initialize_database, list_inputs,
-    record_now_playing, save_input, seed_inputs,
+    record_now_playing, save_input,
     delete_output, get_output, list_outputs, save_output,
     get_output_logs, record_output_log, list_rds_profiles, get_rds_profile, save_rds_profile,
 )
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_BASE_URL = os.getenv("AZURACAST_BASE_URL", "https://radio.913aycltfm.com").rstrip("/")
-DEFAULT_STATIONS = [
-    {"id": "main", "name": "91.3 Ayclt FM", "station_shortcode": os.getenv("STATION_MAIN", "91.3_ayclt_fm")},
-    {"id": "hd2", "name": "91.3 Ayclt FM HD2", "station_shortcode": os.getenv("STATION_HD2", "91.3_ayclt_fm_hd2")},
-    {"id": "hd3", "name": "91.3 Ayclt FM HD3", "station_shortcode": os.getenv("STATION_HD3", "91.3_ayclt_fm_hd3")},
-    {"id": "hd4", "name": "91.3 Ayclt FM HD4", "station_shortcode": os.getenv("STATION_HD4", "91.3_ayclt_fm_hd4")},
-]
-POLL_INTERVAL = max(5, min(int(os.getenv("POLL_INTERVAL_SECONDS", "15")), 300))
 poll_task: asyncio.Task | None = None
 poll_lock = asyncio.Lock()
 latest_stations: list[dict[str, Any]] = []
@@ -244,14 +236,6 @@ async def polling_loop() -> None:
 async def lifespan(_: FastAPI):
     global poll_task
     initialize_database()
-    seed_inputs([
-        {
-            "id": item["id"], "name": item["name"], "input_type": "azuracast",
-            "base_url": DEFAULT_BASE_URL, "station_shortcode": item["station_shortcode"],
-            "poll_interval_seconds": POLL_INTERVAL,
-        }
-        for item in DEFAULT_STATIONS
-    ])
     poll_task = asyncio.create_task(polling_loop(), name="radio-metadata-poller")
     yield
     if poll_task:
@@ -405,7 +389,7 @@ async def test_output(output_id: str) -> dict[str, Any]:
     if not destination:
         raise HTTPException(status_code=404, detail="Output not found")
     sample = next((item for item in latest_stations if item.get("online")), None) or {
-        "name": "91.3 Ayclt FM", "artist": "Test Artist", "title": "Radio Metadata Test",
+        "name": "Radio Metadata", "artist": "Test Artist", "title": "Radio Metadata Test",
         "album": "Test", "art": "", "duration": 180,
         "received_at": datetime.now(timezone.utc).isoformat(),
     }
