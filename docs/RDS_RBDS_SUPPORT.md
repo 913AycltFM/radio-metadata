@@ -4,7 +4,26 @@
 
 Add a station-independent Radio Data System (RDS) module to Radio Metadata. It must support European RDS and North American Radio Broadcast Data System (RBDS) profiles, with settings stored separately for every station.
 
-This document is an implementation plan, not a claim that encoder transmission is already implemented.
+This document distinguishes implemented groundwork from features that are not yet available. A configured profile or transport primitive does not mean an encoder is currently being controlled.
+
+## Current implementation status
+
+- Per-station RDS/RBDS profile storage and basic field validation are implemented.
+- A preview endpoint is available at `GET /api/rds/{station_id}/preview`.
+- Reusable asynchronous TCP and UDP transports and an optional RS-232/USB serial transport now exist in `app/rds/transports.py`.
+- These transports accept bytes that have already been encoded for the target device.
+- The UECP frame encoder/decoder, RDS message-element builders, encoder configuration UI, live dispatch, acknowledgements, capability discovery, and delivery history are **not implemented yet**.
+- No encoder has been tested against real hardware. The current preview explicitly reports that no encoder is connected.
+
+## Protocol direction: UECP first
+
+UECP (Universal Encoder Communication Protocol) is the first protocol target because it was designed to harmonize communication between RDS system components from different suppliers. The RDS Forum identifies UECP as Part 10 of IEC 62106, and the standard describes use over serial links as well as TCP/IP and UDP transports. This is a compatibility strategy, not a guarantee that every encoder supports UECP; the encoder must explicitly implement and enable it.
+
+References:
+- [RDS Forum — UECP overview](https://www.rdsforum.org/pages/uecp.html)
+- [IEC 62106-10:2021 — UECP](https://webstore.iec.ch/en/publication/65839)
+
+The transport layer is deliberately separate from protocol framing. A future UECP adapter will build and validate UECP frames, then pass those bytes to a selected transport. Vendor-specific ASCII commands and APIs will remain separate adapters rather than being incorrectly treated as UECP.
 
 ## Functional areas
 
@@ -30,7 +49,8 @@ This document is an implementation plan, not a claim that encoder transmission i
 
 ### Encoder integrations
 Use a driver/adapter interface so the core application does not depend on one vendor:
-- Network encoder adapters (documented vendor protocols such as TCP, UDP, HTTP, or a supported API).
+- UECP over supported serial, TCP, or UDP links.
+- Documented vendor-specific TCP, UDP, HTTP, ASCII, or other supported APIs.
 - Serial encoder adapters where the deployment host exposes a serial device.
 - Software RDS encoder adapters where a supported local encoder process is installed.
 - Capability discovery so unsupported fields are disabled instead of silently discarded.
@@ -56,7 +76,7 @@ Secrets such as encoder passwords must not be returned by list/read APIs after s
 3. Apply station-specific rules and live overrides.
 4. Build RT and RT+ values using the station's selected regional profile.
 5. Validate fields against the selected encoder's capabilities.
-6. Send changes through the configured encoder adapter.
+6. Encode protocol-specific messages and send through the configured transport.
 7. Record success/failure, timestamp, and encoder response without recording secrets.
 
 ## Reliability and safety
@@ -74,9 +94,10 @@ Secrets such as encoder passwords must not be returned by list/read APIs after s
 1. Define and test regional RDS/RBDS field models and validation.
 2. Add persistent per-station RDS profiles and dashboard configuration.
 3. Add a read-only preview/simulator for PS, PTY, RT and RT+ output.
-4. Implement the first encoder adapter against a documented, testable protocol.
-5. Add adapter capability discovery, delivery logs, retries and health status.
-6. Add additional vendor and software encoder adapters based on documented interfaces.
+4. Implement UECP frame encoding/decoding and protocol message builders with independent test vectors.
+5. Connect UECP to the TCP, UDP, and serial transports and add encoder configuration.
+6. Add capability discovery, delivery logs, bounded retries, and health status.
+7. Add additional vendor and software encoder adapters based on documented interfaces.
 
 ## Acceptance criteria
 
@@ -85,5 +106,5 @@ Secrets such as encoder passwords must not be returned by list/read APIs after s
 - Invalid PI, PS, PTY, AF and text values are rejected with useful errors.
 - Unsupported encoder fields are clearly reported.
 - A failed encoder connection does not stop metadata inputs or other outputs.
-- Unit tests cover regional validation, text normalization, RT+ mapping and adapter failure handling.
+- Unit tests cover regional validation, text normalization, RT+ mapping, protocol framing, and adapter failure handling.
 - No licensing, trial, activation, or expiration mechanism is introduced.
