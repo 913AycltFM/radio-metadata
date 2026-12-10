@@ -108,7 +108,7 @@ class ArtworkApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 422)
 
     def test_delete_artwork_entry(self):
-        with patch("app.main.delete_artwork_entry", return_value=True) as remove:
+        with patch("app.main.get_artwork_entry", return_value=self.entry), patch("app.main.delete_artwork_entry", return_value=True) as remove:
             response = self.client.delete("/api/artwork/test-cover")
         self.assertEqual(response.status_code, 200)
         remove.assert_called_once_with("test-cover")
