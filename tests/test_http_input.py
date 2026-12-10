@@ -113,7 +113,7 @@ class HttpInputTests(unittest.IsolatedAsyncioTestCase):
         }
         result = await read_http_input(client, source, record_history=False)
         self.assertFalse(result["online"])
-        self.assertIn("XML", result["error"] if "XML" in result["error"] else "XML parse error")
+        self.assertTrue(result.get("error"))
 
     async def test_rejects_oversized_response(self):
         response = FakeResponse({"title": "Track"}, content=b"x" * 262145)
