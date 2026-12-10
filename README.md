@@ -20,7 +20,7 @@ Playout and automation systems can provide metadata to either workflow. FM encod
 ## Current capabilities
 
 - FastAPI dashboard and JSON API.
-- Configurable AzuraCast inputs, stored persistently in SQLite.
+- Configurable AzuraCast, HTTP/HTTPS JSON, RSS/Atom, generic TCP JSON, and local JSON-file inputs, stored persistently in SQLite.
 - Background polling, current now-playing metadata, DJ status, listener count, and next track.
 - Automatic SQLite song-history capture when an observed track changes.
 - Input enable/disable, edit, and delete controls.
@@ -79,14 +79,14 @@ HTTPS is optional. If it is not selected, the existing HTTP/LAN installation beh
 
 ## Configure
 
-The first-run configuration is station-neutral; no station is preconfigured. Add a supported AzuraCast input in the dashboard. Configure HTTP GET/POST destinations for the current internet-metadata output path. RDS/RBDS profiles can be configured and previewed, but live encoder control is not yet available.
+The first-run configuration is station-neutral; no station is preconfigured. Add a supported input in the dashboard. Available polling connectors include AzuraCast, HTTP/HTTPS JSON APIs, RSS/Atom feeds, newline-delimited JSON over TCP, and local JSON files. Configure HTTP GET/POST destinations for the current internet-metadata output path. RDS/RBDS profiles can be configured and previewed, but live encoder control is not yet available.
 
 ## API
 
 - `GET /api/health` — application health and version.
 - `GET /api/inputs` — list configured inputs.
-- `POST /api/inputs` — add an AzuraCast input.
-- `POST /api/inputs/test` — test an AzuraCast connection without saving it.
+- `POST /api/inputs` — add an AzuraCast, HTTP/HTTPS JSON, RSS/Atom, generic TCP JSON, local JSON-file, or webhook input.
+- `POST /api/inputs/test` — test a polling input without saving it.
 - `PUT /api/inputs/{input_id}` — update an input.
 - `DELETE /api/inputs/{input_id}` — delete an input.
 - `GET /api/input-schedules` — list weekly input schedules.
