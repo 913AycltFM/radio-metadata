@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from app.main import read_file_input
+from app.main import InputCreate, input_payload, read_file_input
 
 
 class FileInputTests(unittest.IsolatedAsyncioTestCase):
@@ -47,6 +47,51 @@ class FileInputTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["title"], "XML Track")
         self.assertEqual(result["album"], "XML Album")
         self.assertEqual(result["duration"], 215)
+
+    async def test_stationplaylist_connector_reads_namespaced_xml(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "stationplaylist.xml"
+            path.write_text("""<?xml version="1.0" encoding="UTF-8"?>
+<nowplaying xmlns="urn:stationplaylist:test">
+  <artist>Studio Artist</artist>
+  <title>Studio Track</title>
+  <duration>187</duration>
+</nowplaying>""")
+            source = {
+                "id": "stationplaylist-source", "name": "StationPlaylist Studio",
+                "input_type": "stationplaylist",
+                "input_config": json.dumps({
+                    "file_path": str(path), "file_format": "xml",
+                    "field_mapping": {
+                        "artist": "nowplaying/artist",
+                        "title": "nowplaying/title",
+                        "duration": "nowplaying/duration",
+                    },
+                }),
+            }
+            result = await read_file_input(source, record_history=False)
+        self.assertTrue(result["online"])
+        self.assertEqual(result["input_type"], "stationplaylist")
+        self.assertEqual(result["artist"], "Studio Artist")
+        self.assertEqual(result["title"], "Studio Track")
+        self.assertEqual(result["duration"], 187)
+
+    def test_stationplaylist_input_is_saved_as_xml_file_connector(self):
+        item = InputCreate(
+            name="StationPlaylist Studio",
+            input_type="stationplaylist",
+            file_path="/var/lib/radio-metadata/stationplaylist.xml",
+            field_mapping={
+                "artist": "nowplaying/artist",
+                "title": "nowplaying/title",
+                "duration": "nowplaying/duration",
+            },
+        )
+        payload = input_payload(item)
+        config = json.loads(payload["input_config"])
+        self.assertEqual(payload["base_url"], "/var/lib/radio-metadata/stationplaylist.xml")
+        self.assertEqual(config["file_format"], "xml")
+        self.assertEqual(config["field_mapping"]["title"], "nowplaying/title")
 
     async def test_invalid_xml_returns_error(self):
         with tempfile.TemporaryDirectory() as directory:
