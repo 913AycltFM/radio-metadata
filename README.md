@@ -8,7 +8,6 @@ An independent, open-source radio metadata platform for Linux radio stations. It
 
 - FastAPI dashboard and JSON API.
 - Configurable AzuraCast inputs, stored persistently in SQLite.
-- Four 91.3 Ayclt FM AzuraCast inputs are created automatically on first startup.
 - Background polling continues even when the dashboard is closed.
 - Current now-playing metadata, live DJ status, listener count, and next track.
 - Automatic SQLite song-history capture when an observed track changes.
@@ -27,7 +26,7 @@ An independent, open-source radio metadata platform for Linux radio stations. It
 - Ubuntu Server 24.04 or another modern Linux distribution.
 - Python 3.12 recommended.
 - Git.
-- Network access to the AzuraCast server.
+- Network access to whichever metadata source you configure.
 
 ## Install on Linux
 
@@ -43,27 +42,7 @@ Open `http://SERVER-IP:8000` in a browser.
 
 ## Configure
 
-Edit `/opt/radio-metadata/.env`:
-
-```dotenv
-AZURACAST_BASE_URL=https://radio.913aycltfm.com
-STATION_MAIN=91.3_ayclt_fm
-STATION_HD2=91.3_ayclt_fm_hd2
-STATION_HD3=91.3_ayclt_fm_hd3
-STATION_HD4=91.3_ayclt_fm_hd4
-APP_HOST=0.0.0.0
-APP_PORT=8000
-RADIO_METADATA_DB=/var/lib/radio-metadata/radio-metadata.sqlite3
-POLL_INTERVAL_SECONDS=15
-```
-
-The four default AzuraCast inputs are seeded only when the Inputs table is empty. After first startup, manage connections from **Inputs** in the dashboard; changes are saved in SQLite and are not overwritten by environment defaults.
-
-The environment variable sets the default polling interval for the four inputs created on first startup. Each input can then have its own 5–300 second interval in the Inputs editor. Restart the service after changing environment defaults:
-
-```bash
-sudo systemctl restart radio-metadata
-```
+Configure connections from **Inputs** in the dashboard. Radio Metadata starts with an empty Inputs list and does not create station-specific connections automatically. Add each station's display name, AzuraCast base URL, station shortcode, and polling interval. Connections are saved in SQLite and remain configured across restarts.
 
 ## API
 
