@@ -46,6 +46,7 @@ from app.database import (
 )
 from app.metadata.scheduling import resolve_input_schedule
 from app.metadata.artwork import apply_artwork, preview_artwork
+from app.inputs.acrcloud import recognize_stream
 from app.auth import admin_exists, create_admin, create_session, delete_session, session_username, verify_admin
 
 
@@ -114,7 +115,7 @@ class LetsEncryptRequest(BaseModel):
 
 class InputCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist"] = "azuracast"
+    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "acrcloud"] = "azuracast"
     base_url: HttpUrl | None = None
     request_method: Literal["GET", "POST"] = "GET"
     response_format: Literal["json", "xml"] = "json"
@@ -128,6 +129,11 @@ class InputCreate(BaseModel):
     file_path: str = Field(default="", max_length=2048)
     file_format: Literal["json", "xml"] = "json"
     field_mapping: dict[str, str] = Field(default_factory=lambda: {"artist":"artist","title":"title","album":"album","art":"artwork_url"})
+    acrcloud_host: str = Field(default="", max_length=253)
+    acrcloud_access_key: str = Field(default="", max_length=512)
+    acrcloud_access_secret: str = Field(default="", max_length=512)
+    acrcloud_sample_seconds: int = Field(default=10, ge=8, le=15)
+    audio_url: HttpUrl | None = None
     station_shortcode: str = Field(default="", max_length=120)
     station_id: str = Field(default="", max_length=120)
     enabled: bool = True
@@ -138,6 +144,15 @@ class InputCreate(BaseModel):
         if self.input_type == "azuracast":
             if self.base_url is None or not self.station_shortcode.strip():
                 raise ValueError("AzuraCast inputs require a server URL and station shortcode.")
+        elif self.input_type == "acrcloud":
+            if self.audio_url is None or self.audio_url.scheme not in {"http", "https"}:
+                raise ValueError("ACRCloud inputs require an HTTP or HTTPS audio stream URL.")
+            if not re.fullmatch(r"[A-Za-z0-9.-]{1,253}", self.acrcloud_host.strip()) or "." not in self.acrcloud_host:
+                raise ValueError("Enter the ACRCloud project host name, without https:// or a path.")
+            if not self.acrcloud_access_key.strip() or not self.acrcloud_access_secret.strip():
+                raise ValueError("ACRCloud access key and access secret are required.")
+            if self.poll_interval_seconds < 30:
+                raise ValueError("ACRCloud polling must be at least 30 seconds to limit recognition requests.")
         elif self.input_type == "webhook":
             if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", self.station_id.strip()):
                 raise ValueError("Webhook inputs require a station ID using letters, numbers, dots, underscores, or hyphens.")
@@ -557,11 +572,11 @@ def input_payload(
         "id": safe_id,
         "name": item.name.strip(),
         "input_type": item.input_type,
-        "base_url": (f"tcp://{item.tcp_host.strip()}:{item.tcp_port}" if item.input_type == "tcp" else item.file_path.strip() if item.input_type in {"file", "stationplaylist"} else str(item.base_url).rstrip("/") if item.base_url else ""),
+        "base_url": (f"tcp://{item.tcp_host.strip()}:{item.tcp_port}" if item.input_type == "tcp" else item.file_path.strip() if item.input_type in {"file", "stationplaylist"} else str(item.audio_url).rstrip("/") if item.input_type == "acrcloud" and item.audio_url else str(item.base_url).rstrip("/") if item.base_url else ""),
         "station_shortcode": item.station_shortcode.strip(),
         "station_id": item.station_id.strip(),
         "webhook_secret_hash": webhook_secret_hash,
-        "input_config": json.dumps({"request_method":item.request_method,"response_format":item.response_format,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"file_path":item.file_path,"file_format":("xml" if item.input_type == "stationplaylist" else item.file_format),"field_mapping":item.field_mapping}),
+        "input_config": json.dumps({"request_method":item.request_method,"response_format":item.response_format,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"file_path":item.file_path,"file_format":("xml" if item.input_type == "stationplaylist" else item.file_format),"field_mapping":item.field_mapping,"acrcloud_host":item.acrcloud_host.strip(),"acrcloud_access_key":item.acrcloud_access_key.strip(),"acrcloud_access_secret":item.acrcloud_access_secret,"acrcloud_sample_seconds":item.acrcloud_sample_seconds}),
         "enabled": item.enabled,
         "poll_interval_seconds": item.poll_interval_seconds,
     }
@@ -824,6 +839,8 @@ async def read_file_input(source: dict[str, Any], *, record_history: bool = True
 
 
 async def read_station(client: httpx.AsyncClient, source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
+    if source.get("input_type") == "acrcloud":
+        return await recognize_stream(client, source, record_history=record_history)
     if source.get("input_type") == "http":
         return await read_http_input(client, source, record_history=record_history)
     if source.get("input_type") == "rss":
@@ -1309,13 +1326,18 @@ async def update_input(input_id: str, item: InputUpdate) -> dict[str, Any]:
     if not existing:
         raise HTTPException(status_code=404, detail="Input not found")
     payload = input_payload(item, input_id)
-    if item.input_type == "http" and existing.get("input_config"):
+    if item.input_type in {"http", "acrcloud"} and existing.get("input_config"):
         previous_config = json.loads(existing["input_config"] or "{}")
         next_config = json.loads(payload["input_config"])
-        if item.auth_type == previous_config.get("auth_type"):
-            for secret in ("auth_token", "auth_username", "auth_password"):
-                if not next_config.get(secret) and previous_config.get(secret):
-                    next_config[secret] = previous_config[secret]
+        if item.input_type == "http" and item.auth_type == previous_config.get("auth_type"):
+            secrets_to_keep = ("auth_token", "auth_username", "auth_password")
+        elif item.input_type == "acrcloud":
+            secrets_to_keep = ("acrcloud_access_key", "acrcloud_access_secret")
+        else:
+            secrets_to_keep = ()
+        for secret in secrets_to_keep:
+            if not next_config.get(secret) and previous_config.get(secret):
+                next_config[secret] = previous_config[secret]
         payload["input_config"] = json.dumps(next_config)
     return {"input": save_input(payload)}
 
