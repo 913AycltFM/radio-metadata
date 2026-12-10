@@ -65,25 +65,39 @@ async function loadUpdatePanel(){
  el.innerHTML='<div class="empty">Checking GitHub for updates…</div>';
  try{
   const pair=await Promise.all([api("/api/update"),api("/api/update/status")]);
-  const c=pair[0],s=pair[1];
-  el.innerHTML='<div class="input-card"><div class="input-card-head"><div><span class="type-pill">VERSION '+esc(c.current_version)+'</span><h3>'+(c.update_available?'An update is available':'You are up to date')+'</h3><div class="sub">Installed '+esc(c.current_commit)+' · GitHub main '+esc(c.latest_commit)+'</div></div><span class="status">'+(c.update_available?'UPDATE AVAILABLE':'CURRENT')+'</span></div><p class="sub">Checked '+esc(new Date(c.checked_at).toLocaleString())+'</p><div class="input-actions"><button class="secondary" id="check-update">Check again</button><button class="primary" id="run-update" '+(!c.update_available||s.state==='running'?'disabled':'')+'>Update now</button></div><p class="sub" id="update-message">'+esc(s.message||'Station settings and history are preserved.')+'</p></div>';
+  const c=pair[0],s=pair[1],busy=["starting","running"].includes(s.state);
+  el.innerHTML='<div class="input-card"><div class="input-card-head"><div><span class="type-pill">VERSION '+esc(c.current_version)+'</span><h3>'+(c.update_available?'An update is available':'You are up to date')+'</h3><div class="sub">Installed '+esc(c.current_commit)+' · GitHub main '+esc(c.latest_commit)+'</div></div><span class="status">'+(busy?'UPDATE IN PROGRESS':c.update_available?'UPDATE AVAILABLE':'CURRENT')+'</span></div><p class="sub">Checked '+esc(new Date(c.checked_at).toLocaleString())+'</p><div class="input-actions"><button class="secondary" id="check-update">Check again</button><button class="primary" id="run-update" '+(!c.update_available||busy?'disabled':'')+'>Update now</button></div><p class="sub" id="update-message">'+esc(s.message||'Station settings and history are preserved.')+'</p><p class="sub" id="update-monitor">'+(busy?'Monitoring update progress…':'')+'</p></div>';
   document.getElementById("check-update").onclick=loadUpdatePanel;
   const b=document.getElementById("run-update");if(b)b.onclick=runUpdate;
- }catch(e){el.innerHTML='<div class="empty">Unable to check for updates: '+esc(e.message)+'</div>'}
+  if(busy)watchUpdate();
+ }catch(e){el.innerHTML='<div class="empty">Unable to check for updates: '+esc(e.message)+' <button class="secondary" id="retry-update-check">Try again</button></div>';const retry=document.getElementById("retry-update-check");if(retry)retry.onclick=loadUpdatePanel}
 }
 async function runUpdate(){
  if(!confirm("Install the latest Radio Metadata update now? The service will briefly restart. Your station settings and song history are preserved."))return;
  const b=document.getElementById("run-update");if(b){b.disabled=true;b.textContent="Starting…"}
  try{const r=await api("/api/update",{method:"POST"});const m=document.getElementById("update-message");if(m)m.textContent=r.message;watchUpdate()}
- catch(e){alert("Unable to start update: "+e.message);loadUpdatePanel()}
+ catch(e){const m=document.getElementById("update-message");if(m)m.textContent="Could not start the update: "+e.message;await loadUpdatePanel()}
 }
+let updateWatchActive=false;
 async function watchUpdate(){
- for(let i=0;i<45;i++){
-  await new Promise(resolve=>setTimeout(resolve,2000));
-  try{const s=await api("/api/update/status");const m=document.getElementById("update-message");if(m)m.textContent=s.message||s.state;if(s.state==="success"||s.state==="failed"){await loadUpdatePanel();return}}
-  catch(e){}
- }
- const m=document.getElementById("update-message");if(m)m.textContent="The service is restarting or taking longer than expected. Refresh this page in a moment.";
+ if(updateWatchActive)return;updateWatchActive=true;
+ try{
+  for(let i=0;i<150;i++){
+   await new Promise(resolve=>setTimeout(resolve,2000));
+   try{
+    const s=await api("/api/update/status");
+    const m=document.getElementById("update-message"),monitor=document.getElementById("update-monitor");
+    if(m)m.textContent=s.message||s.state;
+    if(monitor)monitor.textContent="Last status check: "+new Date().toLocaleTimeString();
+    if(s.state==="success"||s.state==="failed"){await loadUpdatePanel();return}
+   }catch(e){
+    const monitor=document.getElementById("update-monitor");
+    if(monitor)monitor.textContent="The service is reconnecting. Waiting for it to become available…";
+   }
+  }
+  const m=document.getElementById("update-message");
+  if(m)m.textContent="The update is taking longer than expected. It may still be running; use Check again to retrieve its current status.";
+ }finally{updateWatchActive=false}
 }
 
 async function loadLogs(){const el=document.getElementById("logs-table");if(!el)return;el.innerHTML='<div class="empty">Loading delivery history…</div>';try{const data=await api("/api/logs?limit=200");if(!data.logs?.length){el.innerHTML='<div class="empty">No output deliveries have been recorded yet. Delivery attempts will appear here.</div>';return}el.innerHTML='<div class="history-table"><div class="history-row log-row history-head"><span>TIME</span><span>DESTINATION</span><span>TRACK</span><span>RESULT</span></div>'+data.logs.map(x=>'<div class="history-row log-row"><span>'+esc(new Date(x.attempted_at).toLocaleString())+'</span><span><b>'+esc(x.output_name)+'</b><small>'+esc(x.output_id)+'</small></span><span><b>'+esc(x.title||"—")+'</b><small>'+esc(x.artist||"")+'</small></span><span><b class="log-status '+(x.success?"success":"failure")+'">'+(x.success?"SUCCESS":"FAILED")+'</b><small>'+esc(x.status_code?"HTTP "+x.status_code:x.message)+'</small></span></div>').join("")+'</div>'}catch(e){el.innerHTML='<div class="empty">Unable to load delivery history: '+esc(e.message)+'</div>'}}
