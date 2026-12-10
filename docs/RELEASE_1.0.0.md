@@ -6,7 +6,7 @@ The project is targeting the first stable release, **1.0.0**. Until the release 
 
 Semantic versioning is used: pre-1.0 and alpha builds may change, while 1.0.0 will define the supported public API and compatibility expectations. See https://semver.org/spec/v2.0.0.html.
 
-## 1.0.0 release gates
+## Product scope\n\nRadio Metadata 1.0.0 is an FM RDS/RBDS application only. Playout/automation systems may provide metadata, but the on-air control target is a compatible FM RDS encoder. Do not expand the release scope into DAB, internet-radio player metadata, streaming distribution, or audio transmission. The alpha.2 generic message scheduler and HTTP output path are scaffolding and must be refocused into RDS/RT/RT+ scheduling and encoder delivery.\n\n## 1.0.0 release gates
 
 A stable release is not published until all required gates are met:
 
@@ -16,7 +16,7 @@ A stable release is not published until all required gates are met:
    - Document exactly which input and output integrations are supported.
 2. **Working product surface**
    - Every visible navigation item is implemented or removed/marked clearly as planned.
-   - Inputs, outputs, history, logs, settings, and update workflows work end to end.
+   - RDS/RBDS profiles, playout metadata inputs, encoder configuration, RDS scheduling, delivery logs, settings, and update workflows work end to end.
    - No UI claims a capability that is only a placeholder or preview.
 3. **Metadata integrations**
    - Stable normalized metadata model with documented field semantics.
@@ -46,7 +46,7 @@ A stable release is not published until all required gates are met:
 
 - Only AzuraCast is implemented as an input provider.
 - HTTP GET/POST is the only implemented output family.
-- Merge Data, Input Scheduling, Data Rules, Artwork Library, Live Overrides, and RadioText+ navigation still leads to placeholder screens. Message Scheduler now supports persistent timed metadata overrides.
+- Merge Data, Input Scheduling, Data Rules, Artwork Library, Live Overrides, and RadioText+ navigation still leads to placeholder screens. The alpha.2 Message Scheduler stores generic timed metadata overrides, but it is not yet an RDS text/encoder scheduler and must be redesigned.
 - RDS/RBDS profiles and raw TCP/UDP/serial byte transports exist, but UECP framing, RDS message builders, encoder configuration, live dispatch, and hardware verification do not.
 - Dashboard has no built-in authentication. Do not expose it directly to the public internet.
 - API and installer/updater workflows need broader integration and failure-path tests.
