@@ -1,6 +1,6 @@
 # Radio Metadata
 
-An independent, open-source **FM Radio Data System (RDS/RBDS) controller** for radio stations. It receives metadata from playout/automation systems, prepares station RDS information, and sends supported data to compatible FM RDS encoders. It is not an internet-radio streaming metadata platform, DAB system, or FM audio transmitter.
+An independent, open-source radio metadata platform supporting **FM broadcast RDS/RBDS and internet radio metadata**. It receives now-playing information from playout, automation, and streaming systems; manages FM RDS data for compatible encoders; and distributes internet-radio metadata through supported streaming APIs and integrations. It does not generate FM audio or replace transmitter hardware.
 
 **No licensing system:** no trials, license keys, activation, expiration, or license-based feature restrictions.
 
@@ -8,7 +8,7 @@ An independent, open-source **FM Radio Data System (RDS/RBDS) controller** for r
 
 **Development track: `1.0.0-alpha.2`**. This is a pre-release build, not the stable 1.0.0 release. See [the 1.0.0 release plan](docs/RELEASE_1.0.0.md) for required functionality, testing, and release gates.
 
-## Product scope\n\nRadio Metadata is specifically for **FM broadcast RDS/RBDS**. RDS is the European system and RBDS is its North American variant. The application will manage station identity, Program Service, Program Type, RadioText, RT+, Alternative Frequencies, traffic flags, schedules, and communication with compatible RDS encoders. Playout/automation integrations are metadata sources; the intended on-air destination is an FM RDS encoder.\n\nThe current HTTP output and AzuraCast input modules are early development scaffolding, not the definition of the product. The Message Scheduler in alpha.2 is also a prototype metadata override and is not yet an RDS text scheduler or encoder scheduler. These areas will be refocused on the FM RDS workflow before a stable release.\n\n## Current capabilities
+## Product scope\n\nRadio Metadata supports two distinct metadata delivery paths:\n\n1. **FM broadcast RDS/RBDS:** RDS is the European system and RBDS is its North American variant. The application manages station identity, Program Service, Program Type, RadioText, RT+, Alternative Frequencies, traffic flags, schedules, and communication with compatible FM RDS encoders.\n2. **Internet radio:** the application manages now-playing information such as artist, title, album, artwork, station name, and related metadata for online streams through supported streaming-server APIs and integrations. This is streaming metadata, not an RDS signal.\n\nPlayout and automation systems can provide metadata to either workflow. The two output paths remain distinct because FM encoders and internet streaming servers use different protocols. The alpha.2 Message Scheduler is currently a generic metadata override prototype and will be expanded to support the appropriate fields and delivery behavior in both workflows.\n\n## Current capabilities
 
 - FastAPI dashboard and JSON API.
 - Configurable AzuraCast inputs, stored persistently in SQLite.
@@ -23,7 +23,7 @@ An independent, open-source **FM Radio Data System (RDS/RBDS) controller** for r
 - JSON-safe template rendering and URL-encoded GET placeholders.
 - Linux systemd installer and persistent database storage.
 - Configurable RDS/RBDS profiles with creation, editing, validation, and preview (encoder transmission is not yet connected).
-- Alpha.2 scheduled metadata override prototype; not yet connected to RDS/RT/RT+ fields or encoder transmission.
+- Alpha.2 scheduled metadata override prototype; RDS-specific scheduling and full internet-stream metadata scheduling still need completion.
 - Foundational TCP, UDP, and optional RS-232/USB serial byte transports for future encoder adapters; these are not yet connected to live RDS transmission.
 
 ## Requirements
@@ -47,7 +47,7 @@ Open `http://SERVER-IP:8000` in a browser.
 
 ## Configure
 
-The current alpha input screen supports AzuraCast as a temporary metadata-source adapter. The intended FM workflow is to connect supported playout/automation software, configure each station's RDS/RBDS profile, then configure a compatible RDS encoder. No station is preconfigured.
+The current alpha input screen supports AzuraCast as an internet-radio metadata source. The FM workflow is to connect supported playout/automation software, configure each station's RDS/RBDS profile, then configure a compatible RDS encoder. Internet-radio workflows use their own streaming-server integrations. No station is preconfigured.
 
 ## API
 
