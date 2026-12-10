@@ -96,6 +96,32 @@ class ArtworkLookupTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["artwork_source"], "Deezer Search")
         self.assertEqual(save.call_args.args[0]["source"], "Deezer Search")
 
+    async def test_provider_priority_can_put_deezer_first(self):
+        requested = []
+
+        async def handler(request):
+            requested.append(request.url.host)
+            if request.url.host == "api.deezer.com":
+                return httpx.Response(200, json={"data": [{
+                    "title": "Example Song",
+                    "artist": {"name": "Example Artist"},
+                    "album": {"cover_xl": "https://cdn-images.dzcdn.net/images/cover/example/1000x1000-000000-80-0-0.jpg"},
+                }]})
+            return httpx.Response(200, json={"results": []})
+
+        client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        with patch("app.metadata.artwork_lookup.get_artwork_cache", return_value=None), patch(
+            "app.metadata.artwork_lookup.save_artwork_cache"
+        ):
+            result = await lookup_artwork(
+                {"artist": "Example Artist", "title": "Example Song", "art": ""},
+                client,
+                provider_order=["deezer", "itunes"],
+            )
+        await client.aclose()
+        self.assertEqual(requested, ["api.deezer.com"])
+        self.assertEqual(result["artwork_source"], "Deezer Search")
+
     async def test_configured_fallback_is_used_when_song_and_album_do_not_match(self):
         async def handler(request):
             return httpx.Response(200, json={"results": []})
