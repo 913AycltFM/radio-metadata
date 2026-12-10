@@ -37,6 +37,7 @@ from app.database import (
     list_merge_profiles, get_merge_profile, save_merge_profile,
     list_data_rules, get_data_rule, save_data_rule, delete_data_rule,
     list_input_schedules, get_input_schedule, save_input_schedule, delete_input_schedule,
+    get_application_settings, save_application_settings,
 )
 from app.metadata.scheduling import resolve_input_schedule
 
@@ -52,6 +53,20 @@ logger = logging.getLogger("radio_metadata.outputs")
 UPDATE_STATUS_FILE = Path(os.getenv("RADIO_METADATA_UPDATE_STATUS", "/var/lib/radio-metadata/update-status.json"))
 GITHUB_REPO = "913AycltFM/radio-metadata"
 update_lock = asyncio.Lock()
+
+
+class ApplicationSettingsUpdate(BaseModel):
+    application_name: str = Field(min_length=1, max_length=80)
+    default_poll_interval_seconds: int = Field(ge=5, le=300)
+    dashboard_refresh_seconds: int = Field(ge=10, le=300)
+
+    @field_validator("application_name")
+    @classmethod
+    def normalize_application_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Application name cannot be blank.")
+        return value
 
 
 class InputCreate(BaseModel):
@@ -603,6 +618,17 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+
+
+@app.get("/api/settings")
+async def application_settings() -> dict[str, Any]:
+    return {"settings": get_application_settings()}
+
+
+@app.put("/api/settings")
+async def update_application_settings(item: ApplicationSettingsUpdate) -> dict[str, Any]:
+    settings = save_application_settings(item.model_dump())
+    return {"settings": settings, "message": "Application settings saved."}
 
 
 @app.get("/api/update")
