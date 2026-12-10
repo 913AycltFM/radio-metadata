@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field, HttpUrl, field_validator
 from urllib.parse import urlsplit
 
 from app.outputs import DEFAULT_TEMPLATE, deliver_output
+from app.metadata.merge import merge_metadata, MERGE_FIELDS
 from app.version import __version__
 
 from app.database import (
@@ -29,6 +30,7 @@ from app.database import (
     get_output_logs, record_output_log, list_rds_profiles, get_rds_profile, save_rds_profile,
     list_scheduled_messages, get_scheduled_message, save_scheduled_message,
     delete_scheduled_message, get_active_scheduled_message,
+    list_merge_profiles, get_merge_profile, save_merge_profile,
 )
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -123,6 +125,43 @@ class ScheduledMessage(BaseModel):
         if value.tzinfo is None or value.utcoffset() is None:
             raise ValueError("Schedule times must include a timezone.")
         return value.astimezone(timezone.utc)
+
+
+
+class MergeProfile(BaseModel):
+    station_id: str = Field(min_length=1, max_length=120)
+    priorities: dict[str, list[str]] = Field(default_factory=dict)
+    fallback: dict[str, str] = Field(default_factory=dict)
+
+    @field_validator("station_id")
+    @classmethod
+    def validate_merge_station_id(cls, value: str) -> str:
+        if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", value):
+            raise ValueError("Station ID may contain only letters, numbers, dots, underscores, and hyphens.")
+        return value
+
+    @field_validator("priorities")
+    @classmethod
+    def validate_merge_priorities(cls, value: dict[str, list[str]]) -> dict[str, list[str]]:
+        unknown = set(value) - set(MERGE_FIELDS)
+        if unknown:
+            raise ValueError("Unsupported merge fields: " + ", ".join(sorted(unknown)))
+        for field, ids in value.items():
+            if len(ids) > 50 or len(set(ids)) != len(ids):
+                raise ValueError(f"Priority list for {field} must have unique source IDs.")
+            if any(not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", source_id) for source_id in ids):
+                raise ValueError("Source IDs may contain only letters, numbers, dots, underscores, and hyphens.")
+        return value
+
+    @field_validator("fallback")
+    @classmethod
+    def validate_merge_fallback(cls, value: dict[str, str]) -> dict[str, str]:
+        unknown = set(value) - set(MERGE_FIELDS)
+        if unknown:
+            raise ValueError("Unsupported fallback fields: " + ", ".join(sorted(unknown)))
+        if any(len(item) > 1000 for item in value.values()):
+            raise ValueError("Fallback values cannot exceed 1000 characters.")
+        return value
 
 
 class OutputCreate(BaseModel):
@@ -398,6 +437,45 @@ async def remove_input(input_id: str) -> Response:
     if not delete_input(input_id):
         raise HTTPException(status_code=404, detail="Input not found")
     return Response(status_code=204)
+
+
+@app.get("/api/merge")
+async def merge_profiles() -> dict[str, Any]:
+    profiles = list_merge_profiles()
+    return {"count": len(profiles), "profiles": profiles, "fields": list(MERGE_FIELDS)}
+
+
+@app.get("/api/merge/{station_id}")
+async def get_station_merge_profile(station_id: str) -> dict[str, Any]:
+    profile = get_merge_profile(station_id)
+    if not profile:
+        raise HTTPException(status_code=404, detail="Merge profile not found")
+    return {"profile": profile}
+
+
+@app.put("/api/merge/{station_id}")
+async def put_station_merge_profile(station_id: str, item: MergeProfile) -> dict[str, Any]:
+    if station_id != item.station_id:
+        raise HTTPException(status_code=400, detail="Station ID in URL and request body must match.")
+    known_sources = {source["id"] for source in list_inputs()}
+    unknown_sources = {source_id for ids in item.priorities.values() for source_id in ids} - known_sources
+    if unknown_sources:
+        raise HTTPException(status_code=422, detail="Unknown input source IDs: " + ", ".join(sorted(unknown_sources)))
+    saved = save_merge_profile(item.model_dump())
+    return {"profile": saved}
+
+
+@app.post("/api/merge/{station_id}/preview")
+async def preview_station_merge(station_id: str) -> dict[str, Any]:
+    profile = get_merge_profile(station_id)
+    if not profile:
+        raise HTTPException(status_code=404, detail="Merge profile not found")
+    sources = [source for source in latest_stations if source["id"] in {
+        source_id for ids in profile["priorities"].values() for source_id in ids
+    }]
+    return {"station_id": station_id, "merged": merge_metadata(
+        sources, profile["priorities"], profile["fallback"]
+    ), "source_count": len(sources), "preview_only": True}
 
 
 @app.get("/api/rds")
