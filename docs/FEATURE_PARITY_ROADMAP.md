@@ -36,7 +36,7 @@ with every vendor.
 
 | Feature | Current status |
 |---|---|
-| Generic metadata inputs | AzuraCast, HTTP/HTTPS JSON (GET/POST, Basic/Bearer, headers, nested mapping), RSS/Atom field mapping, newline-delimited JSON over TCP, and local JSON files are implemented with polling and test connection. Vendor-specific automation adapters, retries, SSRF hardening, and production integration tests remain |
+| Generic metadata inputs | AzuraCast, HTTP/HTTPS JSON and XML (GET/POST, Basic/Bearer, headers, nested mapping), RSS/Atom field mapping, newline-delimited JSON over TCP, local JSON/XML files, StationPlaylist Studio XML files, and Icecast status JSON per mountpoint are implemented with polling and connection tests. Vendor-specific automation adapters, retries, SSRF hardening, and production integration tests remain |
 | HTTP/TCP/UDP/Icecast/SHOUTcast metadata outputs | HTTP GET/POST, TCP/UDP, Icecast `/admin/metadata` mount updates with Basic authentication and positive response parsing, SHOUTcast `admin.cgi` stream updates, bounded retries for transient failures, automatic dispatch, test sends, secret-safe API responses, and delivery logs are implemented; real-server interoperability and reliability testing remain |
 | Song history and delivery logs | Persistent history, station filtering, text search across artist/title/album, bounded pagination, a public station-scoped JSON API, and a responsive searchable HTML iframe embed are implemented; retention and failure-path tests remain |
 | RDS/RBDS profile CRUD and preview | Implemented; enabled profiles now feed the initial UECP PS/RadioText output path |
@@ -47,7 +47,7 @@ with every vendor.
 | Data Rules | Persistence, API, dashboard create/edit/list/delete, sample-metadata preview, deterministic text transforms, minimum-duration filtering, asset-type allow-lists, Unicode-to-ASCII transliteration, custom find/replace substitutions, and live dispatch integrated; richer conditional logic and broader integration coverage remain |
 | Input scheduling | Weekly recurrence, IANA time zones, overnight windows, included/excluded calendar-date exceptions, priority-based online failover, persistence/API/UI, and live metadata source selection implemented; broader integration tests remain |
 | Generic vendor-specific automation adapters | Not implemented; connector framework and vendor protocol adapters remain a major next milestone |
-| StationPlaylist integration | Not implemented |
+| StationPlaylist integration | Implemented as a local XML-file connector; Studio must write its Now Playing XML file to a path readable by the Radio Metadata service account. This is not a proprietary direct API or FTP receiver. |
 | Artwork library/cache | Station/global manual artwork rules, persistent positive/negative lookup cache, exact Unicode-normalized song matching, exact album-level fallback lookup, provider attribution, and forwarding through the existing output pipeline are implemented; additional providers, additional providers and configurable provider priority, per-station fallback overrides, and managed local image caching remain |
 | Manual live overrides | Persistent per-station live overrides, enable/disable, expiry, clear/restore, and dispatch priority are implemented for the current HTTP output path; RDS encoder and streaming-server delivery remain |
 | RT+ message builder/tagging | RT+ AID and title/artist character-position tagging preview implemented with API and unit tests; ODA group 3A identification, application-group bit encoding, and live RT+ encoder transmission remain |
