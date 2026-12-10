@@ -200,8 +200,8 @@ async def remove_input(input_id: str) -> Response:
 
 
 @app.get("/api/stations")
-async def get_stations() -> dict[str, Any]:
-    values = await poll_once()
+async def get_stations(refresh: bool = False) -> dict[str, Any]:
+    values = await poll_once() if refresh or not latest_stations else latest_stations
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "station_count": len(values),
