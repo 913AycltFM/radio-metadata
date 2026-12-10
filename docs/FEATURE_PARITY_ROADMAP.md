@@ -41,7 +41,8 @@ with every vendor.
 | Song history and delivery logs | Baseline implemented; retention and failure-path tests remain |
 | RDS/RBDS profile CRUD and preview | Implemented; preview only, no live encoder dispatch |
 | TCP, UDP and serial byte transports | Implemented primitives; no encoder protocol framing |
-| Timed generic metadata override | Alpha prototype for HTTP outputs; not complete RDS or streaming-server scheduling |
+| Timed scheduled messages | One-time and weekly recurring station messages, IANA time zones, overnight windows, station/global scope, persistence/API/UI, and live dispatch are implemented for the generic HTTP metadata output path; timed RDS PS/RadioText and streaming-server-specific scheduling remain |
+| Manual live overrides | Persistent per-station live overrides, enable/disable, expiry, clear/restore, and dispatch priority are implemented for the current HTTP output path; RDS encoder and streaming-server delivery remain |
 | Per-field metadata merge | Explicit source groups, per-field priorities, fallbacks, persistence/API/UI, preview, and live dispatch integrated; unavailable-source failover and overlapping-profile semantics need hardening |
 | Data Rules | Persistence, API, dashboard create/edit/list/delete, sample-metadata preview, deterministic transforms/filters, and live dispatch integrated; advanced conditions and broader integration coverage remain |
 | Input scheduling | Weekly recurrence, IANA time zones, overnight windows, included/excluded calendar-date exceptions, priority-based online failover, persistence/API/UI, and live metadata source selection implemented; broader integration tests remain |
