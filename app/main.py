@@ -53,6 +53,7 @@ poll_lock = asyncio.Lock()
 latest_stations: list[dict[str, Any]] = []
 last_polled: dict[str, float] = {}
 last_scheduled_state: dict[str, str | None] = {}
+last_live_override_state: dict[str, str | None] = {}
 last_input_schedule_state: dict[str, str | None] = {}
 logger = logging.getLogger("radio_metadata.outputs")
 UPDATE_STATUS_FILE = Path(os.getenv("RADIO_METADATA_UPDATE_STATUS", "/var/lib/radio-metadata/update-status.json"))
@@ -472,6 +473,18 @@ def input_payload(
     }
 
 
+async def dispatch_current_live_override(station_id: str) -> None:
+    now = datetime.now(timezone.utc).isoformat()
+    for station in latest_stations:
+        key = str(station.get("station_id") or station.get("id") or "")
+        if station_id != "*" and station_id not in {key, str(station.get("id") or "")}:
+            continue
+        active = get_active_live_override(key, now)
+        state = f"{active['id']}:{active['updated_at']}" if active else None
+        last_live_override_state[key] = state
+        await dispatch_metadata(station)
+
+
 async def dispatch_metadata(metadata: dict[str, Any]) -> None:
     station_key = str(metadata.get("station_id") or metadata.get("id") or "")
     now = datetime.now(timezone.utc).isoformat()
@@ -688,6 +701,12 @@ async def scheduled_message_loop() -> None:
                 station_id = str(station.get("station_id") or station.get("id") or "")
                 if not station_id:
                     continue
+                live_override = get_active_live_override(station_id, now)
+                live_state = f"{live_override['id']}:{live_override['updated_at']}" if live_override else None
+                previous_live_state = last_live_override_state.get(station_id)
+                last_live_override_state[station_id] = live_state
+                if live_state != previous_live_state and (live_state is not None or previous_live_state is not None):
+                    await dispatch_metadata(station)
                 active = get_active_scheduled_message(station_id, now)
                 state = f"{active['id']}:{active['updated_at']}" if active else None
                 previous = last_scheduled_state.get(station_id)
@@ -1312,6 +1331,7 @@ async def create_live_override(item: LiveOverride) -> dict[str, Any]:
     if item.expires_at and item.expires_at <= now:
         raise HTTPException(status_code=422, detail="Expiry time must be in the future.")
     saved = save_live_override(live_override_payload(item))
+    await dispatch_current_live_override(item.station_id)
     return {"override": saved}
 
 
@@ -1327,8 +1347,10 @@ async def update_live_override(override_id: str, item: LiveOverride) -> dict[str
 
 @app.delete("/api/live-overrides/{override_id}", status_code=204)
 async def remove_live_override(override_id: str) -> Response:
-    if not delete_live_override(override_id):
+    existing = get_live_override(override_id)
+    if not existing or not delete_live_override(override_id):
         raise HTTPException(status_code=404, detail="Live override not found")
+    await dispatch_current_live_override(existing["station_id"])
     return Response(status_code=204)
 
 
