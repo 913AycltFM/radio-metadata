@@ -1,6 +1,6 @@
 # Radio Metadata
 
-An independent, open-source radio metadata platform for Linux radio stations. It connects playout and streaming systems, normalizes now-playing data, and will distribute metadata to configured destinations.
+An independent, open-source radio metadata platform for Linux radio stations. It connects playout and streaming systems, normalizes now-playing data, and distributes metadata to configured destinations.
 
 **No licensing system:** no trials, license keys, activation, expiration, or license-based feature restrictions.
 
@@ -69,7 +69,12 @@ sudo systemctl restart radio-metadata
 - `POST /api/inputs` — add an AzuraCast input.
 - `PUT /api/inputs/{input_id}` — update an input.
 - `DELETE /api/inputs/{input_id}` — delete an input.
-- `GET /api/outputs` — list configured HTTP destinations.\n- `POST /api/outputs` — add an HTTP GET or POST destination.\n- `PUT /api/outputs/{output_id}` — update a destination.\n- `DELETE /api/outputs/{output_id}` — delete a destination.\n- `POST /api/outputs/{output_id}/test` — send a test using current metadata or sample data.\n- `GET /api/stations` — latest station metadata and connection status.
+- `GET /api/outputs` — list configured HTTP destinations.
+- `POST /api/outputs` — add an HTTP GET or POST destination.
+- `PUT /api/outputs/{output_id}` — update a destination.
+- `DELETE /api/outputs/{output_id}` — delete a destination.
+- `POST /api/outputs/{output_id}/test` — send a test using current metadata or sample data.
+- `GET /api/stations` — latest station metadata and connection status.
 - `GET /api/history` — most recent 50 history entries.
 - `GET /api/history?limit=100` — up to 500 entries.
 - `GET /api/history?station_id=main` — history for one input ID.
