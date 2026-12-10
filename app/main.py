@@ -136,6 +136,7 @@ class ScheduledMessage(BaseModel):
 
 class MergeProfile(BaseModel):
     station_id: str = Field(min_length=1, max_length=120)
+    source_ids: list[str] = Field(default_factory=list, max_length=50)
     priorities: dict[str, list[str]] = Field(default_factory=dict)
     fallback: dict[str, str] = Field(default_factory=dict)
 
@@ -144,6 +145,15 @@ class MergeProfile(BaseModel):
     def validate_merge_station_id(cls, value: str) -> str:
         if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", value):
             raise ValueError("Station ID may contain only letters, numbers, dots, underscores, and hyphens.")
+        return value
+
+    @field_validator("source_ids")
+    @classmethod
+    def validate_merge_source_ids(cls, value: list[str]) -> list[str]:
+        if len(set(value)) != len(value):
+            raise ValueError("Merge source IDs must be unique.")
+        if any(not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", source_id) for source_id in value):
+            raise ValueError("Source IDs may contain only letters, numbers, dots, underscores, and hyphens.")
         return value
 
     @field_validator("priorities")
@@ -400,7 +410,9 @@ async def poll_sources(due_only: bool = False) -> list[dict[str, Any]]:
             profiles = list_merge_profiles()
             for profile in profiles:
                 priorities = profile.get("priorities") or {}
-                configured_ids = {source_id for ids in priorities.values() for source_id in ids}
+                configured_ids = set(profile.get("source_ids") or [])
+                if not configured_ids:
+                    configured_ids = {source_id for ids in priorities.values() for source_id in ids}
                 if not configured_ids:
                     configured_ids = {item["id"] for item in sources}
                 affected = changed_ids & configured_ids
@@ -630,7 +642,8 @@ async def put_station_merge_profile(station_id: str, item: MergeProfile) -> dict
     if station_id != item.station_id:
         raise HTTPException(status_code=400, detail="Station ID in URL and request body must match.")
     known_sources = {source["id"] for source in list_inputs()}
-    unknown_sources = {source_id for ids in item.priorities.values() for source_id in ids} - known_sources
+    referenced_sources = set(item.source_ids) | {source_id for ids in item.priorities.values() for source_id in ids}
+    unknown_sources = referenced_sources - known_sources
     if unknown_sources:
         raise HTTPException(status_code=422, detail="Unknown input source IDs: " + ", ".join(sorted(unknown_sources)))
     saved = save_merge_profile(item.model_dump())
@@ -642,7 +655,9 @@ async def preview_station_merge(station_id: str) -> dict[str, Any]:
     profile = get_merge_profile(station_id)
     if not profile:
         raise HTTPException(status_code=404, detail="Merge profile not found")
-    source_ids = {source_id for ids in profile["priorities"].values() for source_id in ids}
+    source_ids = set(profile.get("source_ids") or [])
+    if not source_ids:
+        source_ids = {source_id for ids in profile["priorities"].values() for source_id in ids}
     sources = [
         source for source in latest_stations
         if not source_ids or source["id"] in source_ids
