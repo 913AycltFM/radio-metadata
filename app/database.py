@@ -102,6 +102,24 @@ def initialize_database() -> None:
             "CREATE INDEX IF NOT EXISTS idx_outputs_enabled ON outputs(enabled)"
         )
         connection.execute("""
+            CREATE TABLE IF NOT EXISTS artwork_library (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                station_id TEXT NOT NULL DEFAULT '*',
+                artist_match TEXT NOT NULL DEFAULT '',
+                album_match TEXT NOT NULL DEFAULT '',
+                match_type TEXT NOT NULL DEFAULT 'exact',
+                artwork_url TEXT NOT NULL,
+                priority INTEGER NOT NULL DEFAULT 100,
+                replace_existing INTEGER NOT NULL DEFAULT 0,
+                enabled INTEGER NOT NULL DEFAULT 1,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        connection.execute("CREATE INDEX IF NOT EXISTS idx_artwork_library_match ON artwork_library(enabled, station_id, priority)")
+
+        connection.execute("""
             CREATE TABLE IF NOT EXISTS rds_profiles (
                 station_id TEXT PRIMARY KEY,
                 station_name TEXT NOT NULL,
@@ -722,4 +740,50 @@ def save_rds_output(item: dict[str, Any]) -> dict[str, Any]:
 def delete_rds_output(output_id: str) -> bool:
     with db_connection() as connection:
         cursor = connection.execute("DELETE FROM rds_outputs WHERE id = ?", (output_id,))
+    return cursor.rowcount > 0
+
+
+
+def list_artwork_entries() -> list[dict[str, Any]]:
+    with db_connection() as connection:
+        rows = connection.execute(
+            "SELECT * FROM artwork_library ORDER BY priority, name COLLATE NOCASE"
+        ).fetchall()
+    return [{
+        **dict(row),
+        "enabled": bool(row["enabled"]),
+        "replace_existing": bool(row["replace_existing"]),
+    } for row in rows]
+
+
+def get_artwork_entry(entry_id: str) -> dict[str, Any] | None:
+    return next((item for item in list_artwork_entries() if item["id"] == entry_id), None)
+
+
+def save_artwork_entry(item: dict[str, Any]) -> dict[str, Any]:
+    with db_connection() as connection:
+        connection.execute("""
+            INSERT INTO artwork_library
+                (id, name, station_id, artist_match, album_match, match_type,
+                 artwork_url, priority, replace_existing, enabled)
+            VALUES
+                (:id, :name, :station_id, :artist_match, :album_match, :match_type,
+                 :artwork_url, :priority, :replace_existing, :enabled)
+            ON CONFLICT(id) DO UPDATE SET
+                name=excluded.name, station_id=excluded.station_id,
+                artist_match=excluded.artist_match, album_match=excluded.album_match,
+                match_type=excluded.match_type, artwork_url=excluded.artwork_url,
+                priority=excluded.priority, replace_existing=excluded.replace_existing,
+                enabled=excluded.enabled, updated_at=CURRENT_TIMESTAMP
+        """, {
+            **item,
+            "replace_existing": int(bool(item.get("replace_existing"))),
+            "enabled": int(bool(item["enabled"])),
+        })
+    return get_artwork_entry(item["id"]) or item
+
+
+def delete_artwork_entry(entry_id: str) -> bool:
+    with db_connection() as connection:
+        cursor = connection.execute("DELETE FROM artwork_library WHERE id = ?", (entry_id,))
     return cursor.rowcount > 0
