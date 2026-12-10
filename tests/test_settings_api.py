@@ -18,13 +18,13 @@ class ApplicationSettingsApiTests(unittest.TestCase):
         with patch("app.main.get_application_settings", return_value=self.settings):
             response = self.client.get("/api/settings")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["settings"], {**self.settings, "application_name": "Radio Metadata"})
+        self.assertEqual(response.json()["settings"], self.settings)
 
     def test_update_settings_saves_valid_preferences(self):
         with patch("app.main.save_application_settings", return_value=self.settings) as save:
             response = self.client.put("/api/settings", json={"default_poll_interval_seconds": 20})
         self.assertEqual(response.status_code, 200, response.text)
-        self.assertEqual(response.json()["settings"]["application_name"], "Radio Metadata")
+        self.assertNotIn("application_name", response.json()["settings"])
         save.assert_called_once_with({"default_poll_interval_seconds": 20})
 
     def test_update_settings_accepts_https_artwork_fallback(self):
