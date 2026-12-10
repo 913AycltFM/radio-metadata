@@ -134,6 +134,7 @@ async def lookup_artwork(metadata: dict[str, Any], client: httpx.AsyncClient | N
             "title": title,
             "artwork_url": artwork_url,
             "expires_at": (now + ttl).isoformat(),
+            "source": source,
         })
         if artwork_url:
             return {**metadata, "art": artwork_url, "artwork_source": source}
