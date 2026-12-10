@@ -51,6 +51,7 @@ last_input_schedule_state: dict[str, str | None] = {}
 logger = logging.getLogger("radio_metadata.outputs")
 UPDATE_STATUS_FILE = Path(os.getenv("RADIO_METADATA_UPDATE_STATUS", "/var/lib/radio-metadata/update-status.json"))
 GITHUB_REPO = "913AycltFM/radio-metadata"
+update_lock = asyncio.Lock()
 
 
 class InputCreate(BaseModel):
@@ -606,16 +607,29 @@ app = FastAPI(
 
 @app.get("/api/update")
 async def check_update() -> dict[str, Any]:
-    try:
-        async with httpx.AsyncClient(timeout=8.0, headers={"Accept": "application/vnd.github+json"}) as client:
-            response = await client.get(f"https://api.github.com/repos/{GITHUB_REPO}/commits/main")
-            response.raise_for_status()
-            latest = response.json()
-        local = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True, timeout=3, check=True).stdout.strip()
-        latest_sha = latest["sha"]
-        return {"current_version": app.version, "current_commit": local[:7], "latest_commit": latest_sha[:7], "update_available": local != latest_sha, "checked_at": datetime.now(timezone.utc).isoformat()}
-    except (httpx.HTTPError, KeyError, OSError, subprocess.SubprocessError) as exc:
-        raise HTTPException(status_code=503, detail=f"Unable to check GitHub for updates: {exc}") from exc
+    last_error: Exception | None = None
+    for attempt in range(3):
+        try:
+            async with httpx.AsyncClient(timeout=15.0, headers={"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}) as client:
+                response = await client.get(f"https://api.github.com/repos/{GITHUB_REPO}/commits/main")
+                response.raise_for_status()
+                latest = response.json()
+            local = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True, timeout=5, check=True).stdout.strip()
+            latest_sha = latest["sha"]
+            return {"current_version": app.version, "current_commit": local[:7], "latest_commit": latest_sha[:7], "update_available": local != latest_sha, "checked_at": datetime.now(timezone.utc).isoformat()}
+        except (httpx.HTTPError, KeyError, OSError, subprocess.SubprocessError) as exc:
+            last_error = exc
+            if attempt < 2:
+                await asyncio.sleep(1.5 * (attempt + 1))
+    raise HTTPException(status_code=503, detail=f"Unable to check GitHub after 3 attempts: {last_error}") from last_error
+
+
+def write_update_status(state: str, message: str) -> None:
+    UPDATE_STATUS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    payload = {"state": state, "message": message, "updated_at": datetime.now(timezone.utc).isoformat()}
+    temporary = UPDATE_STATUS_FILE.with_name(UPDATE_STATUS_FILE.name + ".tmp")
+    temporary.write_text(json.dumps(payload), encoding="utf-8")
+    os.replace(temporary, UPDATE_STATUS_FILE)
 
 
 @app.get("/api/update/status")
@@ -623,24 +637,41 @@ async def update_status() -> dict[str, Any]:
     if not UPDATE_STATUS_FILE.exists():
         return {"state": "idle", "message": "No update has been run yet."}
     try:
-        return json.loads(UPDATE_STATUS_FILE.read_text(encoding="utf-8"))
+        result = json.loads(UPDATE_STATUS_FILE.read_text(encoding="utf-8"))
+        if result.get("state") not in {"idle", "starting", "running", "success", "failed"}:
+            return {"state": "unknown", "message": "The updater returned an unrecognized status."}
+        return result
     except (OSError, ValueError):
         return {"state": "unknown", "message": "Update status is temporarily unavailable."}
 
 
 @app.post("/api/update")
 async def start_update() -> dict[str, str]:
-    status = await update_status()
-    if status.get("state") == "running":
-        raise HTTPException(status_code=409, detail="An update is already running.")
-    helper = "/usr/local/sbin/radio-metadata-update"
-    if not Path(helper).is_file():
-        raise HTTPException(status_code=503, detail="Updater is not installed. Re-run the latest installer first.")
-    try:
-        subprocess.Popen(["sudo", "-n", helper], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, close_fds=True)
-    except OSError as exc:
-        raise HTTPException(status_code=503, detail=f"Unable to start updater: {exc}") from exc
-    return {"status": "started", "message": "Update started. The dashboard will reconnect when the service restarts."}
+    async with update_lock:
+        status = await update_status()
+        if status.get("state") in {"starting", "running"}:
+            raise HTTPException(status_code=409, detail="An update is already running.")
+        helper = "/usr/local/sbin/radio-metadata-update"
+        if not Path(helper).is_file():
+            raise HTTPException(status_code=503, detail="Updater is not installed. Re-run the latest installer first.")
+        write_update_status("starting", "Preparing the update service.")
+        try:
+            result = subprocess.run(
+                ["sudo", "-n", helper],
+                stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                timeout=12, check=False,
+            )
+            if result.returncode != 0:
+                detail = (result.stderr or result.stdout or "The updater could not be launched.").strip()[-1000:]
+                write_update_status("failed", f"Unable to launch updater: {detail}")
+                raise HTTPException(status_code=503, detail=f"Unable to launch updater: {detail}")
+        except subprocess.TimeoutExpired as exc:
+            write_update_status("failed", "The updater launch command timed out. No update was confirmed.")
+            raise HTTPException(status_code=503, detail="The updater launch command timed out.") from exc
+        except OSError as exc:
+            write_update_status("failed", f"Unable to launch updater: {exc}")
+            raise HTTPException(status_code=503, detail=f"Unable to launch updater: {exc}") from exc
+        return {"status": "started", "message": "Update service accepted the job. Monitoring will continue through the restart."}
 
 
 @app.get("/api/health")
