@@ -270,8 +270,7 @@ async def read_station(client: httpx.AsyncClient, source: dict[str, Any]) -> dic
             "received_at": datetime.now(timezone.utc).isoformat(),
         })
         if result["online"]:
-            if record_now_playing(result, result["received_at"]):
-                await dispatch_metadata(result)
+            result["metadata_changed"] = record_now_playing(result, result["received_at"])
     except (httpx.HTTPError, ValueError, TypeError, KeyError) as exc:
         result["error"] = str(exc)
     return result
@@ -288,14 +287,42 @@ async def poll_sources(due_only: bool = False) -> list[dict[str, Any]]:
             sources_to_read = [item for item in sources if now - last_polled.get(item["id"], 0) >= item["poll_interval_seconds"]]
         else:
             sources_to_read = sources
+        changed_ids: set[str] = set()
         if sources_to_read:
             timeout = httpx.Timeout(8.0, connect=4.0)
             async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
                 values = await asyncio.gather(*(read_station(client, item) for item in sources_to_read))
             for item, value in zip(sources_to_read, values):
+                if value.get("metadata_changed") and value.get("online"):
+                    changed_ids.add(value["id"])
                 latest_by_id[item["id"]] = value
                 last_polled[item["id"]] = now
         latest_stations = [latest_by_id[item["id"]] for item in sources if item["id"] in latest_by_id]
+        if changed_ids:
+            profiles = list_merge_profiles()
+            handled_sources: set[str] = set()
+            for profile in profiles:
+                priorities = profile.get("priorities") or {}
+                configured_ids = {source_id for ids in priorities.values() for source_id in ids}
+                if not configured_ids:
+                    configured_ids = {item["id"] for item in sources}
+                affected = changed_ids & configured_ids
+                if not affected:
+                    continue
+                merge_sources = [item for item in latest_stations if item["id"] in configured_ids]
+                if not merge_sources:
+                    continue
+                merged = merge_metadata(merge_sources, priorities, profile.get("fallback") or {})
+                merged["id"] = profile["station_id"]
+                merged["name"] = next((item["name"] for item in merge_sources if item["id"] == profile["station_id"]), profile["station_id"])
+                merged["shortcode"] = next((item["shortcode"] for item in merge_sources if item["id"] == profile["station_id"]), profile["station_id"])
+                merged["online"] = any(item.get("online") for item in merge_sources)
+                await dispatch_metadata(merged)
+                handled_sources.update(affected)
+            for source_id in changed_ids - handled_sources:
+                source = next((item for item in latest_stations if item["id"] == source_id), None)
+                if source:
+                    await dispatch_metadata(source)
         return latest_stations
 
 
