@@ -77,7 +77,7 @@ The domain must already resolve to this server, and inbound TCP ports **80 and 4
 sudo certbot --nginx -d metadata.example.com
 ```
 
-HTTPS is optional. If it is not selected, the existing HTTP/LAN installation behavior is retained. A domain name is required for this installer workflow; do not enter a bare IP address. HTTPS encrypts the connection but **does not add dashboard or API login protection**. The current alpha has no built-in user authentication. Do not expose this service publicly until you put it behind an authenticated access gateway or add application authentication.
+HTTPS is optional. If it is not selected, the existing HTTP/LAN installation behavior is retained. A domain name is required for this installer workflow; do not enter a bare IP address. Radio Metadata includes a one-time administrator setup flow and private administrator sign-in for the dashboard and management API. HTTPS encrypts the connection in transit; use it whenever credentials or station configuration cross an untrusted network. Configured incoming webhook routes are integration endpoints and should be protected by network controls or an authenticated reverse proxy when exposed beyond a trusted network.
 
 ## Configure
 
@@ -183,7 +183,7 @@ The SQLite database defaults to `data/radio-metadata.sqlite3` for development. S
 
 ## Security
 
-The dashboard and configuration API do not yet include user authentication. Do not expose the dashboard directly to the public internet. Keep it on a trusted LAN until authentication and HTTPS are implemented through a trusted reverse proxy or access gateway.
+The dashboard and management API require the private administrator session created during one-time first-run setup. There is no public registration or general user-account system. Use HTTPS for remote access, restrict network exposure with firewall or reverse-proxy controls, and protect configured incoming webhook endpoints separately because they are integration routes rather than administrator-login pages. Keep credentials and destination URLs private.
 
 
 ## Sign-in and first-run setup
