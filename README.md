@@ -114,6 +114,10 @@ For GET requests, placeholders in the URL are URL-encoded. POST supports JSON, p
 
 Only configure destinations you trust. Output URLs can point to private LAN services, which supports local radio automation and station systems.
 
+## Updating from the dashboard
+
+Open **Settings → Application updates**, check for a newer commit, then select **Update now**. The service briefly restarts. Station settings, RDS profiles, and song history are stored separately and preserved. Existing installations must run the current installer once to install the restricted updater helper.
+
 ## Service operations
 
 ```bash
