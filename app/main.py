@@ -202,7 +202,7 @@ class InputCreate(BaseModel):
         elif self.input_type == "radiodj":
             if not self.file_path.strip() or not Path(self.file_path).is_absolute():
                 raise ValueError("RadioDJ inputs require an absolute path to the Now Playing Info plugin text-export file.")
-            if "\\n" in self.radiodj_separator or "\\r" in self.radiodj_separator:
+            if "\n" in self.radiodj_separator or "\r" in self.radiodj_separator:
                 raise ValueError("RadioDJ artist/title separator cannot contain a line break.")
         elif self.input_type == "icecast":
             if self.base_url is None or self.base_url.scheme not in {"http", "https"}:
