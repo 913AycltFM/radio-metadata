@@ -31,7 +31,7 @@ from app.database import (
     delete_input, get_song_history, initialize_database, list_inputs,
     record_now_playing, save_input, get_webhook_input,
     delete_output, get_output, list_outputs, save_output,
-    get_output_logs, record_output_log, list_rds_profiles, get_rds_profile, save_rds_profile,
+    get_output_logs, record_output_log, list_rds_profiles, get_rds_profile, save_rds_profile, delete_rds_profile,
     list_scheduled_messages, get_scheduled_message, save_scheduled_message,
     delete_scheduled_message, get_active_scheduled_message,
     list_merge_profiles, get_merge_profile, save_merge_profile,
@@ -995,6 +995,15 @@ async def update_rds_profile(station_id: str, item: RDSProfile) -> dict[str, Any
     payload["station_id"] = station_id
     saved = save_rds_profile(payload)
     return {"profile": saved}
+
+
+@app.delete("/api/rds/{station_id}")
+async def remove_rds_profile(station_id: str) -> dict[str, Any]:
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", station_id):
+        raise HTTPException(status_code=400, detail="Invalid station ID.")
+    if not delete_rds_profile(station_id):
+        raise HTTPException(status_code=404, detail="RDS profile not found.")
+    return {"deleted": True, "station_id": station_id}
 
 
 @app.get("/api/rds/{station_id}/preview")
