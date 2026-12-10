@@ -80,7 +80,7 @@ class ApplicationSettingsUpdate(BaseModel):
 
 class InputCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    input_type: Literal["azuracast", "webhook", "http", "rss"] = "azuracast"
+    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp"] = "azuracast"
     base_url: HttpUrl | None = None
     request_method: Literal["GET", "POST"] = "GET"
     auth_type: Literal["none", "bearer", "basic"] = "none"
@@ -88,6 +88,8 @@ class InputCreate(BaseModel):
     auth_username: str = Field(default="", max_length=300)
     auth_password: str = Field(default="", max_length=2048)
     custom_headers: dict[str, str] = Field(default_factory=dict)
+    tcp_host: str = Field(default="", max_length=253)
+    tcp_port: int | None = Field(default=None, ge=1, le=65535)
     field_mapping: dict[str, str] = Field(default_factory=lambda: {"artist":"artist","title":"title","album":"album","art":"artwork_url"})
     station_shortcode: str = Field(default="", max_length=120)
     station_id: str = Field(default="", max_length=120)
@@ -102,18 +104,25 @@ class InputCreate(BaseModel):
         elif self.input_type == "webhook":
             if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", self.station_id.strip()):
                 raise ValueError("Webhook inputs require a station ID using letters, numbers, dots, underscores, or hyphens.")
-        else:
-            if self.base_url is None or self.base_url.scheme not in {"http", "https"}:
-                raise ValueError("HTTP inputs require an HTTP or HTTPS URL.")
-            if self.auth_type == "bearer" and not self.auth_token.strip():
-                raise ValueError("Enter a bearer token.")
-            if self.auth_type == "basic" and not self.auth_username.strip():
-                raise ValueError("Enter a basic-auth username.")
-            if len(self.custom_headers) > 20 or any(not re.fullmatch(r"[A-Za-z0-9-]{1,100}", k) or len(v)>2000 for k,v in self.custom_headers.items()):
-                raise ValueError("Custom headers are invalid.")
+        elif self.input_type == "tcp":
+            if not self.tcp_host.strip() or self.tcp_port is None:
+                raise ValueError("Generic TCP inputs require a host and port.")
             allowed = {"artist","title","album","art","duration","dj","listeners","next_title"}
             if set(self.field_mapping)-allowed or not self.field_mapping.get("title"):
                 raise ValueError("Map a JSON field to Title; only supported metadata fields can be mapped.")
+        else:
+            if self.base_url is None or self.base_url.scheme not in {"http", "https"}:
+                raise ValueError("HTTP and RSS inputs require an HTTP or HTTPS URL.")
+            if self.input_type == "http":
+                if self.auth_type == "bearer" and not self.auth_token.strip():
+                    raise ValueError("Enter a bearer token.")
+                if self.auth_type == "basic" and not self.auth_username.strip():
+                    raise ValueError("Enter a basic-auth username.")
+                if len(self.custom_headers) > 20 or any(not re.fullmatch(r"[A-Za-z0-9-]{1,100}", k) or len(v)>2000 for k,v in self.custom_headers.items()):
+                    raise ValueError("Custom headers are invalid.")
+            allowed = {"artist","title","album","art","duration","dj","listeners","next_title"}
+            if set(self.field_mapping)-allowed or not self.field_mapping.get("title"):
+                raise ValueError("Map a JSON or feed field to Title; only supported metadata fields can be mapped.")
         return self
 
 
@@ -487,11 +496,11 @@ def input_payload(
         "id": safe_id,
         "name": item.name.strip(),
         "input_type": item.input_type,
-        "base_url": str(item.base_url).rstrip("/") if item.base_url else "",
+        "base_url": (f"tcp://{item.tcp_host.strip()}:{item.tcp_port}" if item.input_type == "tcp" else str(item.base_url).rstrip("/") if item.base_url else ""),
         "station_shortcode": item.station_shortcode.strip(),
         "station_id": item.station_id.strip(),
         "webhook_secret_hash": webhook_secret_hash,
-        "input_config": json.dumps({"request_method":item.request_method,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"field_mapping":item.field_mapping}),
+        "input_config": json.dumps({"request_method":item.request_method,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"field_mapping":item.field_mapping}),
         "enabled": item.enabled,
         "poll_interval_seconds": item.poll_interval_seconds,
     }
@@ -641,11 +650,54 @@ async def read_rss_input(client: httpx.AsyncClient, source: dict[str, Any], *, r
     return result
 
 
+async def read_tcp_input(source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
+    config = json.loads(source.get("input_config") or "{}")
+    host, port = str(config.get("tcp_host") or ""), int(config.get("tcp_port") or 0)
+    result = {"id": source["id"], "name": source["name"], "shortcode": source["id"], "input_type": "tcp", "online": False}
+    writer = None
+    try:
+        if not host or not 1 <= port <= 65535:
+            raise ValueError("TCP host or port is not configured.")
+        reader, writer = await asyncio.wait_for(asyncio.open_connection(host, port, limit=262145), timeout=4.0)
+        line = await asyncio.wait_for(reader.readline(), timeout=4.0)
+        if not line:
+            raise ValueError("TCP peer closed the connection without sending metadata.")
+        if len(line) > 262144:
+            raise ValueError("TCP metadata line exceeds 256 KiB.")
+        data = json.loads(line.decode("utf-8-sig").strip())
+        if not isinstance(data, dict):
+            raise ValueError("TCP metadata message must be a JSON object.")
+        mapping = config.get("field_mapping", {})
+        values = {key: _read_json_path(data, path) for key, path in mapping.items()}
+        title = str(values.get("title") or "").strip()
+        if not title:
+            raise ValueError("Mapped TCP Title field is empty or missing.")
+        result.update({
+            "online": True, "title": title, "artist": str(values.get("artist") or ""),
+            "album": str(values.get("album") or ""), "art": str(values.get("art") or ""),
+            "duration": values.get("duration"), "dj": values.get("dj"),
+            "listeners": values.get("listeners"), "next_title": str(values.get("next_title") or ""),
+            "received_at": datetime.now(timezone.utc).isoformat(),
+        })
+        if record_history:
+            result["metadata_changed"] = record_now_playing(result, result["received_at"])
+    except (OSError, asyncio.TimeoutError, ValueError, TypeError, json.JSONDecodeError) as exc:
+        result["error"] = str(exc) or "TCP metadata connection failed."
+    finally:
+        if writer is not None:
+            writer.close()
+            with suppress(Exception):
+                await writer.wait_closed()
+    return result
+
+
 async def read_station(client: httpx.AsyncClient, source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
     if source.get("input_type") == "http":
         return await read_http_input(client, source, record_history=record_history)
     if source.get("input_type") == "rss":
         return await read_rss_input(client, source, record_history=record_history)
+    if source.get("input_type") == "tcp":
+        return await read_tcp_input(source, record_history=record_history)
     endpoint = f"{source['base_url'].rstrip('/')}/api/nowplaying/{source['station_shortcode']}"
     result: dict[str, Any] = {
         "id": source["id"], "name": source["name"],
@@ -687,7 +739,7 @@ async def poll_sources(due_only: bool = False) -> list[dict[str, Any]]:
     global latest_stations, last_polled
     async with poll_lock:
         all_enabled_inputs = [item for item in list_inputs() if item["enabled"]]
-        sources = [item for item in all_enabled_inputs if item["input_type"] in {"azuracast", "http", "rss"}]
+        sources = [item for item in all_enabled_inputs if item["input_type"] in {"azuracast", "http", "rss", "tcp"}]
         active_ids = {item["id"] for item in all_enabled_inputs}
         latest_by_id = {item["id"]: item for item in latest_stations if item["id"] in active_ids}
         now = asyncio.get_running_loop().time()
