@@ -1664,6 +1664,8 @@ async def test_saved_input_connection(input_id: str) -> dict[str, Any]:
 async def create_input(item: InputCreate) -> dict[str, Any]:
     if item.input_type == "acrcloud" and (not item.acrcloud_access_key.strip() or not item.acrcloud_access_secret.strip()):
         raise HTTPException(status_code=422, detail="ACRCloud access key and access secret are required.")
+    if item.input_type == "nprmetapub" and not item.metapub_api_key.strip():
+        raise HTTPException(status_code=422, detail="NPR PRSS MetaPub National PI requires the API client ID supplied by NPR Distribution.")
     payload = input_payload(item)
     if any(existing["id"] == payload["id"] for existing in list_inputs()):
         payload["id"] = f"{payload['id']}-{uuid4().hex[:6]}"
@@ -1714,6 +1716,10 @@ async def update_input(input_id: str, item: InputUpdate) -> dict[str, Any]:
         payload["input_config"] = json.dumps(next_config)
         if item.input_type == "acrcloud" and (not next_config.get("acrcloud_access_key") or not next_config.get("acrcloud_access_secret")):
             raise HTTPException(status_code=422, detail="ACRCloud access key and access secret are required.")
+    if item.input_type == "nprmetapub":
+        saved_config = json.loads(payload.get("input_config") or "{}")
+        if not saved_config.get("metapub_api_key"):
+            raise HTTPException(status_code=422, detail="NPR PRSS MetaPub API client ID is required.")
     return {"input": save_input(payload)}
 
 
