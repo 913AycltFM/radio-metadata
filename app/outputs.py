@@ -23,7 +23,11 @@ def render_template(template: str, metadata: dict[str, Any], *, url: bool = Fals
     }
     def replace(match: re.Match[str]) -> str:
         value = str(values[match.group(1)])
-        if url:\n            return quote(value, safe="")\n        if json_mode and match.group(1) != "duration":\n            return json.dumps(value)[1:-1]\n        return value
+        if url:
+            return quote(value, safe="")
+        if json_mode and match.group(1) != "duration":
+            return json.dumps(value)[1:-1]
+        return value
     return PLACEHOLDER.sub(replace, template)
 
 
