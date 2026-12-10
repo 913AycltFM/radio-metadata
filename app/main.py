@@ -1345,6 +1345,88 @@ async def read_npr_metapub_input(client: httpx.AsyncClient, source: dict[str, An
         result['error'] = str(exc)
     return result
 
+async def read_openweather_input(client: httpx.AsyncClient, source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
+    """Read current conditions from the OpenWeather Current Weather API."""
+    config = json.loads(source.get("input_config") or "{}")
+    result: dict[str, Any] = {
+        "id": source["id"], "name": source["name"],
+        "shortcode": source.get("station_id") or source["id"],
+        "station_id": source.get("station_id") or source["id"],
+        "input_type": "openweather", "online": False,
+    }
+    api_key = str(config.get("weather_api_key") or "").strip()
+    try:
+        latitude = float(config["weather_latitude"])
+        longitude = float(config["weather_longitude"])
+        location = str(config.get("weather_location") or "").strip()
+        units = str(config.get("weather_units") or "imperial")
+        language = str(config.get("weather_language") or "en")
+        if not api_key:
+            raise ValueError("OpenWeather requires an API key from your OpenWeather account.")
+        if not location or not (-90 <= latitude <= 90) or not (-180 <= longitude <= 180):
+            raise ValueError("OpenWeather requires a location name and valid latitude/longitude coordinates.")
+        if units not in {"standard", "metric", "imperial"}:
+            raise ValueError("Invalid OpenWeather units setting.")
+        response = await client.get(
+            str(source.get("base_url") or "https://api.openweathermap.org/data/2.5/weather"),
+            params={"lat": latitude, "lon": longitude, "appid": api_key, "units": units, "lang": language},
+            headers={"Accept": "application/json"},
+        )
+        if response.status_code == 401:
+            raise ValueError("OpenWeather rejected the API key. Check that it is correct and activated.")
+        if response.status_code == 429:
+            raise ValueError("OpenWeather rate limit reached. Check your plan and polling interval.")
+        response.raise_for_status()
+        if len(response.content) > 262144:
+            raise ValueError("OpenWeather response exceeds 256 KiB.")
+        payload = response.json()
+        weather_items = payload.get("weather") or []
+        if not isinstance(payload, dict) or not weather_items or not isinstance(weather_items[0], dict):
+            raise ValueError("OpenWeather returned no current weather condition.")
+        condition = str(weather_items[0].get("description") or weather_items[0].get("main") or "").strip()
+        if not condition:
+            raise ValueError("OpenWeather response is missing the weather description.")
+        main_data = payload.get("main") or {}
+        if not isinstance(main_data, dict) or main_data.get("temp") is None:
+            raise ValueError("OpenWeather response is missing the current temperature.")
+        temperature = float(main_data["temp"])
+        feels_like = main_data.get("feels_like")
+        symbol = "°F" if units == "imperial" else "°C" if units == "metric" else " K"
+        title = f"{condition[:1].upper() + condition[1:]} · {temperature:g}{symbol}"
+        place = str(payload.get("name") or location)
+        country = str((payload.get("sys") or {}).get("country") or "")
+        place_label = f"{place}, {country}" if country else place
+        humidity = main_data.get("humidity")
+        wind = payload.get("wind") or {}
+        wind_speed = wind.get("speed") if isinstance(wind, dict) else None
+        wind_unit = "mph" if units == "imperial" else "m/s"
+        details = []
+        if feels_like is not None:
+            details.append(f"Feels like {float(feels_like):g}{symbol.strip()}")
+        if humidity is not None:
+            details.append(f"Humidity {humidity}%")
+        if wind_speed is not None:
+            details.append(f"Wind {float(wind_speed):g} {wind_unit}")
+        description = " · ".join(details)
+        icon_code = str(weather_items[0].get("icon") or "").strip()
+        artwork = f"https://openweathermap.org/img/wn/{icon_code}@2x.png" if re.fullmatch(r"[0-9]{2}[dn]", icon_code) else ""
+        observed = payload.get("dt")
+        received_at = datetime.fromtimestamp(int(observed), timezone.utc).isoformat() if observed else datetime.now(timezone.utc).isoformat()
+        result.update({
+            "online": True, "title": title, "artist": place_label,
+            "album": description, "art": artwork, "asset_type": "Weather",
+            "program_name": f"Weather — {place_label}", "program_format": str((weather_items[0].get("main") or "Weather")),
+            "description": description, "temperature": temperature, "weather_condition": condition,
+            "humidity": humidity, "wind_speed": wind_speed, "weather_location": place_label,
+            "received_at": received_at,
+        })
+        if record_history:
+            result["metadata_changed"] = record_now_playing(result, received_at)
+    except (httpx.HTTPError, ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
+        result["error"] = str(exc)
+    return result
+
+
 async def read_station(client: httpx.AsyncClient, source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
     if source.get("input_type") == "nprmetapub":
         return await read_npr_metapub_input(client, source, record_history=record_history)
@@ -1823,7 +1905,7 @@ async def run_input_connection_test(source: dict[str, Any]) -> dict[str, Any]:
         "success": bool(result.get("online")),
         "online": bool(result.get("online")),
         "input": summary,
-        "metadata": {key: result.get(key) for key in ("artist", "title", "album", "art", "is_live", "dj", "listeners", "next_title", "program_name", "program_format", "program_id", "description")},
+        "metadata": {key: result.get(key) for key in ("artist", "title", "album", "art", "is_live", "dj", "listeners", "next_title", "program_name", "program_format", "program_id", "description", "temperature", "weather_condition", "humidity", "wind_speed", "weather_location")},
         "checked_at": result.get("received_at"),
         "message": "Connection successful; station metadata was received." if result.get("online") else "The API responded, but the station reports that it is offline.",
     }
