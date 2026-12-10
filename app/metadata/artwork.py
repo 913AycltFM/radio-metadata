@@ -1,12 +1,19 @@
 from __future__ import annotations
 
 from typing import Any
+import unicodedata
+
+
+def _normalize_match(value: Any) -> str:
+    decomposed = unicodedata.normalize("NFKD", str(value or "").casefold())
+    plain = "".join(char for char in decomposed if not unicodedata.combining(char))
+    return " ".join("".join(char if char.isalnum() else " " for char in plain).split())
 
 
 def apply_artwork(metadata: dict[str, Any], entries: list[dict[str, Any]]) -> dict[str, Any]:
     """Fill or replace a metadata artwork URL using the highest-priority matching library entry."""
-    artist = str(metadata.get("artist") or "").strip().casefold()
-    album = str(metadata.get("album") or "").strip().casefold()
+    artist = _normalize_match(metadata.get("artist"))
+    album = _normalize_match(metadata.get("album"))
     station_id = str(metadata.get("station_id") or metadata.get("id") or "").strip()
     candidates = []
     for item in entries:
@@ -15,8 +22,8 @@ def apply_artwork(metadata: dict[str, Any], entries: list[dict[str, Any]]) -> di
         scope = str(item.get("station_id") or "*")
         if scope not in {"*", station_id}:
             continue
-        artist_match = str(item.get("artist_match") or "").strip().casefold()
-        album_match = str(item.get("album_match") or "").strip().casefold()
+        artist_match = _normalize_match(item.get("artist_match"))
+        album_match = _normalize_match(item.get("album_match"))
         mode = item.get("match_type", "exact")
         def matches(value: str, pattern: str) -> bool:
             if not pattern:
