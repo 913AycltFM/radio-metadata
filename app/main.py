@@ -989,6 +989,70 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+_auth_attempts: dict[str, list[float]] = {}
+
+@app.middleware('http')
+async def require_dashboard_login(request: Request, call_next):
+    path = request.url.path
+    public = path == '/login' or path in {'/api/auth/status', '/api/auth/setup', '/api/auth/login'} or path.startswith('/static/') or path.startswith('/api/webhooks/')
+    if os.getenv('RADIO_METADATA_TESTING') == '1' or public:
+        return await call_next(request)
+    username = session_username(request.cookies.get('radio_metadata_session'))
+    if username:
+        request.state.auth_username = username
+        return await call_next(request)
+    if path == '/' or not path.startswith('/api/'):
+        return RedirectResponse('/login', status_code=303)
+    return Response(json.dumps({'detail': 'Sign in to continue.'}), status_code=401, media_type='application/json')
+
+@app.get('/login')
+async def login_page() -> FileResponse:
+    return FileResponse(ROOT / 'static' / 'login.html')
+
+@app.get('/api/auth/status')
+async def auth_status(request: Request) -> dict[str, Any]:
+    username = session_username(request.cookies.get('radio_metadata_session'))
+    return {'setup_required': not admin_exists(), 'authenticated': bool(username), 'username': username}
+
+def set_auth_cookie(response: Response, request: Request, token: str) -> None:
+    secure = request.url.scheme == 'https' or request.headers.get('x-forwarded-proto', '').lower() == 'https'
+    response.set_cookie('radio_metadata_session', token, max_age=43200, httponly=True, secure=secure, samesite='strict', path='/')
+
+@app.post('/api/auth/setup')
+async def setup_admin(item: AuthCredentials, request: Request) -> Response:
+    if admin_exists():
+        raise HTTPException(status_code=409, detail='Administrator setup has already been completed.')
+    if not create_admin(item.username, item.password):
+        raise HTTPException(status_code=409, detail='Administrator setup has already been completed.')
+    token = create_session(item.username)
+    response = Response(json.dumps({'authenticated': True, 'username': item.username.lower()}), media_type='application/json')
+    set_auth_cookie(response, request, token)
+    return response
+
+@app.post('/api/auth/login')
+async def login(item: AuthCredentials, request: Request) -> Response:
+    ip = request.client.host if request.client else 'unknown'
+    now = asyncio.get_running_loop().time()
+    recent = [stamp for stamp in _auth_attempts.get(ip, []) if now - stamp < 600]
+    if len(recent) >= 10:
+        raise HTTPException(status_code=429, detail='Too many sign-in attempts. Wait ten minutes and try again.')
+    if not verify_admin(item.username, item.password):
+        recent.append(now)
+        _auth_attempts[ip] = recent
+        raise HTTPException(status_code=401, detail='Incorrect username or password.')
+    _auth_attempts.pop(ip, None)
+    token = create_session(item.username)
+    response = Response(json.dumps({'authenticated': True, 'username': item.username.lower()}), media_type='application/json')
+    set_auth_cookie(response, request, token)
+    return response
+
+@app.post('/api/auth/logout')
+async def logout(request: Request) -> Response:
+    delete_session(request.cookies.get('radio_metadata_session'))
+    response = Response(json.dumps({'logged_out': True}), media_type='application/json')
+    response.delete_cookie('radio_metadata_session', path='/', httponly=True, samesite='strict')
+    return response
+
 
 
 @app.get("/api/settings")
