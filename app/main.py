@@ -1777,6 +1777,7 @@ async def poll_once() -> list[dict[str, Any]]:
 
 
 playoutone_servers: dict[str, asyncio.AbstractServer] = {}
+playoutone_server_configs: dict[str, str] = {}
 
 def _playoutone_duration(value: Any) -> int | None:
     raw = str(value or "").strip()
@@ -1857,10 +1858,12 @@ async def playoutone_listener_loop() -> None:
                 source = desired.get(input_id)
                 config = json.loads(source.get("input_config") or "{}") if source else {}
                 port = int(config.get("playoutone_port") or 3601) if source else None
-                if not source or server.sockets and server.sockets[0].getsockname()[1] != port:
+                signature = json.dumps(source.get("input_config") or "{}", sort_keys=True) if source else ""
+                if not source or playoutone_server_configs.get(input_id) != signature or (server.sockets and server.sockets[0].getsockname()[1] != port):
                     server.close()
                     await server.wait_closed()
                     playoutone_servers.pop(input_id, None)
+                    playoutone_server_configs.pop(input_id, None)
             occupied = {sock.getsockname()[1] for server in playoutone_servers.values() for sock in (server.sockets or [])}
             for input_id, source in desired.items():
                 if input_id in playoutone_servers:
@@ -1878,6 +1881,7 @@ async def playoutone_listener_loop() -> None:
                         limit=65536,
                     )
                     playoutone_servers[input_id] = server
+                    playoutone_server_configs[input_id] = json.dumps(source.get("input_config") or "{}", sort_keys=True)
                     occupied.add(port)
                     logger.info("PlayoutONE Pro input %s listening on TCP port %s.", input_id, port)
                 except OSError as exc:
@@ -1999,6 +2003,7 @@ async def lifespan(_: FastAPI):
         server.close()
         await server.wait_closed()
     playoutone_servers.clear()
+    playoutone_server_configs.clear()
     if poll_task:
         poll_task.cancel()
         with suppress(asyncio.CancelledError):
