@@ -37,7 +37,7 @@ with every vendor.
 | Feature | Current status |
 |---|---|
 | Generic metadata inputs | AzuraCast, HTTP/HTTPS JSON (GET/POST, Basic/Bearer, headers, nested mapping), RSS/Atom field mapping, newline-delimited JSON over TCP, and local JSON files are implemented with polling and test connection. Vendor-specific automation adapters, retries, SSRF hardening, and production integration tests remain |
-| HTTP GET/POST outputs | Alpha implementation; real-destination and reliability testing remains |
+| HTTP/TCP/UDP metadata outputs | HTTP GET/POST, TCP socket delivery, UDP datagrams, configurable UTF-8 payload templates, optional TCP newline, automatic dispatch, test sends, and delivery logs are implemented; acknowledgement/retry policies, real-destination interoperability, and reliability testing remain |
 | Song history and delivery logs | Baseline implemented; retention and failure-path tests remain |
 | RDS/RBDS profile CRUD and preview | Implemented; preview only, no live encoder dispatch |
 | TCP, UDP and serial byte transports | Implemented primitives; no encoder protocol framing |
