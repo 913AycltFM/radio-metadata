@@ -50,6 +50,19 @@ class MetadataMergeTests(unittest.TestCase):
         self.assertEqual(merged["program_format"], "Classical")
         self.assertEqual(merged["program_id"], "program-1")
 
+    def test_openweather_details_survive_merge(self):
+        merged = merge_metadata([{
+            "id": "weather", "artist": "League City, US", "title": "Clear sky · 82°F",
+            "asset_type": "Weather", "temperature": 82, "weather_condition": "clear sky",
+            "humidity": 68, "wind_speed": 7.5, "weather_location": "League City, US",
+        }])
+        self.assertEqual(merged["asset_type"], "Weather")
+        self.assertEqual(merged["temperature"], 82)
+        self.assertEqual(merged["weather_condition"], "clear sky")
+        self.assertEqual(merged["humidity"], 68)
+        self.assertEqual(merged["wind_speed"], 7.5)
+        self.assertEqual(merged["weather_location"], "League City, US")
+
     def test_unknown_priority_source_is_skipped(self):
         merged = merge_metadata(
             [{"id": "one", "title": "Song One"}],
