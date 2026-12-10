@@ -11,6 +11,7 @@ from app.database import get_artwork_cache, save_artwork_cache
 
 
 ITUNES_SEARCH_URL = "https://itunes.apple.com/search"
+DEEZER_SEARCH_URL = "https://api.deezer.com/search/track"
 LOOKUP_TIMEOUT_SECONDS = 6.0
 POSITIVE_CACHE_DAYS = 180
 NEGATIVE_CACHE_HOURS = 24
@@ -75,6 +76,29 @@ async def _search(
     return results if isinstance(results, list) else []
 
 
+async def _search_deezer(http: httpx.AsyncClient, artist: str, title: str) -> dict[str, Any] | None:
+    response = await http.get(
+        DEEZER_SEARCH_URL,
+        params={"q": f'artist:"{artist}" track:"{title}"', "limit": 25},
+        headers={"Accept": "application/json", "User-Agent": "RadioMetadata/1.0"},
+    )
+    response.raise_for_status()
+    payload = response.json()
+    results = payload.get("data", []) if isinstance(payload, dict) else []
+    wanted_artist, wanted_title = _normalize(artist), _normalize(title)
+    for item in results if isinstance(results, list) else []:
+        if (
+            _normalize(item.get("artist", {}).get("name")) == wanted_artist
+            and _normalize(item.get("title")) == wanted_title
+        ):
+            album_data = item.get("album") if isinstance(item.get("album"), dict) else {}
+            candidate = str(album_data.get("cover_xl") or album_data.get("cover_big") or "").strip()
+            parsed = urlsplit(candidate)
+            if parsed.scheme == "https" and parsed.hostname and parsed.hostname.endswith(".dzcdn.net") and not parsed.username and not parsed.password:
+                return {"artwork_url": candidate, "source": "Deezer Search"}
+    return None
+
+
 async def lookup_artwork(metadata: dict[str, Any], client: httpx.AsyncClient | None = None, *, fallback_url: str = "") -> dict[str, Any]:
     """Fill missing artwork using exact normalized song matching, then exact album fallback."""
     if str(metadata.get("art") or "").strip():
@@ -134,6 +158,14 @@ async def lookup_artwork(metadata: dict[str, Any], client: httpx.AsyncClient | N
             parsed = urlsplit(candidate)
             if parsed.scheme == "https" and parsed.hostname and not parsed.username and not parsed.password:
                 artwork_url = _large_artwork_url(candidate)
+        if not artwork_url:
+            try:
+                deezer_match = await _search_deezer(http, artist, title)
+                if deezer_match:
+                    artwork_url = deezer_match["artwork_url"]
+                    source = deezer_match["source"]
+            except (httpx.HTTPError, ValueError, TypeError, KeyError):
+                pass
 
         ttl = timedelta(days=POSITIVE_CACHE_DAYS) if artwork_url else timedelta(hours=NEGATIVE_CACHE_HOURS)
         save_artwork_cache({
