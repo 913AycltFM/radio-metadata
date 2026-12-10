@@ -1,7 +1,7 @@
 """Timezone-aware weekly input schedule selection with date overrides."""
 from __future__ import annotations
 
-from datetime import datetime, time, timezone
+from datetime import datetime, time, timedelta, timezone
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -48,7 +48,7 @@ def schedule_is_active(schedule: dict[str, Any], now: datetime) -> bool:
         schedule_date = local_now.date()
         within_window = True
     elif local_time < end:
-        schedule_date = (local_now.date() - __import__("datetime").timedelta(days=1))
+        schedule_date = (local_now.date() - timedelta(days=1))
         within_window = True
     else:
         schedule_date = local_now.date()
