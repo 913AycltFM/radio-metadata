@@ -6,7 +6,7 @@ An independent, open-source radio metadata platform for Linux radio stations. It
 
 ## Release status
 
-**Development track: `1.0.0-alpha.1`**. This is a pre-release build, not the stable 1.0.0 release. See [the 1.0.0 release plan](docs/RELEASE_1.0.0.md) for required functionality, testing, and release gates.
+**Development track: `1.0.0-alpha.2`**. This is a pre-release build, not the stable 1.0.0 release. See [the 1.0.0 release plan](docs/RELEASE_1.0.0.md) for required functionality, testing, and release gates.
 
 ## Current capabilities
 
@@ -22,7 +22,8 @@ An independent, open-source radio metadata platform for Linux radio stations. It
 - Metadata placeholders for artist, title, album, artwork, station, duration, and observed time.
 - JSON-safe template rendering and URL-encoded GET placeholders.
 - Linux systemd installer and persistent database storage.
-- Initial RDS/RBDS profile storage and preview API.
+- Configurable RDS/RBDS profiles with creation, editing, validation, and preview (encoder transmission is not yet connected).
+- Scheduled station messages with persistent time windows, station-specific or all-station targeting, and automatic metadata overrides at start/end times.
 - Foundational TCP, UDP, and optional RS-232/USB serial byte transports for future encoder adapters; these are not yet connected to live RDS transmission.
 
 ## Requirements
@@ -55,6 +56,10 @@ Configure connections from **Inputs** in the dashboard. Radio Metadata starts wi
 - `POST /api/inputs` — add an AzuraCast input.
 - `PUT /api/inputs/{input_id}` — update an input.
 - `DELETE /api/inputs/{input_id}` — delete an input.
+- `GET /api/messages` — list scheduled station messages.
+- `POST /api/messages` — create a scheduled metadata message.
+- `PUT /api/messages/{message_id}` — update a scheduled message.
+- `DELETE /api/messages/{message_id}` — remove a scheduled message.
 - `GET /api/outputs` — list configured HTTP destinations.
 - `POST /api/outputs` — add an HTTP GET or POST destination.
 - `PUT /api/outputs/{output_id}` — update a destination.
@@ -82,7 +87,7 @@ Example input creation:
 The history timestamp is the time Radio Metadata first observed a track, not a playout-system-reported start time.
 
 
-### HTTP outputs
+### Scheduled messages\n\nOpen **Message Scheduler** to create a timed now-playing override. Choose one configured station or **All stations**, enter the replacement artist/title and optional album/artwork, then choose start and end times. The browser converts the selected local times to UTC before saving. The scheduler automatically applies the message to enabled HTTP outputs while the time window is active, then returns to the station's live metadata when it ends. Station-specific messages take precedence over an all-stations message.\n\n## HTTP outputs
 
 Open **Outputs** in the dashboard to add a destination. Choose GET or POST, enter an HTTP/HTTPS URL, and enable it. Enabled destinations receive metadata automatically when the background poller observes a track change. Use **Send test** to send the current online track (or a sample payload if no station is online).
 
@@ -154,7 +159,7 @@ python -m unittest discover -s tests -v
 
 ## Roadmap
 
-Next modules include UECP frame encoding and RDS message builders, live encoder configuration and dispatch, capability discovery, StationPlaylist integration, metadata merge and source priority, data transformations, scheduling, artwork management, and live overrides. Current RDS/RBDS status and the implementation plan are documented in [docs/RDS_RBDS_SUPPORT.md](docs/RDS_RBDS_SUPPORT.md).
+Next modules include UECP frame encoding and RDS message builders, live encoder configuration and dispatch, capability discovery, StationPlaylist integration, metadata merge and source priority, data transformations, input scheduling, artwork management, and live overrides. Current RDS/RBDS status and the implementation plan are documented in [docs/RDS_RBDS_SUPPORT.md](docs/RDS_RBDS_SUPPORT.md).
 
 ## Security
 
