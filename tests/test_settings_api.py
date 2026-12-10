@@ -98,7 +98,7 @@ class ApplicationSettingsApiTests(unittest.TestCase):
         with patch("app.main.save_application_settings", return_value=self.settings) as save:
             response = self.client.put("/api/settings", json={"application_name": "Changed Name", "dashboard_refresh_seconds": 60})
         self.assertEqual(response.status_code, 200, response.text)
-        self.assertEqual(response.json()["settings"]["application_name"], "Radio Metadata")
+        self.assertNotIn("application_name", response.json()["settings"])
         save.assert_called_once_with({"dashboard_refresh_seconds": 60})
 
 
