@@ -8,7 +8,7 @@ import json
 import xml.etree.ElementTree as ET
 import subprocess
 from contextlib import asynccontextmanager, suppress
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pathlib import Path
 from typing import Any, Literal
@@ -190,8 +190,6 @@ class InputCreate(BaseModel):
                 raise ValueError("Enter a valid MetaPub service ID from the Service Information (SI) document.")
             if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", self.station_id.strip()):
                 raise ValueError("Enter the destination station ID used by Radio Metadata outputs.")
-            if not self.metapub_api_key.strip():
-                raise ValueError("NPR PRSS MetaPub National PI requires the API client ID supplied by NPR Distribution.")
             if self.base_url is None or self.base_url.scheme != "https" or self.base_url.host not in {"radiodns.prss.org", "radiodnsstage.prss.org", "radiodnsdev.mgmt.prss.org"}:
                 raise ValueError("MetaPub URL must use an approved HTTPS RadioDNS PRSS host.")
         elif self.input_type == "nprcomposer":
@@ -1699,13 +1697,15 @@ async def update_input(input_id: str, item: InputUpdate) -> dict[str, Any]:
     if not existing:
         raise HTTPException(status_code=404, detail="Input not found")
     payload = input_payload(item, input_id)
-    if item.input_type in {"http", "acrcloud"} and existing.get("input_config"):
+    if item.input_type in {"http", "acrcloud", "nprmetapub"} and existing.get("input_config"):
         previous_config = json.loads(existing["input_config"] or "{}")
         next_config = json.loads(payload["input_config"])
         if item.input_type == "http" and item.auth_type == previous_config.get("auth_type"):
             secrets_to_keep = ("auth_token", "auth_username", "auth_password")
         elif item.input_type == "acrcloud":
             secrets_to_keep = ("acrcloud_access_key", "acrcloud_access_secret")
+        elif item.input_type == "nprmetapub":
+            secrets_to_keep = ("metapub_api_key",)
         else:
             secrets_to_keep = ()
         for secret in secrets_to_keep:
