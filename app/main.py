@@ -203,8 +203,6 @@ class InputCreate(BaseModel):
             except ZoneInfoNotFoundError as exc:
                 raise ValueError("Enter a valid IANA timezone, such as America/Chicago.") from exc
         elif self.input_type == "openweather":
-            if not self.weather_api_key.strip():
-                raise ValueError("OpenWeather requires an API key from your OpenWeather account.")
             if not self.weather_location.strip():
                 raise ValueError("Enter a station/location name for this weather source.")
             if self.weather_latitude is None or self.weather_longitude is None:
@@ -1380,8 +1378,10 @@ async def read_openweather_input(client: httpx.AsyncClient, source: dict[str, An
         if len(response.content) > 262144:
             raise ValueError("OpenWeather response exceeds 256 KiB.")
         payload = response.json()
+        if not isinstance(payload, dict):
+            raise ValueError("OpenWeather returned an invalid JSON response.")
         weather_items = payload.get("weather") or []
-        if not isinstance(payload, dict) or not weather_items or not isinstance(weather_items[0], dict):
+        if not weather_items or not isinstance(weather_items[0], dict):
             raise ValueError("OpenWeather returned no current weather condition.")
         condition = str(weather_items[0].get("description") or weather_items[0].get("main") or "").strip()
         if not condition:
