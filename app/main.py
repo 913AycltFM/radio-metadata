@@ -32,6 +32,7 @@ POLL_INTERVAL = max(5, min(int(os.getenv("POLL_INTERVAL_SECONDS", "15")), 300))
 poll_task: asyncio.Task | None = None
 poll_lock = asyncio.Lock()
 latest_stations: list[dict[str, Any]] = []
+last_polled: dict[str, float] = {}
 
 
 class InputCreate(BaseModel):
@@ -98,31 +99,42 @@ async def read_station(client: httpx.AsyncClient, source: dict[str, Any]) -> dic
     return result
 
 
-async def poll_once() -> list[dict[str, Any]]:
-    global latest_stations
-    if poll_lock.locked():
-        return latest_stations
+async def poll_sources(due_only: bool = False) -> list[dict[str, Any]]:
+    global latest_stations, last_polled
     async with poll_lock:
         sources = [item for item in list_inputs() if item["enabled"]]
-        if not sources:
-            latest_stations = []
-            return latest_stations
-        timeout = httpx.Timeout(8.0, connect=4.0)
-        async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
-            latest_stations = await asyncio.gather(*(read_station(client, item) for item in sources))
+        active_ids = {item["id"] for item in sources}
+        latest_by_id = {item["id"]: item for item in latest_stations if item["id"] in active_ids}
+        now = asyncio.get_running_loop().time()
+        if due_only:
+            sources_to_read = [item for item in sources if now - last_polled.get(item["id"], 0) >= item["poll_interval_seconds"]]
+        else:
+            sources_to_read = sources
+        if sources_to_read:
+            timeout = httpx.Timeout(8.0, connect=4.0)
+            async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
+                values = await asyncio.gather(*(read_station(client, item) for item in sources_to_read))
+            for item, value in zip(sources_to_read, values):
+                latest_by_id[item["id"]] = value
+                last_polled[item["id"]] = now
+        latest_stations = [latest_by_id[item["id"]] for item in sources if item["id"] in latest_by_id]
         return latest_stations
+
+
+async def poll_once() -> list[dict[str, Any]]:
+    return await poll_sources(due_only=False)
 
 
 async def polling_loop() -> None:
     while True:
         try:
-            await poll_once()
+            await poll_sources(due_only=True)
         except asyncio.CancelledError:
             raise
         except Exception:
-            # Keep the service alive; the failure is available in the service logs.
+            # Keep the service alive; a later cycle retries failed polling.
             pass
-        await asyncio.sleep(POLL_INTERVAL)
+        await asyncio.sleep(1)
 
 
 @asynccontextmanager
