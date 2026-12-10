@@ -14,10 +14,14 @@ from fastapi import FastAPI, HTTPException, Query, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, HttpUrl
+from urllib.parse import urlsplit
+
+from app.outputs import DEFAULT_TEMPLATE, deliver_output
 
 from app.database import (
     delete_input, get_song_history, initialize_database, list_inputs,
     record_now_playing, save_input, seed_inputs,
+    delete_output, get_output, list_outputs, save_output,
 )
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -46,6 +50,34 @@ class InputCreate(BaseModel):
 
 class InputUpdate(InputCreate):
     pass
+
+
+class OutputCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    method: Literal["GET", "POST"] = "POST"
+    url: str = Field(min_length=8, max_length=2048)
+    content_type: Literal["application/json", "text/plain", "application/x-www-form-urlencoded"] = "application/json"
+    payload_template: str = Field(default=DEFAULT_TEMPLATE, max_length=20000)
+    enabled: bool = True
+
+    @classmethod
+    def validate_url(cls, value: str) -> str:
+        parsed = urlsplit(value)
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+            raise ValueError("Output URL must be an absolute HTTP or HTTPS URL")
+        if parsed.username or parsed.password:
+            raise ValueError("Do not put credentials in the URL")
+        return value.strip()
+
+
+def output_payload(item: OutputCreate, output_id: str | None = None) -> dict[str, Any]:
+    safe_id = output_id or re.sub(r"[^a-z0-9]+", "-", item.name.lower()).strip("-") or str(uuid4())
+    return {
+        "id": safe_id, "name": item.name.strip(), "method": item.method,
+        "url": OutputCreate.validate_url(item.url),
+        "content_type": item.content_type, "payload_template": item.payload_template,
+        "enabled": item.enabled,
+    }
 
 
 def input_payload(item: InputCreate, input_id: str | None = None) -> dict[str, Any]:
@@ -197,6 +229,48 @@ async def remove_input(input_id: str) -> Response:
     if not delete_input(input_id):
         raise HTTPException(status_code=404, detail="Input not found")
     return Response(status_code=204)
+
+
+@app.get("/api/outputs")
+async def outputs() -> dict[str, Any]:
+    items = list_outputs()
+    return {"count": len(items), "outputs": items}
+
+
+@app.post("/api/outputs", status_code=201)
+async def create_output(item: OutputCreate) -> dict[str, Any]:
+    payload = output_payload(item)
+    if any(existing["id"] == payload["id"] for existing in list_outputs()):
+        payload["id"] = f"{payload['id']}-{uuid4().hex[:6]}"
+    return {"output": save_output(payload)}
+
+
+@app.put("/api/outputs/{output_id}")
+async def update_output(output_id: str, item: OutputCreate) -> dict[str, Any]:
+    if not get_output(output_id):
+        raise HTTPException(status_code=404, detail="Output not found")
+    return {"output": save_output(output_payload(item, output_id))}
+
+
+@app.delete("/api/outputs/{output_id}", status_code=204)
+async def remove_output(output_id: str) -> Response:
+    if not delete_output(output_id):
+        raise HTTPException(status_code=404, detail="Output not found")
+    return Response(status_code=204)
+
+
+@app.post("/api/outputs/{output_id}/test")
+async def test_output(output_id: str) -> dict[str, Any]:
+    destination = get_output(output_id)
+    if not destination:
+        raise HTTPException(status_code=404, detail="Output not found")
+    sample = next((item for item in latest_stations if item.get("online")), None) or {
+        "name": "91.3 Ayclt FM", "artist": "Test Artist", "title": "Radio Metadata Test",
+        "album": "Test", "art": "", "duration": 180,
+        "received_at": datetime.now(timezone.utc).isoformat(),
+    }
+    result = await deliver_output(destination, sample)
+    return {"output_id": output_id, **result}
 
 
 @app.get("/api/stations")
