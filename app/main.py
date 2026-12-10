@@ -23,7 +23,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, HttpUrl, field_validator, model_validator
 from urllib.parse import urlsplit
 
-from app.outputs import DEFAULT_TEMPLATE, deliver_output
+from app.outputs import DEFAULT_TEMPLATE, check_streaming_server, deliver_output
 from app.metadata.merge import merge_metadata, MERGE_FIELDS
 from app.metadata.rules import apply_data_rules, RULE_FIELDS, RULE_ACTIONS
 from app.version import __version__
@@ -1633,6 +1633,17 @@ async def remove_output(output_id: str) -> Response:
     if not delete_output(output_id):
         raise HTTPException(status_code=404, detail="Output not found")
     return Response(status_code=204)
+
+
+@app.post("/api/outputs/{output_id}/check")
+async def check_output_connection(output_id: str) -> dict[str, Any]:
+    destination = get_output(output_id)
+    if not destination:
+        raise HTTPException(status_code=404, detail="Output not found")
+    if destination.get("transport") not in {"icecast", "shoutcast"}:
+        raise HTTPException(status_code=400, detail="Connection checks are available only for Icecast and SHOUTcast outputs.")
+    result = await check_streaming_server(destination)
+    return {"output_id": output_id, **result}
 
 
 @app.post("/api/outputs/{output_id}/test")
