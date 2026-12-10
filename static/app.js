@@ -104,19 +104,20 @@ async function loadMergeProfiles(){
  }catch(e){el.innerHTML='<div class="empty">Unable to load merge profiles: '+esc(e.message)+'</div>'}
 }
 function mergeForm(stationId=null){
- const existing=stationId!==null;const p=mergeProfiles.find(x=>x.station_id===stationId)||{station_id:"",priorities:{},fallback:{}};
+ const existing=stationId!==null;const p=mergeProfiles.find(x=>x.station_id===stationId)||{station_id:"",source_ids:[],priorities:{},fallback:{}};
  const wrap=document.getElementById("merge-form-wrap");if(!wrap)return;wrap.classList.remove("hidden");
- const stationOptions=inputs.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+' ('+esc(x.id)+')</option>').join("");
- wrap.innerHTML='<form id="merge-form" class="config-form"><div class="form-heading"><div><h2>'+(existing?"Edit merge profile":"Configure station merge")+'</h2><p>Enter source IDs in priority order, separated by commas. The first source with a usable value wins.</p></div><button type="button" class="icon-close" id="merge-close">×</button></div><label>Station ID<input name="station_id" required maxlength="120" pattern="[A-Za-z0-9._-]+" value="'+esc(p.station_id)+'" '+(existing?"readonly":"")+' placeholder="e.g. main_fm"></label><div class="sub">Available inputs: '+(inputs.map(x=>esc(x.id)).join(", ")||"None configured")+'</div>'+mergeFields.map(field=>'<label>'+esc(mergeLabels[field])+' source priority (comma-separated IDs)<input name="priority_'+field+'" value="'+esc((p.priorities[field]||[]).join(", "))+'" placeholder="primary_input, backup_input"></label><label>'+esc(mergeLabels[field])+' fallback<input name="fallback_'+field+'" value="'+esc(p.fallback[field]||"")+'" placeholder="Optional fallback value"></label>').join("")+'<div class="form-actions"><button type="button" class="secondary" id="merge-cancel">Cancel</button><button type="submit" class="primary">Save merge profile</button></div><div id="merge-error" class="form-error"></div></form>';
+ const sourceIds=p.source_ids?.length?p.source_ids:[...new Set(Object.values(p.priorities||{}).flat())];
+ wrap.innerHTML='<form id="merge-form" class="config-form"><div class="form-heading"><div><h2>'+(existing?"Edit merge profile":"Configure station merge")+'</h2><p>Choose the inputs that belong to this station, then set an independent priority order for each metadata field.</p></div><button type="button" class="icon-close" id="merge-close">×</button></div><label>Station ID<input name="station_id" required maxlength="120" pattern="[A-Za-z0-9._-]+" value="'+esc(p.station_id)+'" '+(existing?"readonly":"")+' placeholder="e.g. main_fm"></label><label>Source group (comma-separated input IDs)<input name="source_ids" value="'+esc(sourceIds.join(", "))+'" placeholder="primary_input, backup_input"></label><div class="sub">These inputs are grouped into this station. If blank, field-priority sources are used; if both are blank, all configured inputs are eligible. Available inputs: '+(inputs.map(x=>esc(x.id)).join(", ")||"None configured")+'</div>'+mergeFields.map(field=>'<label>'+esc(mergeLabels[field])+' source priority (comma-separated IDs)<input name="priority_'+field+'" value="'+esc((p.priorities[field]||[]).join(", "))+'" placeholder="primary_input, backup_input"></label><label>'+esc(mergeLabels[field])+' fallback<input name="fallback_'+field+'" value="'+esc(p.fallback[field]||"")+'" placeholder="Optional fallback value"></label>').join("")+'<div class="form-actions"><button type="button" class="secondary" id="merge-cancel">Cancel</button><button type="submit" class="primary">Save merge profile</button></div><div id="merge-error" class="form-error"></div></form>';
  document.getElementById("merge-close").onclick=()=>wrap.classList.add("hidden");
  document.getElementById("merge-cancel").onclick=()=>wrap.classList.add("hidden");
  document.getElementById("merge-form").onsubmit=async e=>{
   e.preventDefault();const f=new FormData(e.target);const id=String(f.get("station_id")||"").trim();
   try{
    if(!/^[A-Za-z0-9._-]{1,120}$/.test(id))throw new Error("Use letters, numbers, dots, underscores or hyphens for the station ID.");
+   const source_ids=String(f.get("source_ids")||"").split(",").map(x=>x.trim()).filter(Boolean);
    const priorities={},fallback={};
    for(const field of mergeFields){const ids=String(f.get("priority_"+field)||"").split(",").map(x=>x.trim()).filter(Boolean);if(ids.length)priorities[field]=ids;const value=String(f.get("fallback_"+field)||"").trim();if(value)fallback[field]=value}
-   await api("/api/merge/"+encodeURIComponent(id),{method:"PUT",body:JSON.stringify({station_id:id,priorities,fallback})});
+   await api("/api/merge/"+encodeURIComponent(id),{method:"PUT",body:JSON.stringify({station_id:id,source_ids,priorities,fallback})});
    wrap.classList.add("hidden");await loadMergeProfiles();
   }catch(err){document.getElementById("merge-error").textContent=err.message}
  };
