@@ -1783,11 +1783,6 @@ async def receive_mairlist_log(input_id: str, request: Request) -> dict[str, Any
         raise HTTPException(status_code=404, detail="mAirList input not found or disabled")
     authorization = request.headers.get("authorization", "")
     bearer = authorization[7:].strip() if authorization.lower().startswith("bearer ") else ""
-    supplied = request.query_params.get("token", "") or bearer
-    expected = source.get("webhook_secret_hash") or ""
-    actual = hashlib.sha256(supplied.encode("utf-8")).hexdigest() if supplied else ""
-    if not supplied or not hmac.compare_digest(actual, expected):
-        raise HTTPException(status_code=401, detail="Invalid mAirList token")
     raw = await request.body()
     if len(raw) > 65536:
         raise HTTPException(status_code=413, detail="mAirList log entry exceeds 64 KiB")
@@ -1810,6 +1805,11 @@ async def receive_mairlist_log(input_id: str, request: Request) -> dict[str, Any
     except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
         raise HTTPException(status_code=422, detail="Invalid mAirList log payload") from exc
     normalized = {key.strip().lower(): value.strip() for key, value in values.items()}
+    supplied = request.query_params.get("token", "") or bearer or normalized.pop("token", "")
+    expected = source.get("webhook_secret_hash") or ""
+    actual = hashlib.sha256(supplied.encode("utf-8")).hexdigest() if supplied else ""
+    if not supplied or not hmac.compare_digest(actual, expected):
+        raise HTTPException(status_code=401, detail="Invalid mAirList token")
     def value(*keys: str) -> str:
         for key in keys:
             found = normalized.get(key.lower())
