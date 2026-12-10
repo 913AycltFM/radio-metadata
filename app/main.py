@@ -1966,7 +1966,7 @@ async def update_input(input_id: str, item: InputUpdate) -> dict[str, Any]:
     if not existing:
         raise HTTPException(status_code=404, detail="Input not found")
     payload = input_payload(item, input_id)
-    if item.input_type in {"http", "acrcloud", "nprmetapub"} and existing.get("input_config"):
+    if item.input_type in {"http", "acrcloud", "nprmetapub", "openweather"} and existing.get("input_config"):
         previous_config = json.loads(existing["input_config"] or "{}")
         next_config = json.loads(payload["input_config"])
         if item.input_type == "http" and item.auth_type == previous_config.get("auth_type"):
@@ -1975,6 +1975,8 @@ async def update_input(input_id: str, item: InputUpdate) -> dict[str, Any]:
             secrets_to_keep = ("acrcloud_access_key", "acrcloud_access_secret")
         elif item.input_type == "nprmetapub":
             secrets_to_keep = ("metapub_api_key",)
+        elif item.input_type == "openweather":
+            secrets_to_keep = ("weather_api_key",)
         else:
             secrets_to_keep = ()
         for secret in secrets_to_keep:
@@ -1987,6 +1989,10 @@ async def update_input(input_id: str, item: InputUpdate) -> dict[str, Any]:
         saved_config = json.loads(payload.get("input_config") or "{}")
         if not saved_config.get("metapub_api_key"):
             raise HTTPException(status_code=422, detail="NPR PRSS MetaPub API client ID is required.")
+    if item.input_type == "openweather":
+        saved_config = json.loads(payload.get("input_config") or "{}")
+        if not saved_config.get("weather_api_key"):
+            raise HTTPException(status_code=422, detail="OpenWeather API key is required.")
     return {"input": save_input(payload)}
 
 
