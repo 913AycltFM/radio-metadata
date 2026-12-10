@@ -1,3 +1,4 @@
+import sqlite3
 import unittest
 from unittest.mock import patch
 
@@ -35,6 +36,27 @@ class MergeProfileDatabaseTests(unittest.TestCase):
         save_merge_profile({"station_id": "one", "priorities": {}, "fallback": {}})
         save_merge_profile({"station_id": "two", "priorities": {}, "fallback": {}})
         self.assertEqual([p["station_id"] for p in list_merge_profiles()], ["one", "two"])
+
+    def test_existing_profile_schema_gets_source_group_column(self):
+        legacy_path = self.temp.name + "/legacy.sqlite3"
+        with sqlite3.connect(legacy_path) as connection:
+            connection.execute("""
+                CREATE TABLE merge_profiles (
+                    station_id TEXT PRIMARY KEY,
+                    priorities_json TEXT NOT NULL DEFAULT '{}',
+                    fallback_json TEXT NOT NULL DEFAULT '{}',
+                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+            connection.execute(
+                "INSERT INTO merge_profiles (station_id, priorities_json, fallback_json) VALUES (?, ?, ?)",
+                ("legacy", '{"artist":["source_a"]}', "{}"),
+            )
+        with patch.dict("os.environ", {"RADIO_METADATA_DB": legacy_path}):
+            initialize_database()
+            profile = get_merge_profile("legacy")
+        self.assertEqual(profile["source_ids"], [])
+        self.assertEqual(profile["priorities"], {"artist": ["source_a"]})
 
 
 if __name__ == "__main__":
