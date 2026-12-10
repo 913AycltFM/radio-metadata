@@ -93,6 +93,14 @@ class OpenWeatherInputTests(unittest.TestCase):
         self.assertFalse(result["online"])
         self.assertIn("rejected the API key", result["error"])
 
+    def test_redacts_api_key_from_unexpected_http_errors(self):
+        client = AsyncMock()
+        client.get.return_value = self.make_response({"message": "server error"}, status=500)
+        result = asyncio.run(main.read_openweather_input(client, self.source, record_history=False))
+        self.assertFalse(result["online"])
+        self.assertNotIn("test-openweather-key", result["error"])
+        self.assertIn("[redacted]", result["error"])
+
     def test_handles_rate_limit(self):
         client = AsyncMock()
         client.get.return_value = self.make_response({"message": "limit"}, status=429)
