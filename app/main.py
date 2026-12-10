@@ -149,8 +149,8 @@ class InputCreate(BaseModel):
                 raise ValueError("ACRCloud inputs require an HTTP or HTTPS audio stream URL.")
             if not re.fullmatch(r"[A-Za-z0-9.-]{1,253}", self.acrcloud_host.strip()) or "." not in self.acrcloud_host:
                 raise ValueError("Enter the ACRCloud project host name, without https:// or a path.")
-            if not self.acrcloud_access_key.strip() or not self.acrcloud_access_secret.strip():
-                raise ValueError("ACRCloud access key and access secret are required.")
+            if bool(self.acrcloud_access_key.strip()) != bool(self.acrcloud_access_secret.strip()):
+                raise ValueError("Enter both ACRCloud credentials, or leave both blank to keep saved credentials when editing.")
             if self.poll_interval_seconds < 30:
                 raise ValueError("ACRCloud polling must be at least 30 seconds to limit recognition requests.")
         elif self.input_type == "webhook":
@@ -1306,6 +1306,8 @@ async def test_saved_input_connection(input_id: str) -> dict[str, Any]:
 
 @app.post("/api/inputs", status_code=201)
 async def create_input(item: InputCreate) -> dict[str, Any]:
+    if item.input_type == "acrcloud" and (not item.acrcloud_access_key.strip() or not item.acrcloud_access_secret.strip()):
+        raise HTTPException(status_code=422, detail="ACRCloud access key and access secret are required.")
     payload = input_payload(item)
     if any(existing["id"] == payload["id"] for existing in list_inputs()):
         payload["id"] = f"{payload['id']}-{uuid4().hex[:6]}"
@@ -1339,6 +1341,8 @@ async def update_input(input_id: str, item: InputUpdate) -> dict[str, Any]:
             if not next_config.get(secret) and previous_config.get(secret):
                 next_config[secret] = previous_config[secret]
         payload["input_config"] = json.dumps(next_config)
+        if item.input_type == "acrcloud" and (not next_config.get("acrcloud_access_key") or not next_config.get("acrcloud_access_secret")):
+            raise HTTPException(status_code=422, detail="ACRCloud access key and access secret are required.")
     return {"input": save_input(payload)}
 
 
