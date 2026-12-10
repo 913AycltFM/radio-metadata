@@ -286,7 +286,10 @@ def main():
 """
     NGINX_SITE.write_text(config)
     NGINX_ENABLED.parent.mkdir(parents=True, exist_ok=True)
-    if NGINX_ENABLED.is_symlink() or NGINX_ENABLED.exists():
+    if NGINX_ENABLED.exists() and not NGINX_ENABLED.is_symlink():
+        emit(False, "A regular Nginx site file already exists at the Radio Metadata site path; refusing to replace it.")
+        return 1
+    if NGINX_ENABLED.is_symlink():
         NGINX_ENABLED.unlink()
     NGINX_ENABLED.symlink_to(NGINX_SITE)
     test = run(["nginx", "-t"], timeout=20)
