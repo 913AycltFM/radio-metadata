@@ -30,9 +30,11 @@ fi
 cd "${APP_DIR}"
 if [[ ! -f .env ]]; then
   cp .env.example .env
-  chown "${APP_USER}:${APP_USER}" .env
-  chmod 640 .env
 fi
+
+install -d -o "${APP_USER}" -g "${APP_USER}" /var/lib/radio-metadata
+chown "${APP_USER}:${APP_USER}" .env
+chmod 640 .env
 
 python3 -m venv .venv
 .venv/bin/pip install --upgrade pip
@@ -50,14 +52,14 @@ User=${APP_USER}
 Group=${APP_USER}
 WorkingDirectory=${APP_DIR}
 EnvironmentFile=${APP_DIR}/.env
-ExecStart=${APP_DIR}/.venv/bin/uvicorn app.main:app --host ${APP_HOST:-0.0.0.0} --port ${APP_PORT:-8000}
+ExecStart=/bin/sh -c 'exec ${APP_DIR}/.venv/bin/uvicorn app.main:app --host "\$\$APP_HOST" --port "\$\$APP_PORT"'
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=full
 ProtectHome=true
-ReadWritePaths=${APP_DIR}
+ReadWritePaths=${APP_DIR} /var/lib/radio-metadata
 
 [Install]
 WantedBy=multi-user.target
@@ -66,8 +68,9 @@ EOF
 chown -R "${APP_USER}:${APP_USER}" "${APP_DIR}"
 systemctl daemon-reload
 systemctl enable --now radio-metadata
+
 echo
 echo "Radio Metadata installed."
 echo "Status: sudo systemctl status radio-metadata"
 echo "Logs:   sudo journalctl -u radio-metadata -f"
-echo "URL:    http://<server-ip>:8000"
+echo "URL:    http://<server-ip>:${APP_PORT:-8000}"
