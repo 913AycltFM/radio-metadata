@@ -1454,7 +1454,125 @@ async def read_openweather_input(client: httpx.AsyncClient, source: dict[str, An
     return result
 
 
+async def read_otsav_input(source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
+    """Read the latest on-air item from an OtsAV daily CSV or TXT play log.
+
+    OtsAV's published documentation does not define a stable public column/line
+    schema, so CSV columns and TXT named capture groups are configured by users.
+    """
+    config = json.loads(source.get("input_config") or "{}")
+    configured_path = str(config.get("otsav_path") or source.get("base_url") or "").strip()
+    file_format = str(config.get("otsav_format") or "auto").lower()
+    result: dict[str, Any] = {
+        "id": source["id"], "name": source["name"],
+        "shortcode": source.get("station_id") or source["id"],
+        "station_id": source.get("station_id") or source["id"],
+        "input_type": "otsav", "online": False,
+    }
+    try:
+        if not configured_path or not Path(configured_path).is_absolute():
+            raise ValueError("An absolute OtsAV play-log file path or log directory is required.")
+        today = datetime.now().strftime("%Y-%m-%d")
+        path = Path(configured_path.replace("{date}", today))
+        if path.is_dir():
+            formats = ("csv", "txt") if file_format == "auto" else (file_format,)
+            candidates = [path / f"{today}-playlog.{suffix}" for suffix in formats]
+            path = next((candidate for candidate in candidates if candidate.is_file()), candidates[0])
+        elif file_format == "auto":
+            file_format = path.suffix.lower().lstrip(".")
+        if file_format == "auto":
+            file_format = path.suffix.lower().lstrip(".")
+        if file_format not in {"csv", "txt"}:
+            raise ValueError("OtsAV play-log format must be CSV or TXT.")
+        if not path.is_file():
+            raise ValueError(f"OtsAV play log was not found: {path}. Enable logging in OtsAV and check today's YYYY-MM-DD-playlog.{file_format} file.")
+        size = path.stat().st_size
+        if size <= 0:
+            raise ValueError("OtsAV play log is empty; wait for an item to play to air.")
+        tail_size = 262144
+        def read_tail() -> str:
+            with path.open("rb") as handle:
+                handle.seek(max(0, size - tail_size))
+                raw = handle.read(tail_size)
+            decoded = raw.decode("utf-8-sig")
+            if size > tail_size:
+                first_newline = decoded.find("\\n")
+                decoded = decoded[first_newline + 1:] if first_newline >= 0 else decoded
+            return decoded
+        content = await asyncio.to_thread(read_tail)
+        values: dict[str, Any] = {}
+        if file_format == "csv":
+            delimiter = str(config.get("otsav_csv_delimiter") or ",")
+            mapping = config.get("otsav_csv_mapping") or {}
+            has_header = bool(config.get("otsav_csv_has_header", True))
+            rows = list(csv.reader(io.StringIO(content), delimiter=delimiter))
+            if not rows:
+                raise ValueError("OtsAV CSV play log contains no records.")
+            if has_header:
+                header = [cell.strip().lstrip("\\ufeff") for cell in rows[0]]
+                if not header:
+                    raise ValueError("OtsAV CSV header is empty.")
+                indexes = {name.casefold(): index for index, name in enumerate(header)}
+                data_rows = rows[1:]
+                def get_csv_value(row: list[str], field: str) -> str:
+                    key = str(mapping.get(field) or "").strip()
+                    index = indexes.get(key.casefold())
+                    return row[index].strip() if index is not None and index < len(row) else ""
+            else:
+                data_rows = rows
+                def get_csv_value(row: list[str], field: str) -> str:
+                    key = str(mapping.get(field) or "").strip()
+                    if not key.isdigit():
+                        raise ValueError(f"OtsAV CSV mapping for {field} must be a zero-based column number when header mode is disabled.")
+                    index = int(key)
+                    return row[index].strip() if index < len(row) else ""
+            row = next((candidate for candidate in reversed(data_rows) if any(cell.strip() for cell in candidate)), None)
+            if row is None:
+                raise ValueError("OtsAV CSV play log has no played-item rows yet.")
+            values = {field: get_csv_value(row, field) for field in ("artist", "title", "album", "duration", "timestamp", "art", "asset_type")}
+        else:
+            pattern = str(config.get("otsav_text_pattern") or "")
+            if not pattern:
+                raise ValueError("Configure the OtsAV TXT line pattern with named artist and title groups.")
+            compiled = re.compile(pattern)
+            match = next((match for line in reversed(content.splitlines()) if (match := compiled.search(line))), None)
+            if match is None:
+                raise ValueError("No OtsAV TXT play-log line matched the configured pattern. Check the named groups and actual log format.")
+            values = match.groupdict()
+        title = str(values.get("title") or "").strip()
+        artist = str(values.get("artist") or "").strip()
+        if not title:
+            raise ValueError("The latest OtsAV play-log record has no mapped title. Check your CSV columns or TXT pattern.")
+        if not artist:
+            raise ValueError("The latest OtsAV play-log record has no mapped artist. Check your CSV columns or TXT pattern.")
+        timestamp = _spi_datetime(str(values.get("timestamp") or "").strip())
+        received_at = timestamp.isoformat() if timestamp else datetime.now(timezone.utc).isoformat()
+        duration_value = values.get("duration")
+        duration = None
+        if duration_value not in (None, ""):
+            try:
+                duration_float = float(str(duration_value).strip())
+                if 0 <= duration_float <= 86400:
+                    duration = int(duration_float)
+            except (TypeError, ValueError):
+                duration = None
+        result.update({
+            "online": True, "artist": artist, "title": title,
+            "album": str(values.get("album") or "").strip(),
+            "duration": duration, "art": str(values.get("art") or "").strip(),
+            "asset_type": str(values.get("asset_type") or "Music").strip() or "Music",
+            "received_at": received_at,
+        })
+        if record_history:
+            result["metadata_changed"] = record_now_playing(result, received_at)
+    except (OSError, UnicodeDecodeError, ValueError, TypeError, csv.Error, re.error) as exc:
+        result["error"] = str(exc)
+    return result
+
+
 async def read_station(client: httpx.AsyncClient, source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
+    if source.get("input_type") == "otsav":
+        return await read_otsav_input(source, record_history=record_history)
     if source.get("input_type") == "openweather":
         return await read_openweather_input(client, source, record_history=record_history)
     if source.get("input_type") == "nprmetapub":
