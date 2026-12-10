@@ -31,7 +31,7 @@ from app.version import __version__
 
 from app.database import (
     delete_input, get_song_history, search_song_history, clear_song_history, initialize_database, list_inputs, get_input,
-    record_now_playing, save_input, get_webhook_input, get_radioboss_input, get_mairlist_input, get_megaseg_input,
+    record_now_playing, save_input, get_webhook_input, get_radioboss_input, get_mairlist_input, get_megaseg_input, get_nextkast_input,
     delete_output, get_output, list_outputs, save_output,
     get_output_logs, record_output_log, list_rds_profiles, get_rds_profile, save_rds_profile, delete_rds_profile,
     list_scheduled_messages, get_scheduled_message, save_scheduled_message,
@@ -148,7 +148,7 @@ class LetsEncryptRequest(BaseModel):
 
 class InputCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "acrcloud", "icecast", "radiodj", "radioboss", "mairlist", "megaseg", "myriadocp"] = "azuracast"
+    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "acrcloud", "icecast", "radiodj", "radioboss", "mairlist", "megaseg", "myriadocp", "nextkast"] = "azuracast"
     base_url: HttpUrl | None = None
     request_method: Literal["GET", "POST"] = "GET"
     response_format: Literal["json", "xml"] = "json"
@@ -199,7 +199,7 @@ class InputCreate(BaseModel):
             mount = self.icecast_mountpoint.strip()
             if not mount.startswith("/") or len(mount) > 255 or "?" in mount or "#" in mount:
                 raise ValueError("Icecast inputs require a mountpoint beginning with / and without a query or fragment.")
-        elif self.input_type in {"webhook", "radioboss", "mairlist", "megaseg"}:
+        elif self.input_type in {"webhook", "radioboss", "mairlist", "megaseg", "nextkast"}:
             if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", self.station_id.strip()):
                 raise ValueError("Push inputs require a station ID using letters, numbers, dots, underscores, or hyphens.")
         elif self.input_type == "tcp":
@@ -1577,7 +1577,7 @@ async def create_input(item: InputCreate) -> dict[str, Any]:
     if any(existing["id"] == payload["id"] for existing in list_inputs()):
         payload["id"] = f"{payload['id']}-{uuid4().hex[:6]}"
     response: dict[str, Any] = {"input": None}
-    if item.input_type in {"webhook", "radioboss", "mairlist", "megaseg"}:
+    if item.input_type in {"webhook", "radioboss", "mairlist", "megaseg", "nextkast"}:
         token = secrets.token_urlsafe(32)
         payload["webhook_secret_hash"] = hashlib.sha256(token.encode("utf-8")).hexdigest()
         if item.input_type == "webhook":
@@ -1589,9 +1589,12 @@ async def create_input(item: InputCreate) -> dict[str, Any]:
         elif item.input_type == "mairlist":
             response["mairlist_token"] = token
             response["mairlist_url"] = f"/api/mairlist/{payload['id']}"
-        else:
+        elif item.input_type == "megaseg":
             response["megaseg_token"] = token
             response["megaseg_url"] = f"/api/megaseg/{payload['id']}"
+        else:
+            response["nextkast_token"] = token
+            response["nextkast_url"] = f"/api/nextkast/{payload['id']}"
     response["input"] = save_input(payload)
     return response
 
@@ -1679,6 +1682,109 @@ async def receive_webhook(input_id: str, request: Request) -> dict[str, Any]:
     if changed:
         await dispatch_metadata(metadata)
     return {"accepted": True, "metadata_changed": changed, "station_id": metadata["shortcode"]}
+
+
+@app.post("/api/inputs/{input_id}/rotate-nextkast-token")
+async def rotate_nextkast_token(input_id: str) -> dict[str, Any]:
+    source = get_nextkast_input(input_id)
+    if not source:
+        raise HTTPException(status_code=404, detail="NextKast input not found")
+    existing = get_input(input_id)
+    if not existing:
+        raise HTTPException(status_code=404, detail="Input not found")
+    token = secrets.token_urlsafe(32)
+    from app.database import save_input as persist_input
+    payload = {**existing, "webhook_secret_hash": hashlib.sha256(token.encode("utf-8")).hexdigest()}
+    saved = persist_input(payload)
+    return {"input": saved, "nextkast_token": token, "nextkast_url": f"/api/nextkast/{input_id}"}
+
+
+@app.api_route("/api/nextkast/{input_id}", methods=["GET", "POST"])
+async def receive_nextkast_metadata(input_id: str, request: Request) -> dict[str, Any]:
+    source = get_nextkast_input(input_id)
+    if not source or not source["enabled"]:
+        raise HTTPException(status_code=404, detail="NextKast input not found or disabled")
+    values = {str(key): str(value) for key, value in request.query_params.items()}
+    if request.method == "POST":
+        raw = await request.body()
+        if len(raw) > 65536:
+            raise HTTPException(status_code=413, detail="NextKast notification exceeds 64 KiB")
+        content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
+        try:
+            if content_type == "application/json":
+                body = json.loads(raw.decode("utf-8"))
+                if not isinstance(body, dict):
+                    raise ValueError("JSON body must be an object")
+                values.update({str(key): str(value) for key, value in body.items() if value is not None})
+            elif content_type == "multipart/form-data":
+                form = await request.form()
+                values.update({str(key): str(value) for key, value in form.multi_items() if isinstance(value, str)})
+            elif content_type in {"application/x-www-form-urlencoded", "text/plain", ""}:
+                parsed = parse_qs(raw.decode("utf-8"), keep_blank_values=True)
+                values.update({key: entries[-1] for key, entries in parsed.items() if entries})
+            else:
+                raise HTTPException(status_code=415, detail="Use GET parameters, JSON, or URL-encoded form data")
+        except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail="Invalid NextKast notification payload") from exc
+    normalized = {key.strip().lower(): value.strip() for key, value in values.items()}
+    supplied = request.query_params.get("token", "") or normalized.pop("token", "")
+    expected = source.get("webhook_secret_hash") or ""
+    actual = hashlib.sha256(supplied.encode("utf-8")).hexdigest() if supplied else ""
+    if not supplied or not hmac.compare_digest(actual, expected):
+        raise HTTPException(status_code=401, detail="Invalid NextKast token")
+
+    def value(*keys: str) -> str:
+        for key in keys:
+            found = normalized.get(key.lower())
+            if found:
+                return found
+        return ""
+
+    artist = value("artist", "@a")
+    title = value("title", "@t")
+    song = value("song", "nowplaying", "@s")
+    if not title and song:
+        if " - " in song:
+            artist, title = (part.strip() for part in song.split(" - ", 1))
+        else:
+            title = song
+    if not title:
+        raise HTTPException(status_code=422, detail="NextKast notification is missing title. Configure @T or @S.")
+    duration = None
+    duration_raw = value("duration", "length", "@d")
+    if duration_raw:
+        try:
+            if ":" in duration_raw:
+                parts = [int(part) for part in duration_raw.split(":")]
+                duration = parts[-1] + parts[-2] * 60 + (parts[-3] * 3600 if len(parts) >= 3 else 0)
+            else:
+                duration = int(float(duration_raw))
+            if duration < 0 or duration > 86400:
+                duration = None
+        except (TypeError, ValueError, OverflowError):
+            duration = None
+    received_at = datetime.now(timezone.utc)
+    station_id = source.get("station_id") or source["id"]
+    metadata = {
+        "id": source["id"], "station_id": station_id, "name": source["name"],
+        "shortcode": station_id, "input_type": "nextkast", "online": True,
+        "artist": artist[:300], "title": title[:500],
+        "album": value("album", "@l")[:300], "art": value("art", "artwork_url")[:2048],
+        "duration": duration, "asset_type": value("type", "item_type", "@p")[:80],
+        "dj": value("dj", "show", "show_name")[:200] or None,
+        "listeners": None, "next_title": value("next_title", "nexttitle")[:500],
+        "year": value("year", "@y")[:20], "notes": value("comments", "comment", "notes", "@c")[:1000],
+        "record_id": value("cart", "cart_number", "record_id", "@f")[:300],
+        "sequence": value("sequence", "@q")[:100],
+        "received_at": received_at.isoformat(), "played_at": received_at.isoformat(),
+    }
+    changed = record_now_playing(metadata, metadata["received_at"])
+    metadata["metadata_changed"] = changed
+    latest_stations[:] = [item for item in latest_stations if item.get("id") != source["id"]]
+    latest_stations.append(metadata)
+    if changed:
+        await dispatch_metadata(metadata)
+    return {"accepted": True, "metadata_changed": changed, "station_id": station_id}
 
 
 @app.api_route("/api/radioboss/{input_id}", methods=["GET", "POST"])
