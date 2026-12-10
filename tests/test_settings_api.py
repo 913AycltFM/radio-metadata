@@ -10,7 +10,6 @@ class ApplicationSettingsApiTests(unittest.TestCase):
     def setUp(self):
         self.client = TestClient(main.app)
         self.settings = {
-            "application_name": "Radio Metadata",
             "default_poll_interval_seconds": 20,
             "dashboard_refresh_seconds": 45,
         }
@@ -19,14 +18,14 @@ class ApplicationSettingsApiTests(unittest.TestCase):
         with patch("app.main.get_application_settings", return_value=self.settings):
             response = self.client.get("/api/settings")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["settings"], self.settings)
+        self.assertEqual(response.json()["settings"], {**self.settings, "application_name": "Radio Metadata"})
 
     def test_update_settings_saves_valid_preferences(self):
         with patch("app.main.save_application_settings", return_value=self.settings) as save:
-            response = self.client.put("/api/settings", json=self.settings)
+            response = self.client.put("/api/settings", json={"default_poll_interval_seconds": 20})
         self.assertEqual(response.status_code, 200, response.text)
-        self.assertEqual(response.json()["settings"], self.settings)
-        save.assert_called_once_with(self.settings)
+        self.assertEqual(response.json()["settings"]["application_name"], "Radio Metadata")
+        save.assert_called_once_with({"default_poll_interval_seconds": 20})
 
     def test_update_settings_accepts_https_artwork_fallback(self):
         value = "https://cdn.example.com/default.jpg"
@@ -95,10 +94,12 @@ class ApplicationSettingsApiTests(unittest.TestCase):
             response = self.client.delete("/api/rds/example_fm")
         self.assertEqual(response.status_code, 404)
 
-    def test_update_settings_rejects_blank_application_name(self):
-        invalid = {**self.settings, "application_name": "   "}
-        response = self.client.put("/api/settings", json=invalid)
-        self.assertEqual(response.status_code, 422)
+    def test_update_settings_cannot_change_application_name(self):
+        with patch("app.main.save_application_settings", return_value=self.settings) as save:
+            response = self.client.put("/api/settings", json={"application_name": "Changed Name", "dashboard_refresh_seconds": 60})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["settings"]["application_name"], "Radio Metadata")
+        save.assert_called_once_with({"dashboard_refresh_seconds": 60})
 
 
 if __name__ == "__main__":
