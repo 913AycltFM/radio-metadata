@@ -1,3 +1,4 @@
+import asyncio
 import unittest
 from unittest.mock import AsyncMock, patch
 
@@ -119,12 +120,12 @@ class ZenoFmInputTests(unittest.IsolatedAsyncioTestCase):
                 return FakeResponse()
 
         fake_client = FakeClient()
+        source = {**self.source(), "zenofm_mount_point": "yn65fsaurfhvv"}
         with patch("app.main.httpx.AsyncClient", return_value=fake_client), \\
              patch("app.main.process_zenofm_event", new_callable=AsyncMock) as process:
             with self.assertRaises(asyncio.CancelledError):
                 await main._zenofm_feed_worker({
-                    **self.source(),
-                    "zenofm_mount_point": "yn65fsaurfhvv",
+                    **source,
                 })
 
         self.assertEqual(
@@ -136,7 +137,7 @@ class ZenoFmInputTests(unittest.IsolatedAsyncioTestCase):
             ),
         )
         process.assert_awaited_once_with(
-            self.source(),
+            source,
             {"artist": "Pat Benatar", "title": "We Belong"},
         )
 
@@ -175,12 +176,11 @@ class ZenoFmInputTests(unittest.IsolatedAsyncioTestCase):
              patch("app.main.process_zenofm_event", new_callable=AsyncMock) as process:
             with self.assertRaises(asyncio.CancelledError):
                 await main._zenofm_feed_worker({
-                    **self.source(),
-                    "zenofm_mount_point": "mount123",
+                    **source,
                 })
 
         process.assert_awaited_once_with(
-            self.source(),
+            source,
             {"artist": "Artist", "title": "Song"},
         )
 
