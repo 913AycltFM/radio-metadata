@@ -1238,11 +1238,20 @@ async def read_rss_input(client: httpx.AsyncClient, source: dict[str, Any], *, r
     config = json.loads(source.get("input_config") or "{}")
     result = {"id": source["id"], "name": source["name"], "shortcode": source["id"], "input_type": "rss", "online": False}
     try:
-        response = await client.get(source["base_url"], headers={"Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml"})
-        response.raise_for_status()
-        if len(response.content) > 262144:
-            raise ValueError("RSS response exceeds 256 KiB.")
-        root = ET.fromstring(response.content)
+        feed_bytes = bytearray()
+        async with client.stream(
+            "GET", source["base_url"],
+            headers={"Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml"},
+        ) as response:
+            response.raise_for_status()
+            content_length = response.headers.get("content-length")
+            if content_length and content_length.isdigit() and int(content_length) > 262144:
+                raise ValueError("RSS response exceeds 256 KiB.")
+            async for chunk in response.aiter_bytes():
+                if len(feed_bytes) + len(chunk) > 262144:
+                    raise ValueError("RSS response exceeds 256 KiB.")
+                feed_bytes.extend(chunk)
+        root = ET.fromstring(bytes(feed_bytes))
         root_name = _rss_local_name(root.tag)
         if root_name == "feed":
             entries = [node for node in list(root) if _rss_local_name(node.tag) == "entry"]
