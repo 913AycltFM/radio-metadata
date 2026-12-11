@@ -2661,8 +2661,10 @@ async def read_wideorbit_file_input(source: dict[str, Any], *, record_history: b
             "asset_type": parsed["asset_type"], "category": parsed["category"],
             "cart": parsed["cart"], "next_title": next_title, "received_at": received_at,
         })
-        if record_history:
-            result["metadata_changed"] = record_now_playing(result, received_at)
+        previous = next((item for item in latest_stations if item.get("id") == source["id"]), None)
+        track_changed = record_now_playing(result, received_at) if record_history else False
+        upcoming_changed = bool(previous is not None and previous.get("next_title", "") != next_title)
+        result["metadata_changed"] = track_changed or upcoming_changed
     except (OSError, UnicodeDecodeError, ValueError, TypeError, ET.ParseError) as exc:
         result["error"] = str(exc)
     return result
