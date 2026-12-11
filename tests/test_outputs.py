@@ -1,3 +1,4 @@
+import asyncio
 import json
 import tempfile
 import unittest
@@ -5,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from app import database
-from app.outputs import DEFAULT_TEMPLATE, render_template
+from app.outputs import DEFAULT_TEMPLATE, deliver_output, render_template
 
 
 class OutputTemplateTests(unittest.TestCase):
@@ -45,6 +46,39 @@ class OutputTemplateTests(unittest.TestCase):
             rendered,
             "https://example.invalid/now-playing?artist=A%20%26%20B&title=Song%20Name",
         )
+
+
+class Live365FileOutputTests(unittest.TestCase):
+    def test_writes_artist_title_text_for_live365_encoder(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "nowplaying.txt"
+            result = asyncio.run(deliver_output(
+                {
+                    "transport": "file",
+                    "file_path": str(path),
+                    "payload_template": "{artist} - {title}",
+                },
+                {"artist": "Cher", "title": "Believe"},
+            ))
+            self.assertTrue(result["success"], result["message"])
+            self.assertEqual(path.read_text(encoding="utf-8"), "Cher - Believe")
+
+    def test_file_output_rejects_relative_path(self):
+        result = asyncio.run(deliver_output(
+            {"transport": "file", "file_path": "nowplaying.txt", "payload_template": "{artist} - {title}"},
+            {"artist": "Cher", "title": "Believe"},
+        ))
+        self.assertFalse(result["success"])
+        self.assertIn("absolute", result["message"])
+
+    def test_file_output_requires_title(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result = asyncio.run(deliver_output(
+                {"transport": "file", "file_path": str(Path(directory) / "nowplaying.txt"), "payload_template": "{artist} - {title}"},
+                {"artist": "Cher", "title": ""},
+            ))
+            self.assertFalse(result["success"])
+            self.assertIn("title", result["message"])
 
 
 class OutputDatabaseTests(unittest.TestCase):
