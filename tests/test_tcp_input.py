@@ -42,6 +42,21 @@ class TcpInputTests(unittest.IsolatedAsyncioTestCase):
         connect.assert_awaited_once_with("127.0.0.1", 5000, limit=262145)
         self.assertTrue(writer.closed)
 
+    async def test_rejects_tcp_line_over_256_kib(self):
+        reader = FakeReader(b'{"title":"' + (b"x" * 262145) + b'"}\\n')
+        writer = FakeWriter()
+        with patch("app.main.asyncio.open_connection", new=AsyncMock(return_value=(reader, writer))):
+            result = await read_tcp_input({
+                "id": "tcp-source", "name": "TCP Source",
+                "input_config": json.dumps({
+                    "tcp_host": "127.0.0.1", "tcp_port": 5000,
+                    "field_mapping": {"title": "title"},
+                }),
+            }, record_history=False)
+        self.assertFalse(result["online"])
+        self.assertIn("exceeds 256 KiB", result["error"])
+        self.assertTrue(writer.closed)
+
     async def test_rejects_non_json_tcp_payload(self):
         reader = FakeReader(b"Artist - Track\n")
         writer = FakeWriter()
