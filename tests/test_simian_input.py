@@ -37,6 +37,12 @@ class SimianInputTests(unittest.IsolatedAsyncioTestCase):
             "input_config": json.dumps({"simian_path": str(self.path)}),
         }
 
+    def test_duration_accepts_mm_ss_and_hh_mm_ss(self):
+        self.assertEqual(main._simian_duration("03:45"), 225)
+        self.assertEqual(main._simian_duration("01:03:45"), 3825)
+        self.assertEqual(main._simian_duration("225"), 225)
+        self.assertIsNone(main._simian_duration("03:99"))
+
     async def test_reads_simian_metanow_xml_and_maps_metadata(self):
         with patch("app.main.record_now_playing", return_value=True) as record:
             result = await main.read_simian_input(self.source())
