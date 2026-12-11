@@ -2112,7 +2112,7 @@ async def playoutone_listener_loop() -> None:
                     await server.wait_closed()
                     playoutone_servers.pop(input_id, None)
                     playoutone_server_configs.pop(input_id, None)
-            occupied = {sock.getsockname()[1] for server in playoutone_servers.values() for sock in (server.sockets or [])}
+            occupied = {sock.getsockname()[1] for server in [*playoutone_servers.values(), *rcszetta_servers.values()] for sock in (server.sockets or [])}
             for input_id, source in desired.items():
                 if input_id in playoutone_servers:
                     continue
