@@ -2004,14 +2004,23 @@ async def read_file_input(source: dict[str, Any], *, record_history: bool = True
 
 async def read_radiodj_input(source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
     """Read the plain-text file exported by RadioDJ's Now Playing Info plugin."""
-    config = json.loads(source.get("input_config") or "{}")
-    path = str(config.get("file_path") or source.get("base_url") or "")
-    separator = str(config.get("radiodj_separator") or " - ")
     result = {"id": source["id"], "name": source["name"], "shortcode": source["id"], "input_type": "radiodj", "online": False}
     try:
+        try:
+            config = json.loads(source.get("input_config") or "{}")
+        except json.JSONDecodeError as exc:
+            raise ValueError("RadioDJ input configuration is invalid JSON.") from exc
+        if not isinstance(config, dict):
+            raise ValueError("RadioDJ input configuration must be a JSON object.")
+        path = str(config.get("file_path") or source.get("base_url") or "")
+        separator = str(config.get("radiodj_separator") or " - ")
         if not path or not Path(path).is_absolute():
             raise ValueError("An absolute RadioDJ now-playing text file path is required.")
-        content = await asyncio.to_thread(Path(path).read_bytes)
+        def read_limited_file() -> bytes:
+            with Path(path).open("rb") as handle:
+                return handle.read(65537)
+
+        content = await asyncio.to_thread(read_limited_file)
         if len(content) > 65536:
             raise ValueError("RadioDJ now-playing text file exceeds 64 KiB.")
         exported_title = content.decode("utf-8-sig").strip().splitlines()
