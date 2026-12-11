@@ -91,6 +91,15 @@ class NextKastInputApiTests(unittest.TestCase):
             })
         self.assertEqual(response.status_code, 404)
 
+    def test_rejects_oversized_body_during_streaming(self):
+        with patch("app.main.get_nextkast_input", return_value=self.source):
+            response = self.client.post(
+                "/api/nextkast/nextkast-main?token=nk-secret",
+                headers={"Content-Type": "text/plain"},
+                content=b"x" * 65537,
+            )
+        self.assertEqual(response.status_code, 413)
+
     def test_requires_title(self):
         with patch("app.main.get_nextkast_input", return_value=self.source):
             response = self.client.get("/api/nextkast/nextkast-main", params={
