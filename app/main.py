@@ -2673,19 +2673,31 @@ async def read_openweather_input(client: httpx.AsyncClient, source: dict[str, An
             raise ValueError("OpenWeather requires a location name and valid latitude/longitude coordinates.")
         if units not in {"standard", "metric", "imperial"}:
             raise ValueError("Invalid OpenWeather units setting.")
-        response = await client.get(
+        async with client.stream(
+            "GET",
             str(source.get("base_url") or "https://api.openweathermap.org/data/2.5/weather"),
             params={"lat": latitude, "lon": longitude, "appid": api_key, "units": units, "lang": language},
             headers={"Accept": "application/json"},
-        )
-        if response.status_code == 401:
-            raise ValueError("OpenWeather rejected the API key. Check that it is correct and activated.")
-        if response.status_code == 429:
-            raise ValueError("OpenWeather rate limit reached. Check your plan and polling interval.")
-        response.raise_for_status()
-        if len(response.content) > 262144:
-            raise ValueError("OpenWeather response exceeds 256 KiB.")
-        payload = response.json()
+        ) as response:
+            if response.status_code == 401:
+                raise ValueError("OpenWeather rejected the API key. Check that it is correct and activated.")
+            if response.status_code == 429:
+                raise ValueError("OpenWeather rate limit reached. Check your plan and polling interval.")
+            response.raise_for_status()
+            chunks: list[bytes] = []
+            total_bytes = 0
+            async for chunk in response.aiter_bytes():
+                total_bytes += len(chunk)
+                if total_bytes > 262144:
+                    raise ValueError("OpenWeather response exceeds 256 KiB.")
+                chunks.append(chunk)
+            bounded_response = httpx.Response(
+                response.status_code,
+                headers=response.headers,
+                content=b"".join(chunks),
+                request=response.request,
+            )
+        payload = bounded_response.json()
         if not isinstance(payload, dict):
             raise ValueError("OpenWeather returned an invalid JSON response.")
         weather_items = payload.get("weather") or []
