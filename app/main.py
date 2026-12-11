@@ -151,7 +151,7 @@ class LetsEncryptRequest(BaseModel):
 
 class InputCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "aeron", "acrcloud", "icecast", "radiodj", "radioboss", "mairlist", "megaseg", "myriadocp", "myriadocp_tcp", "nextkast", "nprcomposer", "nprmetapub", "spinitron", "omniplayer", "openweather", "otsav", "playitlive", "playoutone", "playoutone_standard", "proppfrexx", "rcszetta", "rivendell", "sambroadcaster", "scottstudio", "simian", "zararadio", "zenon", "zenofm", "wideorbit", "xdevel", "audiovault", "axeltech", "dalet51e", "encodad", "djb", "imediatech", "jazler"] = "azuracast"
+    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "aeron", "acrcloud", "icecast", "radiodj", "radioboss", "mairlist", "megaseg", "myriadocp", "myriadocp_tcp", "nextkast", "nprcomposer", "nprmetapub", "spinitron", "omniplayer", "openweather", "otsav", "playitlive", "playoutone", "playoutone_standard", "proppfrexx", "rcszetta", "rivendell", "sambroadcaster", "scottstudio", "simian", "zararadio", "zenon", "zenofm", "wideorbit", "xdevel", "audiovault", "axeltech", "dalet51e", "encodad", "djb", "imediatech", "jazler", "virtualdj"] = "azuracast"
     base_url: HttpUrl | None = None
     request_method: Literal["GET", "POST"] = "GET"
     response_format: Literal["json", "xml"] = "json"
@@ -233,6 +233,9 @@ class InputCreate(BaseModel):
         if self.input_type == "azuracast":
             if self.base_url is None or not self.station_shortcode.strip():
                 raise ValueError("AzuraCast inputs require a server URL and station shortcode.")
+        elif self.input_type == "virtualdj":
+            if not self.file_path.strip() or not Path(self.file_path).is_absolute():
+                raise ValueError("VirtualDJ requires an absolute path to its Track History M3U file.")
         elif self.input_type == "spinitron":
             if not self.spinitron_api_key.strip():
                 raise ValueError("Spinitron requires the station API key from Admin → Automation & API.")
@@ -403,7 +406,7 @@ class InputCreate(BaseModel):
         elif self.input_type == "sambroadcaster":
             if not self.sambroadcaster_path.strip() or not Path(self.sambroadcaster_path).is_absolute():
                 raise ValueError("SAM Broadcaster requires an absolute Now Playing XML file path.")
-        elif self.input_type in {"file", "stationplaylist", "aeron", "myriadocp", "omniplayer", "axeltech", "dalet51e", "encodad", "djb", "imediatech", "jazler"}:
+        elif self.input_type in {"file", "stationplaylist", "aeron", "myriadocp", "omniplayer", "axeltech", "dalet51e", "encodad", "djb", "imediatech", "jazler", "virtualdj"}:
             if not self.file_path.strip() or not Path(self.file_path).is_absolute():
                 raise ValueError("File inputs require an absolute path.")
             if self.input_type != "aeron":
@@ -888,7 +891,7 @@ def input_payload(
         "id": safe_id,
         "name": item.name.strip(),
         "input_type": item.input_type,
-        "base_url": (f"tcp://0.0.0.0:{item.scottstudio_port}" if item.input_type == "scottstudio" else f"tcp://{item.audiovault_host.strip()}:{item.audiovault_port}" if item.input_type == "audiovault" else f"tcp://{item.tcp_host.strip()}:{item.tcp_port}" if item.input_type == "tcp" else item.sambroadcaster_path.strip() if item.input_type == "sambroadcaster" else f"tcp://0.0.0.0:{item.myriadocp_tcp_port}" if item.input_type == "myriadocp_tcp" else item.file_path.strip() if item.input_type in {"file", "stationplaylist", "aeron", "radiodj", "myriadocp", "omniplayer", "axeltech", "dalet51e", "encodad", "djb", "imediatech", "jazler"} else item.playitlive_path.strip() if item.input_type == "playitlive" else item.playoutone_standard_path.strip() if item.input_type == "playoutone_standard" else item.proppfrexx_path.strip() if item.input_type == "proppfrexx" else f"tcp://0.0.0.0:{item.playoutone_port}" if item.input_type == "playoutone" else f"tcp://{item.rivendell_host.strip()}:{item.rivendell_port}" if item.input_type == "rivendell" else f"tcp://0.0.0.0:{item.rcszetta_port}" if item.input_type == "rcszetta" else item.zararadio_path.strip() if item.input_type == "zararadio" else item.wideorbit_nowplaying_path.strip() if item.input_type == "wideorbit" and item.wideorbit_mode == "file" else f"tcp://0.0.0.0:{item.wideorbit_nowplaying_port}" if item.input_type == "wideorbit" else f"https://api.zeno.fm/mounts/metadata/subscribe/{item.zenofm_mount_point.strip()}" if item.input_type == "zenofm" else f"tcp://0.0.0.0:{item.xdevel_port}" if item.input_type == "xdevel" else f"/api/zenon/{safe_id}" if item.input_type == "zenon" else item.simian_path.strip() if item.input_type == "simian" else item.otsav_path.strip() if item.input_type == "otsav" else str(item.audio_url).rstrip("/") if item.input_type == "acrcloud" and item.audio_url else str(item.base_url).rstrip("/") if item.base_url else "https://contentdepot.prss.org" if item.input_type == "nprmetapub" else "https://spinitron.com/api" if item.input_type == "spinitron" else "https://api.openweathermap.org/data/2.5/weather" if item.input_type == "openweather" else ""),
+        "base_url": (f"tcp://0.0.0.0:{item.scottstudio_port}" if item.input_type == "scottstudio" else f"tcp://{item.audiovault_host.strip()}:{item.audiovault_port}" if item.input_type == "audiovault" else f"tcp://{item.tcp_host.strip()}:{item.tcp_port}" if item.input_type == "tcp" else item.sambroadcaster_path.strip() if item.input_type == "sambroadcaster" else f"tcp://0.0.0.0:{item.myriadocp_tcp_port}" if item.input_type == "myriadocp_tcp" else item.file_path.strip() if item.input_type in {"file", "stationplaylist", "aeron", "radiodj", "myriadocp", "omniplayer", "axeltech", "dalet51e", "encodad", "djb", "imediatech", "jazler", "virtualdj"} else item.playitlive_path.strip() if item.input_type == "playitlive" else item.playoutone_standard_path.strip() if item.input_type == "playoutone_standard" else item.proppfrexx_path.strip() if item.input_type == "proppfrexx" else f"tcp://0.0.0.0:{item.playoutone_port}" if item.input_type == "playoutone" else f"tcp://{item.rivendell_host.strip()}:{item.rivendell_port}" if item.input_type == "rivendell" else f"tcp://0.0.0.0:{item.rcszetta_port}" if item.input_type == "rcszetta" else item.zararadio_path.strip() if item.input_type == "zararadio" else item.wideorbit_nowplaying_path.strip() if item.input_type == "wideorbit" and item.wideorbit_mode == "file" else f"tcp://0.0.0.0:{item.wideorbit_nowplaying_port}" if item.input_type == "wideorbit" else f"https://api.zeno.fm/mounts/metadata/subscribe/{item.zenofm_mount_point.strip()}" if item.input_type == "zenofm" else f"tcp://0.0.0.0:{item.xdevel_port}" if item.input_type == "xdevel" else f"/api/zenon/{safe_id}" if item.input_type == "zenon" else item.simian_path.strip() if item.input_type == "simian" else item.otsav_path.strip() if item.input_type == "otsav" else str(item.audio_url).rstrip("/") if item.input_type == "acrcloud" and item.audio_url else str(item.base_url).rstrip("/") if item.base_url else "https://contentdepot.prss.org" if item.input_type == "nprmetapub" else "https://spinitron.com/api" if item.input_type == "spinitron" else "https://api.openweathermap.org/data/2.5/weather" if item.input_type == "openweather" else ""),
         "station_shortcode": item.zenofm_mount_point.strip() if item.input_type == "zenofm" else item.station_shortcode.strip(),
         "station_id": item.station_id.strip(),
         "webhook_secret_hash": webhook_secret_hash,
@@ -1540,7 +1543,34 @@ async def read_file_input(source: dict[str, Any], *, record_history: bool = True
             raise ValueError("Metadata file exceeds 256 KiB.")
         text_content = content.decode("utf-8-sig")
         file_format = str(config.get("file_format") or "json").lower()
-        if source.get("input_type") == "djb":
+        if source.get("input_type") == "virtualdj":
+            lines = [line.strip() for line in text_content.splitlines() if line.strip()]
+            entries = []
+            pending_extinf = ""
+            for line in lines:
+                if line.upper().startswith("#EXTINF:"):
+                    pending_extinf = line.split(",", 1)[1].strip() if "," in line else ""
+                elif line.startswith("#"):
+                    continue
+                else:
+                    entries.append((line, pending_extinf))
+                    pending_extinf = ""
+            if not entries:
+                raise ValueError("VirtualDJ history M3U contains no played-track entries.")
+            media_path, extinf = entries[-1]
+            filename = Path(media_path.replace("\\\\", "/")).stem
+            label = extinf or filename
+            artist, title = "", label
+            if " - " in label:
+                artist, title = (part.strip() for part in label.split(" - ", 1))
+            elif " - " in filename:
+                artist, title = (part.strip() for part in filename.split(" - ", 1))
+            else:
+                title = filename or label
+            if not title:
+                raise ValueError("VirtualDJ history entry does not contain a track title.")
+            values = {"artist": artist, "title": title, "playout_id": media_path}
+        elif source.get("input_type") == "djb":
             djb_format = str(config.get("djb_format") or "titlegyor").lower()
             lines = [line.strip() for line in text_content.splitlines() if line.strip()]
             if not lines:
