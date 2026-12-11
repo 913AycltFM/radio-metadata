@@ -180,6 +180,14 @@ class ArtworkApiTests(unittest.TestCase):
         self.assertEqual(response.json()["format"], "radio-metadata-artwork-library")
         self.assertEqual(response.json()["entries"][0]["id"], "test-cover")
 
+    def test_artwork_import_rejects_oversized_json_body(self):
+        response = self.client.post(
+            "/api/artwork/import",
+            content=b" " * (2 * 1024 * 1024 + 1),
+            headers={"Content-Type": "application/json"},
+        )
+        self.assertEqual(response.status_code, 413)
+
     def test_artwork_bulk_import_skips_existing_ids_and_reports_invalid_rows(self):
         with patch("app.main.get_artwork_entry", side_effect=lambda entry_id: self.entry if entry_id == "test-cover" else None), patch(
             "app.main.save_artwork_entry", side_effect=lambda value: value
