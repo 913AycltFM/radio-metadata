@@ -3751,14 +3751,19 @@ async def process_wideorbit_xml(source: dict[str, Any], document: bytes | str, e
 
 
 async def read_wideorbit_file_input(source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
-    config = json.loads(source.get("input_config") or "{}")
-    path = str(config.get("wideorbit_nowplaying_path") or source.get("base_url") or "").strip()
     station_id = str(source.get("station_id") or source["id"])
     result: dict[str, Any] = {
         "id": source["id"], "name": source["name"], "shortcode": station_id,
         "station_id": station_id, "input_type": "wideorbit", "online": False,
     }
     try:
+        try:
+            config = json.loads(source.get("input_config") or "{}")
+        except json.JSONDecodeError as exc:
+            raise ValueError("WideOrbit input configuration is invalid JSON.") from exc
+        if not isinstance(config, dict):
+            raise ValueError("WideOrbit input configuration must be a JSON object.")
+        path = str(config.get("wideorbit_nowplaying_path") or source.get("base_url") or "").strip()
         if not path or not Path(path).is_absolute():
             raise ValueError("An absolute WideOrbit Now Playing XML file path is required.")
         content = await asyncio.to_thread(_read_wideorbit_xml_file, path, "Now Playing")
