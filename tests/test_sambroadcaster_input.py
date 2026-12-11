@@ -72,6 +72,13 @@ class SamBroadcasterInputTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(result["online"])
         self.assertEqual(result["title"], "Track")
 
+    async def test_malformed_input_config_returns_clear_error(self):
+        source = self.source()
+        source["input_config"] = "{not-json"
+        result = await main.read_sambroadcaster_input(source)
+        self.assertFalse(result["online"])
+        self.assertIn("JSON", result["error"])
+
     async def test_rejects_file_larger_than_256_kib(self):
         self.path.write_bytes(b"x" * 262145)
         result = await main.read_sambroadcaster_input(self.source())
