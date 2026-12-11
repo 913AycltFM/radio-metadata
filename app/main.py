@@ -2946,7 +2946,7 @@ async def rcsnexgen_listener_loop() -> None:
                     rcsnexgen_server_configs.pop(input_id, None)
             occupied = {
                 sock.getsockname()[1]
-                for servers in (playoutone_servers, skylla_servers, rcszetta_servers, rcsnexgen_servers, scottstudio_servers)
+                for servers in (playoutone_servers, skylla_servers, rcszetta_servers, rcsnexgen_servers, rcsnexgen_servers, scottstudio_servers)
                 for server in servers.values()
                 for sock in (server.sockets or [])
             }
@@ -2996,7 +2996,7 @@ async def rcszetta_listener_loop() -> None:
                     rcszetta_server_configs.pop(input_id, None)
             occupied = {
                 sock.getsockname()[1]
-                for server in [*playoutone_servers.values(), *skylla_servers.values(), *rcszetta_servers.values(), *scottstudio_servers.values()]
+                for server in [*playoutone_servers.values(), *skylla_servers.values(), *rcszetta_servers.values(), *rcsnexgen_servers.values(), *scottstudio_servers.values()]
                 for sock in (server.sockets or [])
             }
             for input_id, source in desired.items():
@@ -3201,7 +3201,7 @@ async def myriadocp_tcp_listener_loop() -> None:
                     myriadocp_tcp_server_configs.pop(input_id, None)
             occupied = {
                 sock.getsockname()[1]
-                for servers in (myriadocp_tcp_servers, megaseg_servers, playoutone_servers, skylla_servers, rcszetta_servers, scottstudio_servers, xdevel_servers, wideorbit_servers)
+                for servers in (myriadocp_tcp_servers, megaseg_servers, playoutone_servers, skylla_servers, rcszetta_servers, rcsnexgen_servers, scottstudio_servers, xdevel_servers, wideorbit_servers)
                 for server in servers.values()
                 for sock in (server.sockets or [])
             }
@@ -3289,7 +3289,7 @@ async def scottstudio_listener_loop() -> None:
                     scottstudio_server_configs.pop(input_id, None)
             occupied = {
                 sock.getsockname()[1]
-                for server in [*playoutone_servers.values(), *skylla_servers.values(), *rcszetta_servers.values(), *scottstudio_servers.values()]
+                for server in [*playoutone_servers.values(), *skylla_servers.values(), *rcszetta_servers.values(), *rcsnexgen_servers.values(), *scottstudio_servers.values()]
                 for sock in (server.sockets or [])
             }
             for input_id, source in desired.items():
@@ -3573,7 +3573,7 @@ async def xdevel_listener_loop() -> None:
                     xdevel_server_configs.pop(input_id, None)
             occupied = {
                 sock.getsockname()[1]
-                for server in [*playoutone_servers.values(), *skylla_servers.values(), *rcszetta_servers.values(), *scottstudio_servers.values(), *wideorbit_servers.values(), *xdevel_servers.values()]
+                for server in [*playoutone_servers.values(), *skylla_servers.values(), *rcszetta_servers.values(), *rcsnexgen_servers.values(), *scottstudio_servers.values(), *wideorbit_servers.values(), *xdevel_servers.values()]
                 for sock in (server.sockets or [])
             }
             for input_id, source in desired.items():
@@ -3687,7 +3687,7 @@ async def wideorbit_listener_loop() -> None:
                     wideorbit_server_configs.pop(key, None)
             occupied = {
                 sock.getsockname()[1]
-                for server in [*playoutone_servers.values(), *rcszetta_servers.values(), *scottstudio_servers.values(), *wideorbit_servers.values()]
+                for server in [*playoutone_servers.values(), *rcszetta_servers.values(), *rcsnexgen_servers.values(), *scottstudio_servers.values(), *wideorbit_servers.values()]
                 for sock in (server.sockets or [])
             }
             for key, (source, event_kind, port) in desired.items():
@@ -4134,7 +4134,7 @@ async def playoutone_listener_loop() -> None:
                     await server.wait_closed()
                     playoutone_servers.pop(input_id, None)
                     playoutone_server_configs.pop(input_id, None)
-            occupied = {sock.getsockname()[1] for server in [*playoutone_servers.values(), *skylla_servers.values(), *rcszetta_servers.values(), *scottstudio_servers.values()] for sock in (server.sockets or [])}
+            occupied = {sock.getsockname()[1] for server in [*playoutone_servers.values(), *skylla_servers.values(), *rcszetta_servers.values(), *rcsnexgen_servers.values(), *scottstudio_servers.values()] for sock in (server.sockets or [])}
             for input_id, source in desired.items():
                 if input_id in playoutone_servers:
                     continue
@@ -4286,7 +4286,7 @@ async def skylla_listener_loop() -> None:
                     skylla_server_configs.pop(input_id, None)
             occupied = {
                 sock.getsockname()[1]
-                for servers in (playoutone_servers, skylla_servers, rcszetta_servers, scottstudio_servers, wideorbit_servers, xdevel_servers)
+                for servers in (playoutone_servers, skylla_servers, rcszetta_servers, rcsnexgen_servers, scottstudio_servers, wideorbit_servers, xdevel_servers)
                 for server in servers.values()
                 for sock in (server.sockets or [])
             }
