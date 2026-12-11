@@ -4382,6 +4382,8 @@ async def inputs() -> dict[str, Any]:
             item["megaseg_tcp_port"] = int(config.get("megaseg_tcp_port") or 9001)
         elif item.get("input_type") == "bsiopx":
             item.update({key: config.get(key) for key in ("bsiopx_path", "bsiopx_mapping")})
+        elif item.get("input_type") == "skylla":
+            item.update({"skylla_port": int(config.get("skylla_port") or 3605), "skylla_mapping": config.get("skylla_mapping") or {}})
     return {"count": len(items), "inputs": items}
 
 
