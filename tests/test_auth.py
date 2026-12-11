@@ -47,6 +47,17 @@ class AuthenticationTests(unittest.TestCase):
         self.assertEqual(root_redirect.status_code, 303)
         self.assertEqual(root_redirect.headers["location"], "/dashboard")
         self.assertEqual(self.client.get("/dashboard").status_code, 200)
+        for path in (
+            "/InputSystems", "/OutputSystems", "/MergeData", "/MessageScheduler",
+            "/InputScheduling", "/DataRules", "/ArtworkLibrary", "/SongHistory",
+            "/LiveOverrides", "/RadioText", "/RDS", "/RDSOutputs",
+            "/SystemLogs", "/Settings",
+        ):
+            page = self.client.get(path)
+            self.assertEqual(page.status_code, 200, path)
+            self.assertIn("Radio Metadata", page.text)
+        unknown = self.client.get("/NotARealPage")
+        self.assertEqual(unknown.status_code, 404)
 
         logout = self.client.post("/api/auth/logout")
         self.assertEqual(logout.status_code, 200)
