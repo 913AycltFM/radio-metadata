@@ -47,6 +47,9 @@ class AuthenticationTests(unittest.TestCase):
         self.assertEqual(root_redirect.status_code, 303)
         self.assertEqual(root_redirect.headers["location"], "/dashboard")
         self.assertEqual(self.client.get("/dashboard").status_code, 200)
+        frontend = self.client.get("/static/app.js")
+        self.assertEqual(frontend.status_code, 200)
+        self.assertIn("function navigate", frontend.text)
         for path in (
             "/InputSystems", "/OutputSystems", "/MergeData", "/MessageScheduler",
             "/InputScheduling", "/DataRules", "/ArtworkLibrary", "/SongHistory",
