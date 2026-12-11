@@ -2833,10 +2833,22 @@ async def read_bsiopx_file_input(source: dict[str, Any], *, record_history: bool
 
 
 async def read_station(client: httpx.AsyncClient, source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
+    input_type = str(source.get("input_type") or "")
+    config = {}
+    if input_type in {"wideorbit", "skylla", "rcsnexgen", "westwoodone", "myriadocp_tcp", "vendor_profile", "arrakis_apex", "dalet_galaxy", "genesys", "iautomate_radio", "live365", "radio_cloud"}:
+        try:
+                if not isinstance(config, dict):
+                raise ValueError("configuration must be a JSON object")
+        except (json.JSONDecodeError, TypeError, ValueError) as exc:
+            return {
+                "id": source["id"], "name": source["name"],
+                "station_id": source.get("station_id") or source["id"],
+                "input_type": input_type, "online": False,
+                "error": f"{input_type} input configuration is invalid: {exc}",
+            }
     if source.get("input_type") == "audiovault":
         return {"id": source["id"], "name": source["name"], "input_type": "audiovault", "online": False, "error": "AudioVault uses a persistent TCP metadata feed; the live worker manages this connection."}
     if source.get("input_type") == "wideorbit":
-        config = json.loads(source.get("input_config") or "{}")
         if config.get("wideorbit_mode", "file") == "tcp":
             return {"id": source["id"], "name": source["name"], "station_id": source.get("station_id") or source["id"], "input_type": "wideorbit", "online": False, "error": "WideOrbit is configured for TCP/XML push. Send a Start Play event to the configured Now Playing port."}
         return await read_wideorbit_file_input(source, record_history=record_history)
