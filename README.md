@@ -22,7 +22,7 @@ Playout and automation systems can provide metadata to either workflow. FM encod
 ## Current capabilities
 
 - FastAPI dashboard and JSON API.
-- 33 implemented input connector types, with connector-specific setup and parsing documented below; configurations are stored persistently in SQLite.
+- 34 implemented input connector types, with connector-specific setup and parsing documented below; configurations are stored persistently in SQLite.
 - Dedicated PlayoutONE Pro MetaRadio TCP/XML push listener with configurable port and XML field mapping; see [PlayoutONE Pro integration](docs/PLAYOUTONE_PRO.md).
 - Dedicated Spinitron v2 API polling input for recent spins using station-scoped Bearer authentication; see [Spinitron integration](docs/SPINITRON.md).
 - Dedicated MegaSeg JSON-over-TCP metadata listener for MegaSeg 6.3+ with a configurable port and authenticated payloads; see [MegaSeg integration](docs/MEGASEG.md).
@@ -91,7 +91,7 @@ HTTPS requires a public DNS domain name; do not enter a bare IP address. If HTTP
 
 ## Input connectors
 
-Radio Metadata currently includes **32 input connector types**:
+Radio Metadata currently includes **34 input connector types**:
 
 1. **AzuraCast** — API polling.
 2. **Generic HTTP/HTTPS** — configurable JSON/XML requests, authentication, headers, and field mapping.
@@ -126,11 +126,13 @@ Radio Metadata currently includes **32 input connector types**:
 31. **Zenon Media** — Nowplaying Playlist Export using authenticated XML Web POST with configurable item and field paths.
 32. **WideOrbit Radio Automation** — Start Play XML metadata via file polling or TCP push, with optional Stack Change upcoming-track data.
 33. **VirtualDJ** — latest played-track entry from the Track History M3U file; history-delay based, not deck-aware live output.
+34. **BSI OpX** — TCP/IP PAD XML push or XML file polling with configurable XML element mapping.
 
 Connector availability means the application contains an input implementation; it does **not** imply vendor certification or live interoperability testing. Where live vendor testing has not been performed, automated tests use representative fixtures and the setup guide describes the expected input format. File-based inputs must be readable by the Radio Metadata service account; for Windows playout systems feeding a Linux server, this commonly requires a shared folder mounted on the server.
 
 Dedicated setup guides:
 
+- [BSI OpX](docs/BSI_OPX.md) — TCP/IP PAD XML push or XML file export, with configurable XML field mapping.
 - [ACRCloud](docs/ACRCLOUD.md)
 - [NPR Composer 2](docs/NPR_COMPOSER_2.md) — retired legacy input, retained for existing widgets only.\n- [NPR Cadence](docs/NPR_CADENCE.md) — initial Add to Playlist output; read-side input remains pending protocol verification.
 - [MegaSeg](docs/MEGASEG.md) — authenticated HTTP and JSON-over-TCP input.
