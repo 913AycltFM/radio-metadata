@@ -6,6 +6,10 @@ APP_USER="radiometa"
 REPO_URL="https://github.com/913AycltFM/radio-metadata.git"
 BRANCH="${1:-main}"
 
+echo "Radio Metadata"
+echo "Independent Radio Metadata Management by 91.3 Ayclt FM"
+echo
+
 # Optional Let's Encrypt setup. Set these environment variables for unattended installs.
 RADIO_METADATA_DOMAIN="${RADIO_METADATA_DOMAIN:-}"
 LETSENCRYPT_EMAIL="${LETSENCRYPT_EMAIL:-}"
@@ -533,6 +537,7 @@ fi
 
 echo
 echo "Radio Metadata installed."
+echo "Independent Radio Metadata Management by 91.3 Ayclt FM"
 echo "Status: sudo systemctl status radio-metadata"
 echo "Logs:   sudo journalctl -u radio-metadata -f"
 if [[ "$HTTPS_RESULT" == https://* ]]; then
