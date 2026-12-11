@@ -20,7 +20,7 @@ Playout and automation systems can provide metadata to either workflow. FM encod
 ## Current capabilities
 
 - FastAPI dashboard and JSON API.
-- 29 implemented input connector types, with connector-specific setup and parsing documented below; configurations are stored persistently in SQLite.
+- 30 implemented input connector types, with connector-specific setup and parsing documented below; configurations are stored persistently in SQLite.
 - Dedicated PlayoutONE Pro MetaRadio TCP/XML push listener with configurable port and XML field mapping; see [PlayoutONE Pro integration](docs/PLAYOUTONE_PRO.md).
 - Background polling, current now-playing metadata, DJ status, listener count, and next track.
 - Automatic SQLite song-history capture when an observed track changes.
@@ -83,7 +83,7 @@ HTTPS requires a public DNS domain name; do not enter a bare IP address. If HTTP
 
 ## Input connectors
 
-Radio Metadata currently includes **28 input connector types**:
+Radio Metadata currently includes **30 input connector types**:
 
 1. **AzuraCast** — API polling.
 2. **Generic HTTP/HTTPS** — configurable JSON/XML requests, authentication, headers, and field mapping.
@@ -114,6 +114,7 @@ Radio Metadata currently includes **28 input connector types**:
 27. **ZaraRadio 1.6.2** — `CurrentSong.txt` polling with ID3 or filename-based artist/title parsing.
 28. **Zeno.FM** — live now-playing metadata through Zeno's Server-Sent Events subscription API.
 29. **Zenon Media** — Nowplaying Playlist Export using authenticated XML Web POST with configurable item and field paths.
+30. **WideOrbit Radio Automation** — Start Play XML metadata via file polling or TCP push, with optional Stack Change upcoming-track data.
 
 Connector availability means the application contains an input implementation; it does **not** imply vendor certification or live interoperability testing. Where live vendor testing has not been performed, automated tests use representative fixtures and the setup guide describes the expected input format. File-based inputs must be readable by the Radio Metadata service account; for Windows playout systems feeding a Linux server, this commonly requires a shared folder mounted on the server.
 
@@ -133,6 +134,7 @@ Dedicated setup guides:
 - [RCS Zetta](docs/RCS_ZETTA.md) — dedicated Zetta Lite XML TCP push
 - [Zeno.FM](docs/ZENO_FM.md) — live now-playing metadata through the Zeno.FM Server-Sent Events endpoint.
 - [Zenon Media](docs/ZENON_MEDIA.md) — Nowplaying Playlist Export XML over authenticated Web POST receiver.
+- [WideOrbit Radio Automation](docs/WIDEORBIT_RADIO_AUTOMATION.md) — Start Play XML file or TCP input, with optional Stack Change upcoming-track data.
 - [Rivendell](docs/RIVENDELL.md) — native PAD JSON TCP feed, including standard and extended feed ports.
 - [SAM Broadcaster PRO](docs/SAM_BROADCASTER.md) — SAM HTML Output XML template and file-based now-playing reader.
 - [Scott Studio SS32](docs/SCOTT_STUDIO_SS32.md) — Type-E XML now-playing over TCP; SS32 connects to Radio Metadata.
