@@ -2834,7 +2834,7 @@ async def read_bsiopx_file_input(source: dict[str, Any], *, record_history: bool
 
 async def read_station(client: httpx.AsyncClient, source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
     input_type = str(source.get("input_type") or "")
-    config = {}
+    config: dict[str, Any] = {}
     if input_type in {"wideorbit", "skylla", "rcsnexgen", "westwoodone", "myriadocp_tcp", "vendor_profile", "arrakis_apex", "dalet_galaxy", "genesys", "iautomate_radio", "live365", "radio_cloud"}:
         try:
                 if not isinstance(config, dict):
@@ -2871,25 +2871,21 @@ async def read_station(client: httpx.AsyncClient, source: dict[str, Any], *, rec
     if source.get("input_type") == "playoutone":
         return {"id": source["id"], "name": source["name"], "input_type": "playoutone", "online": False, "error": "PlayoutONE Pro is a TCP push input. Send a metadata update from PlayoutONE Monitor to verify it."}
     if source.get("input_type") == "skylla":
-        config = json.loads(source.get("input_config") or "{}")
         port = int(config.get("skylla_port") or 3605)
         return {"id": source["id"], "name": source["name"], "station_id": source.get("station_id") or source["id"], "input_type": "skylla", "online": False, "error": f"Skylla is a TCP/XML push input. The Smarts external program sends XML to TCP port {port}; wait for a current-track update to verify it."}
     if source.get("input_type") == "rcszetta":
         return {"id": source["id"], "name": source["name"], "input_type": "rcszetta", "online": False, "error": "RCS Zetta is a TCP push input. Send a Zetta Lite Now Playing Export message to verify it."}
     if source.get("input_type") == "rcsnexgen":
-        config = json.loads(source.get("input_config") or "{}")
         port = int(config.get("rcsnexgen_port") or 3606)
         return {"id": source["id"], "name": source["name"], "station_id": source.get("station_id") or source["id"], "input_type": "rcsnexgen", "online": False, "error": f"RCS NexGen is a TCP/XML push input. Send a configured NexGen XML export to TCP port {port}; wait for a current-track update to verify it."}
     if source.get("input_type") == "rivendell":
         return {"id": source["id"], "name": source["name"], "input_type": "rivendell", "online": False, "error": "Rivendell PAD is a persistent TCP feed. It reconnects automatically and reports online after receiving a valid padUpdate."}
     if source.get("input_type") == "westwoodone":
-        config = json.loads(source.get("input_config") or "{}")
         port = int(config.get("westwoodone_port") or 54574)
         return {"id": source["id"], "name": source["name"], "station_id": source.get("station_id") or source["id"], "input_type": "westwoodone", "online": False, "error": f"WestwoodOne Satellite is a UDP push input. Send a configured DPS= or delimited now-playing datagram to UDP port {port} to verify it."}
     if source.get("input_type") == "scottstudio":
         return {"id": source["id"], "name": source["name"], "input_type": "scottstudio", "online": False, "error": "Scott Studio SS32 is a TCP push input. Configure SS32 Now Playing with Host Mode Off and IP routing Format E to this server and port."}
     if source.get("input_type") == "myriadocp_tcp":
-        config = json.loads(source.get("input_config") or "{}")
         port = int(config.get("myriadocp_tcp_port") or 3604)
         return {"id": source["id"], "name": source["name"], "station_id": source.get("station_id") or source["id"], "input_type": "myriadocp_tcp", "online": False, "error": f"Myriad OCP Pro is a TCP/XML push input. Send the MetaRadioNow template to TCP port {port} to verify it."}
     if source.get("input_type") == "openweather":
@@ -2907,7 +2903,6 @@ async def read_station(client: httpx.AsyncClient, source: dict[str, Any], *, rec
     if source.get("input_type") == "acrcloud":
         return await recognize_stream(client, source, record_history=record_history)
     if source.get("input_type") in {"vendor_profile", "arrakis_apex", "dalet_galaxy", "genesys", "iautomate_radio", "live365", "radio_cloud"}:
-        config = json.loads(source.get("input_config") or "{}")
         transport = config.get("vendor_transport", "file")
         if transport == "file":
             adapter = {**source, "input_type": "file"}
