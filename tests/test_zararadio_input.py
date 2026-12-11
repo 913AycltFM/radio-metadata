@@ -90,7 +90,7 @@ class ZaraRadioInputTests(unittest.IsolatedAsyncioTestCase):
             main._read_zararadio_current_song(str(self.path))
 
     async def test_rejects_blank_or_control_character_separator(self):
-        for separator in ("   ", "\\t", " -\\x00 "):
+        for separator in ("   ", "\t", " -\x00 "):
             with self.subTest(separator=separator), self.assertRaises(Exception):
                 main.InputCreate(
                     name="Zara", input_type="zararadio", station_id="main_fm",
@@ -98,7 +98,7 @@ class ZaraRadioInputTests(unittest.IsolatedAsyncioTestCase):
                 )
 
     async def test_rejects_control_characters_in_filename_fields(self):
-        for value in ("Allentown - Billy\\x01Joel.mp3", " - Billy Joel.mp3"):
+        for value in ("Allentown - Billy\x01Joel.mp3", " - Billy Joel.mp3"):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 main._parse_zararadio_filename(value, "title-artist", " - ")
 
