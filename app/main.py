@@ -4586,19 +4586,40 @@ async def _zenofm_feed_worker(source: dict[str, Any]) -> None:
             await asyncio.sleep(5)
 
 
+def _configured_zenofm_inputs() -> list[tuple[dict[str, Any], str]]:
+    """Validate Zeno.FM mount settings independently so one bad station cannot block peers."""
+    configured: list[tuple[dict[str, Any], str]] = []
+    for item in list_inputs():
+        if item.get("input_type") != "zenofm" or not item.get("enabled"):
+            continue
+        input_id = item.get("id", "unknown")
+        try:
+            config = json.loads(item.get("input_config") or "{}")
+            if not isinstance(config, dict):
+                raise ValueError("configuration must be a JSON object")
+            mount_point = str(item.get("zenofm_mount_point") or config.get("zenofm_mount_point") or "").strip()
+            if not mount_point or not re.fullmatch(r"[A-Za-z0-9_-]{3,128}", mount_point):
+                raise ValueError("zenofm_mount_point must be a valid mount-point identifier")
+            configured.append((item, mount_point))
+        except (json.JSONDecodeError, TypeError, ValueError) as exc:
+            logger.warning("Zeno.FM input %s has invalid configuration and was skipped: %s", input_id, exc)
+    return configured
+
+
 async def zenofm_connection_manager() -> None:
     """Maintain one reconnecting Zeno.FM SSE subscription for each enabled input."""
     while True:
         try:
-            configured = [
-                item for item in list_inputs()
-                if item.get("input_type") == "zenofm" and item.get("enabled")
-            ]
-            desired = {str(item["id"]): item for item in configured}
+            configured = _configured_zenofm_inputs()
+            desired = {
+                str(item["id"]): ({**item, "zenofm_mount_point": mount_point}, mount_point)
+                for item, mount_point in configured
+            }
             for input_id, task in list(zenofm_tasks.items()):
-                source = desired.get(input_id)
+                entry = desired.get(input_id)
+                source = entry[0] if entry else None
                 signature = json.dumps(
-                    {"base_url": source.get("base_url"), "zenofm_mount_point": source.get("zenofm_mount_point"), "station_id": source.get("station_id")},
+                    {"input_config": source.get("input_config"), "zenofm_mount_point": source.get("zenofm_mount_point"), "station_id": source.get("station_id")},
                     sort_keys=True,
                 ) if source else ""
                 if not source or zenofm_task_configs.get(input_id) != signature:
@@ -4608,7 +4629,7 @@ async def zenofm_connection_manager() -> None:
                     zenofm_tasks.pop(input_id, None)
                     zenofm_task_configs.pop(input_id, None)
                     latest_stations[:] = [item for item in latest_stations if item.get("id") != input_id]
-            for input_id, source in desired.items():
+            for input_id, (source, mount_point) in desired.items():
                 if input_id not in zenofm_tasks:
                     station_id = source.get("station_id") or input_id
                     if not any(item.get("id") == input_id for item in latest_stations):
@@ -4621,7 +4642,7 @@ async def zenofm_connection_manager() -> None:
                         _zenofm_feed_worker(source), name=f"radio-metadata-zenofm-{input_id}"
                     )
                     zenofm_task_configs[input_id] = json.dumps(
-                        {"base_url": source.get("base_url"), "zenofm_mount_point": source.get("zenofm_mount_point"), "station_id": source.get("station_id")},
+                        {"input_config": source.get("input_config"), "zenofm_mount_point": mount_point, "station_id": source.get("station_id")},
                         sort_keys=True,
                     )
         except asyncio.CancelledError:
