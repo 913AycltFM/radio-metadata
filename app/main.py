@@ -4683,10 +4683,23 @@ async def _process_breakawaycd_message(source: dict[str, Any], payload: bytes) -
         if not isinstance(data, dict):
             raise ValueError("MQTT payload must be a JSON object.")
         config = json.loads(source.get("input_config") or "{}")
-        mapping = config.get("mqtt_mapping") or {"title": "title"}
+        if not isinstance(config, dict):
+            raise ValueError("MQTT input configuration must be a JSON object.")
+        mapping = config.get("mqtt_mapping")
+        if mapping is None:
+            mapping = {"title": "title"}
+        if not isinstance(mapping, dict):
+            raise ValueError("MQTT field mapping must be a JSON object.")
+        allowed_fields = {"artist", "title", "album", "art", "duration", "asset_type", "dj", "next_title"}
+        if set(mapping) - allowed_fields:
+            raise ValueError("MQTT field mapping contains an unsupported metadata field.")
+        if not isinstance(mapping.get("title"), str) or not mapping["title"].strip():
+            raise ValueError("MQTT field mapping must include a non-empty title path.")
+        if any(not isinstance(path, str) or not path.strip() for path in mapping.values()):
+            raise ValueError("MQTT field paths must be non-empty strings.")
         def lookup(path: str) -> Any:
             value: Any = data
-            for part in str(path).split("."):
+            for part in path.split("."):
                 if not isinstance(value, dict) or part not in value:
                     return None
                 value = value[part]
