@@ -117,12 +117,11 @@ class MegaSegTcpInputTests(unittest.IsolatedAsyncioTestCase):
             **self.source,
             "input_config": json.dumps({"megaseg_tcp_port": 9001}),
         }
-        with patch("app.main.get_input", return_value=existing), patch(
+        with patch("app.database.get_input", return_value=existing), patch(
             "app.main.save_input", side_effect=lambda payload: payload
         ) as save:
-            response = main.app
             from fastapi.testclient import TestClient
-            with TestClient(response) as client:
+            with TestClient(main.app) as client:
                 result = client.put("/api/inputs/megaseg-tcp", json={
                     "name": "MegaSeg TCP",
                     "input_type": "megaseg",
