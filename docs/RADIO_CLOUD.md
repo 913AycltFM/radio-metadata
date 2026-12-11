@@ -44,3 +44,32 @@ With that information, implement the matching adapter, tests, reconnect/poll beh
 The [MetaRadio March 2026 update](https://www.mediarealm.com.au/articles/metaradio-update-260-march-2026/) confirms Arrakis Apex as a newly added integration and the MetaRadio catalogue lists Radio.Cloud, but neither publishes Radio.Cloud's interface. Radio.Cloud's public product information and dashboard demonstrations show internal current-file/now-playing status, not a supported external consumer endpoint. No vendor-published API reference, webhook schema, file-export setup, or TCP/UDP payload was found in this review.
 
 **Decision unchanged:** a vendor integration guide or a station-generated export/capture is required. Dashboard scraping and guessed private endpoints remain out of scope.
+
+
+## Additional public-source review — 2026-12-11
+
+A fresh search of Radio.Cloud's public material found a vendor-published station-monitoring video dated January 23, 2023. It explicitly demonstrates the Radio.Cloud dashboard's playout status, current-file view, and now-playing metadata. The video description directs integration questions to **us@radio.cloud**. This is useful confirmation that Radio.Cloud exposes the information to its own dashboard and provides a vendor contact, but it still does not document a supported external consumer interface.
+
+The current public product information located for the separate similarly named RadioCloud.app describes a streaming/monetization platform and does not establish that it is the Radio.Cloud automation product listed by MetaRadio. Do not conflate similarly named services or use their endpoints as a Radio.Cloud connector.
+
+### Implementation decision
+
+No native Radio.Cloud parser, API poller, or listener is added in this review. The existing configurable vendor-profile option remains available, but it can only be used when a station/vendor supplies a documented file, endpoint, or TCP feed and its real field mapping. Dashboard scraping, guessed API routes, and guessed credentials remain out of scope.
+
+### Vendor information request
+
+The specific information needed from Radio.Cloud is:
+
+1. Whether third-party applications may read current now-playing metadata.
+2. The supported method: REST/HTTP API, webhook, file export, TCP/UDP, or another documented interface.
+3. Authentication method and station identifier requirements.
+4. A redacted example response/message and the meaning of its fields.
+5. Rate limits, update frequency, and whether the data represents the currently playing item or a schedule/playlist item.
+
+The vendor's public video description lists **us@radio.cloud** for further information. A concise request can ask for the current now-playing integration guide and a sample payload. No Radio.Cloud account, station access, or user-owned sample is assumed.
+
+References:
+- [Radio.Cloud — Monitor Your Station's Status](https://www.youtube.com/watch?v=uYLu8rgyucc) — vendor-published video; demonstrates dashboard playout status, current file, and now-playing metadata; description lists us@radio.cloud.
+- [Radio.Cloud product site](https://radio.cloud/) — vendor product entry point; no public external now-playing protocol specification located.
+- [MetaRadio supported systems](https://www.mediarealm.com.au/metaradio/) — lists Radio.Cloud as an input integration.
+- [MetaRadio support page](https://www.mediarealm.com.au/metaradio/support/) — lists Radio.Cloud among input-system setup assistance topics.
