@@ -129,7 +129,7 @@ Radio Metadata currently includes **50 input connector choices**, listed alphabe
 32. **PlayoutONE Standard (free)** — Monitor Text File output.
 33. **ProppFrexx OnAir** — event-driven text-file export using EXEC_WRITE_FILE.
 34. **RadioBOSS** — authenticated HTTP metadata notifications.
-35. **RadioDJ** — Now Playing Info text file.
+35. **RadioDJ** — Now Playing Info plugin text-file export; Web Export and TCP/XML modes are documented as future compatibility extensions. See [RadioDJ setup](docs/RADIODJ.md).
 36. **RCS Zetta Lite** — XML over a dedicated TCP listener.
 37. **Rivendell** — native Program Associated Data (PAD) JSON feed over TCP, with automatic reconnection.
 38. **RSS / Atom** — feed polling.
