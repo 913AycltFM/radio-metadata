@@ -123,6 +123,7 @@ Radio Metadata currently includes **32 input connector types**:
 30. **Zeno.FM** — live now-playing metadata through Zeno's Server-Sent Events subscription API.
 31. **Zenon Media** — Nowplaying Playlist Export using authenticated XML Web POST with configurable item and field paths.
 32. **WideOrbit Radio Automation** — Start Play XML metadata via file polling or TCP push, with optional Stack Change upcoming-track data.
+33. **VirtualDJ** — latest played-track entry from the Track History M3U file; history-delay based, not deck-aware live output.
 
 Connector availability means the application contains an input implementation; it does **not** imply vendor certification or live interoperability testing. Where live vendor testing has not been performed, automated tests use representative fixtures and the setup guide describes the expected input format. File-based inputs must be readable by the Radio Metadata service account; for Windows playout systems feeding a Linux server, this commonly requires a shared folder mounted on the server.
 
@@ -152,6 +153,7 @@ Dedicated setup guides:
 - [BSI Simian Pro 2.3](docs/SIMIAN_PRO_23.md) — Dynamic HTML `MetaNow` XML file polling.
 - [ZaraRadio 1.6.2](docs/ZARARADIO_1_6_2.md) — `CurrentSong.txt` file input, ID3 tags, and filename formats.
 - [StationPlaylist Studio](docs/STATIONPLAYLIST_STUDIO.md)
+- [VirtualDJ](docs/VIRTUALDJ.md) — Track History M3U file input and timing limitations.
 - [AerOn Studio](docs/AERON_STUDIO.md) — native parser for AerOn's XML OnAir file export.
 
 Generic HTTP, file, TCP, RSS/Atom, and Icecast inputs are configured directly in the dashboard.
