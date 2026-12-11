@@ -53,6 +53,8 @@ These are alpha capabilities. See the release plan for the verification still re
 
 ## Install on Linux
 
+Clone the [radio-metadata GitHub repository](https://github.com/913AycltFM/radio-metadata.git), then run these commands:
+
 ```bash
 git clone https://github.com/913AycltFM/radio-metadata.git
 cd radio-metadata
