@@ -58,5 +58,61 @@ class ListenerConfigurationTests(unittest.TestCase):
         warning.assert_called_once()
 
 
+    def test_wideorbit_filter_reads_tcp_mode_and_ports_from_input_config(self):
+        source = {
+            "id": "wideorbit-tcp", "input_type": "wideorbit", "enabled": True,
+            "input_config": json.dumps({
+                "wideorbit_mode": "tcp",
+                "wideorbit_nowplaying_port": 12350,
+                "wideorbit_upcoming_port": 12351,
+            }),
+        }
+        with patch("app.main.list_inputs", return_value=[source]):
+            result = main._configured_wideorbit_inputs()
+        self.assertEqual([(item["id"], now, upcoming) for item, now, upcoming in result],
+                         [("wideorbit-tcp", 12350, 12351)])
+
+    def test_wideorbit_filter_skips_file_mode_and_invalid_configs_without_blocking_peers(self):
+        file_mode = {
+            "id": "wideorbit-file", "input_type": "wideorbit", "enabled": True,
+            "input_config": json.dumps({"wideorbit_mode": "file"}),
+        }
+        bad_json = {
+            "id": "wideorbit-bad-json", "input_type": "wideorbit", "enabled": True,
+            "input_config": "{",
+        }
+        bad_port = {
+            "id": "wideorbit-bad-port", "input_type": "wideorbit", "enabled": True,
+            "input_config": json.dumps({"wideorbit_mode": "tcp", "wideorbit_nowplaying_port": "bad"}),
+        }
+        valid = {
+            "id": "wideorbit-valid", "input_type": "wideorbit", "enabled": True,
+            "input_config": json.dumps({"wideorbit_mode": "tcp", "wideorbit_nowplaying_port": 12352,
+                                        "wideorbit_upcoming_port": None}),
+        }
+        with patch("app.main.list_inputs", return_value=[file_mode, bad_json, bad_port, valid]), \\
+             patch("app.main.logger.warning") as warning:
+            result = main._configured_wideorbit_inputs()
+        self.assertEqual([(item["id"], now, upcoming) for item, now, upcoming in result],
+                         [("wideorbit-valid", 12352, None)])
+        self.assertEqual(warning.call_count, 2)
+
+    def test_wideorbit_filter_rejects_duplicate_or_out_of_range_ports(self):
+        duplicate = {
+            "id": "wideorbit-duplicate", "input_type": "wideorbit", "enabled": True,
+            "input_config": json.dumps({"wideorbit_mode": "tcp", "wideorbit_nowplaying_port": 12353,
+                                        "wideorbit_upcoming_port": 12353}),
+        }
+        out_of_range = {
+            "id": "wideorbit-range", "input_type": "wideorbit", "enabled": True,
+            "input_config": json.dumps({"wideorbit_mode": "tcp", "wideorbit_nowplaying_port": 99999}),
+        }
+        with patch("app.main.list_inputs", return_value=[duplicate, out_of_range]), \\
+             patch("app.main.logger.warning") as warning:
+            self.assertEqual(main._configured_wideorbit_inputs(), [])
+        self.assertEqual(warning.call_count, 2)
+
+
+
 if __name__ == "__main__":
     unittest.main()
