@@ -126,13 +126,13 @@ Radio Metadata currently includes **34 input connector types**:
 31. **Zenon Media** — Nowplaying Playlist Export using authenticated XML Web POST with configurable item and field paths.
 32. **WideOrbit Radio Automation** — Start Play XML metadata via file polling or TCP push, with optional Stack Change upcoming-track data.
 33. **VirtualDJ** — latest played-track entry from the Track History M3U file; history-delay based, not deck-aware live output.
-34. **BSI OpX** — TCP/IP PAD XML push or XML file polling with configurable XML element mapping.
+34. **BSI OpX** — XML PAD file export with configurable XML element mapping; direct IP push remains pending protocol verification.
 
 Connector availability means the application contains an input implementation; it does **not** imply vendor certification or live interoperability testing. Where live vendor testing has not been performed, automated tests use representative fixtures and the setup guide describes the expected input format. File-based inputs must be readable by the Radio Metadata service account; for Windows playout systems feeding a Linux server, this commonly requires a shared folder mounted on the server.
 
 Dedicated setup guides:
 
-- [BSI OpX](docs/BSI_OPX.md) — TCP/IP PAD XML push or XML file export, with configurable XML field mapping.
+- [BSI OpX](docs/BSI_OPX.md) — XML PAD file export, with configurable XML field mapping; direct IP push is pending protocol verification.
 - [ACRCloud](docs/ACRCLOUD.md)
 - [NPR Composer 2](docs/NPR_COMPOSER_2.md) — retired legacy input, retained for existing widgets only.\n- [NPR Cadence](docs/NPR_CADENCE.md) — initial Add to Playlist output; read-side input remains pending protocol verification.
 - [MegaSeg](docs/MEGASEG.md) — authenticated HTTP and JSON-over-TCP input.
