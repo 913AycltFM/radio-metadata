@@ -3149,9 +3149,10 @@ async def process_scottstudio_xml(source: dict[str, Any], document: bytes | str)
     events = [node for node in root.iter() if node.tag.rsplit("}", 1)[-1] == "SS32Event"]
     if not events:
         raise ValueError("Scott Studio NowPlaying XML contains no SS32Event.")
-    valid_events = [node for node in events if (node.get("valid") or "true").lower() == "true"]
-    candidates = valid_events or events
-    current = next((node for node in candidates if node.get("pos") == "0"), candidates[0])
+    valid_events = [node for node in events if (node.get("valid") or "true").strip().lower() == "true"]
+    if not valid_events:
+        raise ValueError("Scott Studio NowPlaying XML contains no valid SS32Event; current metadata was not updated.")
+    current = next((node for node in valid_events if (node.get("pos") or "").strip() == "0"), valid_events[0])
     def field(name: str) -> str:
         node = next((child for child in current if child.tag.rsplit("}", 1)[-1].lower() == name.lower()), None)
         return (node.text or "").strip() if node is not None else ""
