@@ -81,5 +81,109 @@ class ZenoFmInputTests(unittest.IsolatedAsyncioTestCase):
         dispatch.assert_not_awaited()
 
 
+    async def test_sse_worker_subscribes_and_processes_metadata_event(self):
+        class FakeResponse:
+            headers = {"content-type": "text/event-stream; charset=utf-8"}
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *args):
+                return False
+
+            def raise_for_status(self):
+                return None
+
+            async def aiter_lines(self):
+                for line in (
+                    ": keep-alive",
+                    'data: {"streamTitle":"Pat Benatar - We Belong"}',
+                    "",
+                ):
+                    yield line
+                raise asyncio.CancelledError()
+
+        class FakeClient:
+            def __init__(self, **kwargs):
+                self.kwargs = kwargs
+                self.request = None
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *args):
+                return False
+
+            def stream(self, method, url, headers):
+                self.request = (method, url, headers)
+                return FakeResponse()
+
+        fake_client = FakeClient()
+        with patch("app.main.httpx.AsyncClient", return_value=fake_client), \\
+             patch("app.main.process_zenofm_event", new_callable=AsyncMock) as process:
+            with self.assertRaises(asyncio.CancelledError):
+                await main._zenofm_feed_worker({
+                    **self.source(),
+                    "zenofm_mount_point": "yn65fsaurfhvv",
+                })
+
+        self.assertEqual(
+            fake_client.request,
+            (
+                "GET",
+                "https://api.zeno.fm/mounts/metadata/subscribe/yn65fsaurfhvv",
+                {"Accept": "text/event-stream", "Cache-Control": "no-cache"},
+            ),
+        )
+        process.assert_awaited_once_with(
+            self.source(),
+            {"artist": "Pat Benatar", "title": "We Belong"},
+        )
+
+    async def test_sse_worker_joins_multiple_data_lines_into_one_event(self):
+        class FakeResponse:
+            headers = {"content-type": "text/event-stream"}
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *args):
+                return False
+
+            def raise_for_status(self):
+                return None
+
+            async def aiter_lines(self):
+                for line in ('data: {"streamTitle":', 'data: "Artist - Song"}', ""):
+                    yield line
+                raise asyncio.CancelledError()
+
+        class FakeClient:
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *args):
+                return False
+
+            def __init__(self, **kwargs):
+                pass
+
+            def stream(self, *args, **kwargs):
+                return FakeResponse()
+
+        with patch("app.main.httpx.AsyncClient", FakeClient), \\
+             patch("app.main.process_zenofm_event", new_callable=AsyncMock) as process:
+            with self.assertRaises(asyncio.CancelledError):
+                await main._zenofm_feed_worker({
+                    **self.source(),
+                    "zenofm_mount_point": "mount123",
+                })
+
+        process.assert_awaited_once_with(
+            self.source(),
+            {"artist": "Artist", "title": "Song"},
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
