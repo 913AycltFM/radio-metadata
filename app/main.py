@@ -151,7 +151,7 @@ class LetsEncryptRequest(BaseModel):
 
 class InputCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "aeron", "bsiopx", "acrcloud", "icecast", "radiodj", "radioboss", "mairlist", "megaseg", "myriadocp", "myriadocp_tcp", "nextkast", "nprcomposer", "nprmetapub", "spinitron", "omniplayer", "openweather", "otsav", "playitlive", "playoutone", "skylla", "playoutone_standard", "proppfrexx", "rcszetta", "rivendell", "sambroadcaster", "scottstudio", "simian", "zararadio", "zenon", "zenofm", "wideorbit", "xdevel", "audiovault", "axeltech", "dalet51e", "encodad", "djb", "imediatech", "jazler", "virtualdj"] = "azuracast"
+    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "aeron", "bsiopx", "acrcloud", "icecast", "radiodj", "radioboss", "mairlist", "megaseg", "myriadocp", "myriadocp_tcp", "nextkast", "nprcomposer", "nprmetapub", "spinitron", "omniplayer", "openweather", "otsav", "playitlive", "playoutone", "skylla", "playoutone_standard", "proppfrexx", "rcszetta", "rivendell", "sambroadcaster", "scottstudio", "simian", "zararadio", "zenon", "zenofm", "wideorbit", "xdevel", "audiovault", "axeltech", "dalet51e", "encodad", "djb", "imediatech", "jazler", "virtualdj", "breakawaycd"] = "azuracast"
     base_url: HttpUrl | None = None
     request_method: Literal["GET", "POST"] = "GET"
     response_format: Literal["json", "xml"] = "json"
@@ -197,6 +197,14 @@ class InputCreate(BaseModel):
     playoutone_port: int = Field(default=3601, ge=1024, le=65535)
     skylla_port: int = Field(default=3605, ge=1024, le=65535)
     skylla_mapping: dict[str, str] = Field(default_factory=lambda: {"artist": "", "title": ""})
+    mqtt_host: str = Field(default="", max_length=253)
+    mqtt_port: int = Field(default=1883, ge=1, le=65535)
+    mqtt_topic: str = Field(default="", min_length=1, max_length=512)
+    mqtt_username: str = Field(default="", max_length=300)
+    mqtt_password: str = Field(default="", max_length=2048)
+    mqtt_tls: bool = False
+    mqtt_qos: int = Field(default=0, ge=0, le=2)
+    mqtt_mapping: dict[str, str] = Field(default_factory=lambda: {"artist":"artist","title":"title","album":"album","art":"artwork_url","duration":"duration","asset_type":"asset_type","dj":"dj","next_title":"next_title"})
     bsiopx_path: str = Field(default="", max_length=2048)
     bsiopx_mapping: dict[str, str] = Field(default_factory=lambda: {"artist":"artist","title":"title","album":"album","duration":"duration","art":"art","asset_type":"type","dj":"dj","next_title":"next_title"})
     megaseg_tcp_port: int = Field(default=9001, ge=1024, le=65535)
@@ -320,6 +328,16 @@ class InputCreate(BaseModel):
             allowed = {"artist","title","album","art","duration","asset_type","dj","next_title"}
             if set(self.playoutone_mapping)-allowed or not self.playoutone_mapping.get("title"):
                 raise ValueError("Map the PlayoutONE XML title element; only supported metadata fields can be mapped.")
+        elif self.input_type == "breakawaycd":
+            if not self.mqtt_host.strip() or any(ch.isspace() for ch in self.mqtt_host.strip()):
+                raise ValueError("BreakawayCD MQTT requires a broker host name or IP address.")
+            if not self.mqtt_topic.strip() or any(ch in self.mqtt_topic for ch in ("+", "#")):
+                raise ValueError("Enter the exact MQTT topic to subscribe to; wildcards are not supported for this input.")
+            if bool(self.mqtt_username.strip()) != bool(self.mqtt_password):
+                raise ValueError("Enter both MQTT username and password, or leave both blank.")
+            allowed = {"artist","title","album","art","duration","asset_type","dj","next_title"}
+            if set(self.mqtt_mapping)-allowed or not str(self.mqtt_mapping.get("title") or "").strip():
+                raise ValueError("Map the MQTT JSON title field; only supported metadata fields can be mapped.")
         elif self.input_type == "skylla":
             if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", self.station_id.strip()):
                 raise ValueError("Skylla requires a destination station ID.")
@@ -913,7 +931,7 @@ def input_payload(
         "station_shortcode": item.zenofm_mount_point.strip() if item.input_type == "zenofm" else item.station_shortcode.strip(),
         "station_id": item.station_id.strip(),
         "webhook_secret_hash": webhook_secret_hash,
-        "input_config": json.dumps({"request_method":item.request_method,"response_format":item.response_format,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"audiovault_host":item.audiovault_host.strip(),"audiovault_port":item.audiovault_port,"audiovault_version":item.audiovault_version,"icecast_mountpoint":item.icecast_mountpoint.strip(),"radiodj_separator":item.radiodj_separator,"playitlive_path":item.playitlive_path.strip(),"playitlive_separator":item.playitlive_separator,"playoutone_standard_path":item.playoutone_standard_path.strip(),"playoutone_standard_separator":item.playoutone_standard_separator,"proppfrexx_path":item.proppfrexx_path.strip(),"proppfrexx_separator":item.proppfrexx_separator,"file_path":item.file_path,"sambroadcaster_path":item.sambroadcaster_path.strip(),"simian_path":item.simian_path.strip(),"zararadio_path":item.zararadio_path.strip(),"zararadio_format":item.zararadio_format,"zararadio_separator":item.zararadio_separator,"zenon_item_path":item.zenon_item_path.strip(),"zenofm_mount_point":item.zenofm_mount_point.strip(),"wideorbit_mode":item.wideorbit_mode,"wideorbit_nowplaying_path":item.wideorbit_nowplaying_path.strip(),"wideorbit_upcoming_path":item.wideorbit_upcoming_path.strip(),"wideorbit_nowplaying_port":item.wideorbit_nowplaying_port,"wideorbit_upcoming_port":item.wideorbit_upcoming_port,"xdevel_port":item.xdevel_port,"xdevel_separator":item.xdevel_separator,"xdevel_framing":item.xdevel_framing,"djb_format":item.djb_format,"file_format":("xml" if item.input_type in {"stationplaylist", "aeron", "myriadocp", "omniplayer", "axeltech", "dalet51e", "encodad", "imediatech"} else item.file_format),"field_mapping":item.field_mapping,"acrcloud_host":item.acrcloud_host.strip(),"acrcloud_access_key":item.acrcloud_access_key.strip(),"acrcloud_access_secret":item.acrcloud_access_secret,"acrcloud_sample_seconds":item.acrcloud_sample_seconds,"metapub_service_id":item.metapub_service_id.strip(),"metapub_api_key":item.metapub_api_key.strip(),"spinitron_api_key":item.spinitron_api_key.strip(),"metapub_timezone":item.metapub_timezone.strip(),"weather_api_key":item.weather_api_key.strip(),"weather_location":item.weather_location.strip(),"weather_latitude":item.weather_latitude,"weather_longitude":item.weather_longitude,"weather_units":item.weather_units,"weather_language":item.weather_language.strip(),"otsav_path":item.otsav_path.strip(),"otsav_format":item.otsav_format,"otsav_csv_has_header":item.otsav_csv_has_header,"otsav_csv_delimiter":item.otsav_csv_delimiter,"otsav_csv_mapping":item.otsav_csv_mapping,"otsav_text_pattern":item.otsav_text_pattern.strip(),"otsav_timezone":item.otsav_timezone.strip(),"playoutone_port":item.playoutone_port,"playoutone_mapping":item.playoutone_mapping,"skylla_port":item.skylla_port,"skylla_mapping":item.skylla_mapping,"bsiopx_path":item.bsiopx_path.strip(),"bsiopx_mapping":item.bsiopx_mapping,"rcszetta_port":item.rcszetta_port,"rivendell_host":item.rivendell_host.strip(),"rivendell_port":item.rivendell_port,"rivendell_extended":item.rivendell_extended,"scottstudio_port":item.scottstudio_port,"megaseg_tcp_port":item.megaseg_tcp_port,"myriadocp_tcp_port":item.myriadocp_tcp_port}),
+        "input_config": json.dumps({"request_method":item.request_method,"response_format":item.response_format,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"audiovault_host":item.audiovault_host.strip(),"audiovault_port":item.audiovault_port,"audiovault_version":item.audiovault_version,"icecast_mountpoint":item.icecast_mountpoint.strip(),"radiodj_separator":item.radiodj_separator,"playitlive_path":item.playitlive_path.strip(),"playitlive_separator":item.playitlive_separator,"playoutone_standard_path":item.playoutone_standard_path.strip(),"playoutone_standard_separator":item.playoutone_standard_separator,"proppfrexx_path":item.proppfrexx_path.strip(),"proppfrexx_separator":item.proppfrexx_separator,"file_path":item.file_path,"sambroadcaster_path":item.sambroadcaster_path.strip(),"simian_path":item.simian_path.strip(),"zararadio_path":item.zararadio_path.strip(),"zararadio_format":item.zararadio_format,"zararadio_separator":item.zararadio_separator,"zenon_item_path":item.zenon_item_path.strip(),"zenofm_mount_point":item.zenofm_mount_point.strip(),"wideorbit_mode":item.wideorbit_mode,"wideorbit_nowplaying_path":item.wideorbit_nowplaying_path.strip(),"wideorbit_upcoming_path":item.wideorbit_upcoming_path.strip(),"wideorbit_nowplaying_port":item.wideorbit_nowplaying_port,"wideorbit_upcoming_port":item.wideorbit_upcoming_port,"xdevel_port":item.xdevel_port,"xdevel_separator":item.xdevel_separator,"xdevel_framing":item.xdevel_framing,"djb_format":item.djb_format,"file_format":("xml" if item.input_type in {"stationplaylist", "aeron", "myriadocp", "omniplayer", "axeltech", "dalet51e", "encodad", "imediatech"} else item.file_format),"field_mapping":item.field_mapping,"acrcloud_host":item.acrcloud_host.strip(),"acrcloud_access_key":item.acrcloud_access_key.strip(),"acrcloud_access_secret":item.acrcloud_access_secret,"acrcloud_sample_seconds":item.acrcloud_sample_seconds,"metapub_service_id":item.metapub_service_id.strip(),"metapub_api_key":item.metapub_api_key.strip(),"spinitron_api_key":item.spinitron_api_key.strip(),"metapub_timezone":item.metapub_timezone.strip(),"weather_api_key":item.weather_api_key.strip(),"weather_location":item.weather_location.strip(),"weather_latitude":item.weather_latitude,"weather_longitude":item.weather_longitude,"weather_units":item.weather_units,"weather_language":item.weather_language.strip(),"otsav_path":item.otsav_path.strip(),"otsav_format":item.otsav_format,"otsav_csv_has_header":item.otsav_csv_has_header,"otsav_csv_delimiter":item.otsav_csv_delimiter,"otsav_csv_mapping":item.otsav_csv_mapping,"otsav_text_pattern":item.otsav_text_pattern.strip(),"otsav_timezone":item.otsav_timezone.strip(),"playoutone_port":item.playoutone_port,"playoutone_mapping":item.playoutone_mapping,"skylla_port":item.skylla_port,"skylla_mapping":item.skylla_mapping,"mqtt_host":item.mqtt_host.strip(),"mqtt_port":item.mqtt_port,"mqtt_topic":item.mqtt_topic.strip(),"mqtt_username":item.mqtt_username.strip(),"mqtt_password":item.mqtt_password,"mqtt_tls":item.mqtt_tls,"mqtt_qos":item.mqtt_qos,"mqtt_mapping":item.mqtt_mapping,"bsiopx_path":item.bsiopx_path.strip(),"bsiopx_mapping":item.bsiopx_mapping,"rcszetta_port":item.rcszetta_port,"rivendell_host":item.rivendell_host.strip(),"rivendell_port":item.rivendell_port,"rivendell_extended":item.rivendell_extended,"scottstudio_port":item.scottstudio_port,"megaseg_tcp_port":item.megaseg_tcp_port,"myriadocp_tcp_port":item.myriadocp_tcp_port}),
         "enabled": item.enabled,
         "poll_interval_seconds": item.poll_interval_seconds,
     }
@@ -3882,6 +3900,111 @@ async def playoutone_listener_loop() -> None:
         await asyncio.sleep(5)
 
 
+async def _process_breakawaycd_message(source: dict[str, Any], payload: bytes) -> None:
+    """Parse one configurable JSON MQTT message into station metadata."""
+    try:
+        data = json.loads(payload.decode("utf-8"))
+        if not isinstance(data, dict):
+            raise ValueError("MQTT payload must be a JSON object.")
+        config = json.loads(source.get("input_config") or "{}")
+        mapping = config.get("mqtt_mapping") or {"title": "title"}
+        def lookup(path: str) -> Any:
+            value: Any = data
+            for part in str(path).split("."):
+                if not isinstance(value, dict) or part not in value:
+                    return None
+                value = value[part]
+            return value
+        values = {field: lookup(path) for field, path in mapping.items()}
+        title = str(values.get("title") or "").strip()
+        if not title:
+            raise ValueError("Configured MQTT JSON title field is missing or blank.")
+        station_id = str(source.get("station_id") or source["id"])
+        received_at = datetime.now(timezone.utc).isoformat()
+        metadata = {
+            "id": source["id"], "name": source["name"], "shortcode": station_id,
+            "station_id": station_id, "input_type": "breakawaycd", "online": True,
+            "artist": str(values.get("artist") or "").strip(),
+            "title": title, "album": str(values.get("album") or "").strip(),
+            "art": str(values.get("art") or "").strip(),
+            "duration": _playoutone_duration(values.get("duration")),
+            "asset_type": str(values.get("asset_type") or "Music").strip(),
+            "dj": str(values.get("dj") or "").strip() or None,
+            "next_title": str(values.get("next_title") or "").strip(),
+            "received_at": received_at,
+        }
+        metadata["metadata_changed"] = record_now_playing(metadata, received_at)
+        latest_stations[:] = [item for item in latest_stations if item.get("id") != source["id"]]
+        latest_stations.append(metadata)
+        if metadata["metadata_changed"]:
+            await dispatch_metadata(metadata)
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError, TypeError) as exc:
+        logger.warning("BreakawayCD MQTT input %s rejected a message: %s", source.get("id"), exc)
+
+
+async def breakawaycd_mqtt_manager() -> None:
+    """Maintain MQTT subscriptions for configured BreakawayCD inputs."""
+    try:
+        import paho.mqtt.client as mqtt
+    except ImportError:
+        logger.error("BreakawayCD MQTT inputs require paho-mqtt; install application requirements.")
+        while True:
+            await asyncio.sleep(30)
+    clients: dict[str, tuple[Any, str]] = {}
+    while True:
+        try:
+            configured = [item for item in list_inputs() if item.get("input_type") == "breakawaycd" and item.get("enabled")]
+            desired = {str(item["id"]): item for item in configured}
+            for input_id, (client, signature) in list(clients.items()):
+                source = desired.get(input_id)
+                current = str(source.get("input_config") or "") if source else ""
+                if not source or current != signature:
+                    client.disconnect()
+                    client.loop_stop()
+                    clients.pop(input_id, None)
+            for input_id, source in desired.items():
+                if input_id in clients:
+                    continue
+                config = json.loads(source.get("input_config") or "{}")
+                host = str(config.get("mqtt_host") or "").strip()
+                port = int(config.get("mqtt_port") or 1883)
+                topic = str(config.get("mqtt_topic") or "").strip()
+                if not host or not topic:
+                    continue
+                loop = asyncio.get_running_loop()
+                client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"radio-metadata-{input_id}"[: client_id_limit] if False else f"radio-metadata-{input_id}"[:64])
+                username = str(config.get("mqtt_username") or "")
+                if username:
+                    client.username_pw_set(username, str(config.get("mqtt_password") or ""))
+                if config.get("mqtt_tls"):
+                    client.tls_set()
+                def on_connect(client_obj, userdata, flags, reason_code, properties, current_topic=topic, qos=int(config.get("mqtt_qos") or 0), current_id=input_id):
+                    if int(reason_code) == 0:
+                        client_obj.subscribe(current_topic, qos=qos)
+                        logger.info("BreakawayCD MQTT input %s subscribed to %s.", current_id, current_topic)
+                    else:
+                        logger.error("BreakawayCD MQTT input %s connection failed: %s", current_id, reason_code)
+                def on_message(client_obj, userdata, message, current_source=source):
+                    loop.call_soon_threadsafe(lambda: asyncio.create_task(_process_breakawaycd_message(current_source, bytes(message.payload))))
+                client.on_connect = on_connect
+                client.on_message = on_message
+                try:
+                    client.connect_async(host, port, keepalive=60)
+                    client.loop_start()
+                    clients[input_id] = (client, str(source.get("input_config") or ""))
+                    logger.info("BreakawayCD MQTT input %s connecting to %s:%s.", input_id, host, port)
+                except Exception as exc:
+                    logger.error("BreakawayCD MQTT input %s could not connect: %s", input_id, exc)
+        except asyncio.CancelledError:
+            for client, _ in clients.values():
+                client.disconnect()
+                client.loop_stop()
+            raise
+        except Exception:
+            logger.exception("BreakawayCD MQTT manager failed")
+        await asyncio.sleep(5)
+
+
 async def skylla_listener_loop() -> None:
     """Keep one TCP listener active for each enabled Skylla input."""
     while True:
@@ -4030,6 +4153,7 @@ async def lifespan(_: FastAPI):
     input_schedule_task = asyncio.create_task(input_schedule_loop(), name="radio-metadata-input-scheduler")
     playoutone_task = asyncio.create_task(playoutone_listener_loop(), name="radio-metadata-playoutone-listeners")
     skylla_task = asyncio.create_task(skylla_listener_loop(), name="radio-metadata-skylla-listeners")
+    breakawaycd_task = asyncio.create_task(breakawaycd_mqtt_manager(), name="radio-metadata-breakawaycd-mqtt")
     rcszetta_task = asyncio.create_task(rcszetta_listener_loop(), name="radio-metadata-rcszetta-listeners")
     rivendell_task = asyncio.create_task(rivendell_connection_manager(), name="radio-metadata-rivendell-pad")
     scottstudio_task = asyncio.create_task(scottstudio_listener_loop(), name="radio-metadata-scottstudio-listeners")
@@ -4049,6 +4173,9 @@ async def lifespan(_: FastAPI):
     playoutone_task.cancel()
     with suppress(asyncio.CancelledError):
         await playoutone_task
+    breakawaycd_task.cancel()
+    with suppress(asyncio.CancelledError):
+        await breakawaycd_task
     skylla_task.cancel()
     with suppress(asyncio.CancelledError):
         await skylla_task
@@ -4469,7 +4596,7 @@ async def update_input(input_id: str, item: InputUpdate) -> dict[str, Any]:
     payload = input_payload(item, input_id)
     if item.input_type == "megaseg" and existing.get("input_type") == "megaseg":
         payload["webhook_secret_hash"] = existing.get("webhook_secret_hash")
-    if item.input_type in {"http", "acrcloud", "nprmetapub", "spinitron", "openweather"} and existing.get("input_config"):
+    if item.input_type in {"http", "acrcloud", "nprmetapub", "spinitron", "openweather", "breakawaycd"} and existing.get("input_config"):
         previous_config = json.loads(existing["input_config"] or "{}")
         next_config = json.loads(payload["input_config"])
         if item.input_type == "http" and item.auth_type == previous_config.get("auth_type"):
@@ -4482,6 +4609,8 @@ async def update_input(input_id: str, item: InputUpdate) -> dict[str, Any]:
             secrets_to_keep = ("spinitron_api_key",)
         elif item.input_type == "openweather":
             secrets_to_keep = ("weather_api_key",)
+        elif item.input_type == "breakawaycd":
+            secrets_to_keep = ("mqtt_password",)
         else:
             secrets_to_keep = ()
         for secret in secrets_to_keep:
