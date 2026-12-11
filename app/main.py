@@ -5514,4 +5514,18 @@ async def dashboard() -> FileResponse:
     return FileResponse(ROOT / "static" / "index.html")
 
 
+DASHBOARD_SECTION_PATHS = {
+    "InputSystems", "OutputSystems", "MergeData", "MessageScheduler",
+    "InputScheduling", "DataRules", "ArtworkLibrary", "SongHistory",
+    "LiveOverrides", "RadioText", "RDS", "RDSOutputs", "SystemLogs", "Settings",
+}
+
+
+@app.get("/{section_path:path}")
+async def dashboard_section(section_path: str) -> FileResponse:
+    if section_path not in DASHBOARD_SECTION_PATHS:
+        raise HTTPException(status_code=404, detail="Page not found.")
+    return FileResponse(ROOT / "static" / "index.html")
+
+
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
