@@ -28,7 +28,7 @@ Xdevel's Xuploader product documentation says Xuploader can acquire data from fi
 - UTF-8 text is expected; UTF-8 BOM is accepted.
 - TCP buffers and individual records are size-limited. UDP datagrams larger than the maximum UDP payload (65,507 bytes) are discarded.
 - Artist and title are split on the first configured separator, so titles may contain the separator later.
-- Invalid messages are rejected and logged without stopping the listener.
+- Invalid messages are rejected and logged without stopping the listener. Records are size-checked before UTF-8 decoding, and embedded control characters or blank/control-character separators are rejected.
 - Restrict the listener port to the trusted studio/Xuploader network. Do not expose unauthenticated TCP/UDP metadata listeners to the public internet.
 
 ## Verification limitation
