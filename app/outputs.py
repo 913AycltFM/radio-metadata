@@ -6,6 +6,7 @@ import re
 import socket
 import xml.etree.ElementTree as ET
 from typing import Any
+from pathlib import Path
 from urllib.parse import quote, quote_plus
 
 import httpx
@@ -85,6 +86,19 @@ async def deliver_output(destination: dict[str, Any], metadata: dict[str, Any]) 
         form_mode=content_type == "application/x-www-form-urlencoded",
     )
     payload = body.encode("utf-8")
+    if transport == "file":
+        file_path = str(destination.get("file_path") or "").strip()
+        path = Path(file_path)
+        if not path.is_absolute():
+            return {"success": False, "status_code": None, "message": "File output requires an absolute metadata file path."}
+        if not str(metadata.get("title") or "").strip():
+            return {"success": False, "status_code": None, "message": "A track title is required for Live365 metadata."}
+        try:
+            await asyncio.to_thread(path.write_text, body, encoding="utf-8")
+            return {"success": True, "status_code": None, "message": f"Wrote {len(payload)} bytes of metadata to {path}."}
+        except OSError as exc:
+            return {"success": False, "status_code": None, "message": str(exc)[:500] or "Metadata file write failed."}
+
     if transport in {"tcp", "udp"}:
         host = str(destination.get("host") or "").strip()
         port = int(destination.get("port") or 0)
