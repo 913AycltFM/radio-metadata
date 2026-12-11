@@ -36,3 +36,9 @@ Implementing a guessed XML parser or TCP listener would risk advertising a conne
 A vendor-provided setup guide or a real sample/export from the relevant Genesys radio automation installation, together with the transport details and software version. Once available, implement the documented interface and add representative parser, configuration, and end-to-end dispatch tests.
 
 Until then, Genesys remains a research-pending compatibility target, not an implemented connector.
+
+## Follow-up review — 2026-12-11
+
+A fresh search again found the radio-specific evidence limited to historical CSRDS compatibility. Arctic Palm's legacy [supported automation list](https://arcticpalmapps.com/csl-capturing-automation-satellite-metadata/) includes Genesys, and a [Nautel/CSRDS configuration example](https://support.nautel.com/content/user_files/sites/2/2018/07/Tips-N-Tricks-Jeff-Welton-NUG2018.pdf#page=23) shows a selectable Genesys input format. Neither publishes the corresponding bytes, framing, field layout, or vendor setup instructions. Current Genesys documentation search results continue to point to unrelated contact-center software, which is not a valid substitute.
+
+**Decision unchanged:** the exact radio product/version and one real Genesys export or packet capture are required. No safe native parser can be written from the format label alone.
