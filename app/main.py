@@ -1278,9 +1278,14 @@ def _rss_entry_fields(entry: ET.Element, feed_root: ET.Element) -> dict[str, str
 
 
 async def read_rss_input(client: httpx.AsyncClient, source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
-    config = json.loads(source.get("input_config") or "{}")
     result = {"id": source["id"], "name": source["name"], "shortcode": source["id"], "input_type": "rss", "online": False}
     try:
+        try:
+            config = json.loads(source.get("input_config") or "{}")
+        except json.JSONDecodeError as exc:
+            raise ValueError("RSS input configuration is invalid JSON.") from exc
+        if not isinstance(config, dict):
+            raise ValueError("RSS input configuration must be a JSON object.")
         feed_bytes = bytearray()
         async with client.stream(
             "GET", source["base_url"],
@@ -1315,6 +1320,8 @@ async def read_rss_input(client: httpx.AsyncClient, source: dict[str, Any], *, r
         entry = max(dated_entries, key=lambda item: (item[0], -item[1]))[2] if dated_entries else entries[0]
         fields = _rss_entry_fields(entry, feed_root)
         mapping = config.get("field_mapping") or {"title": "title"}
+        if not isinstance(mapping, dict):
+            raise ValueError("RSS field mapping must be a JSON object.")
         values = {}
         for key, path in mapping.items():
             field_name = str(path).rsplit(".", 1)[-1].split(":")[-1].lower()
