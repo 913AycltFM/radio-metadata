@@ -1340,11 +1340,14 @@ async def read_rss_input(client: httpx.AsyncClient, source: dict[str, Any], *, r
 
 
 async def read_tcp_input(source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
-    config = json.loads(source.get("input_config") or "{}")
-    host, port = str(config.get("tcp_host") or ""), int(config.get("tcp_port") or 0)
     result = {"id": source["id"], "name": source["name"], "shortcode": source["id"], "input_type": "tcp", "online": False}
     writer = None
     try:
+        config = json.loads(source.get("input_config") or "{}")
+        if not isinstance(config, dict):
+            raise ValueError("TCP input configuration must be a JSON object.")
+        host = str(config.get("tcp_host") or "")
+        port = int(config.get("tcp_port") or 0)
         if not host or not 1 <= port <= 65535:
             raise ValueError("TCP host or port is not configured.")
         reader, writer = await asyncio.wait_for(asyncio.open_connection(host, port, limit=262145), timeout=4.0)
