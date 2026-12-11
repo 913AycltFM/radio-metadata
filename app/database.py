@@ -456,16 +456,17 @@ def list_inputs() -> list[dict[str, Any]]:
     for row in rows:
         item = {**dict(row), "enabled": bool(row["enabled"])}
         config = json.loads(item.pop("input_config", "{}") or "{}")
-        for secret in ("auth_token", "auth_password", "acrcloud_access_key", "acrcloud_access_secret", "metapub_api_key", "weather_api_key"):
+        for secret in ("auth_token", "auth_password", "acrcloud_access_key", "acrcloud_access_secret", "metapub_api_key", "spinitron_api_key", "weather_api_key"):
             if config.get(secret):
                 config[secret] = "********"
-        item.update({k: v for k, v in config.items() if k not in {"auth_token", "auth_password", "auth_username", "acrcloud_access_key", "acrcloud_access_secret", "weather_api_key"}})
+        item.update({k: v for k, v in config.items() if k not in {"auth_token", "auth_password", "auth_username", "acrcloud_access_key", "acrcloud_access_secret", "spinitron_api_key", "weather_api_key"}})
         item["auth_configured"] = bool(config.get("auth_token") or config.get("auth_password") or config.get("auth_username"))
         item["acrcloud_configured"] = bool(config.get("acrcloud_access_key") or config.get("acrcloud_access_secret"))
         item["radioboss_token_configured"] = item["input_type"] == "radioboss" and bool(row["id"])
         item["mairlist_token_configured"] = item["input_type"] == "mairlist" and bool(row["id"])
         item["nextkast_token_configured"] = item["input_type"] == "nextkast" and bool(row["id"])
         item["metapub_api_key_configured"] = item["input_type"] == "nprmetapub" and bool(config.get("metapub_api_key"))
+        item["spinitron_api_key_configured"] = item["input_type"] == "spinitron" and bool(config.get("spinitron_api_key"))
         item["weather_api_key_configured"] = item["input_type"] == "openweather" and bool(config.get("weather_api_key"))
         items.append(item)
     return items
