@@ -8,21 +8,44 @@ from app.main import read_rss_input
 class FakeResponse:
     def __init__(self, content):
         self.content = content
+        self.headers = {"content-length": str(len(content))}
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, exc_type, exc, traceback):
+        return False
 
     def raise_for_status(self):
         return None
 
+    async def aiter_bytes(self):
+        # Yield in chunks to exercise the streaming response reader.
+        for offset in range(0, len(self.content), 4096):
+            yield self.content[offset:offset + 4096]
+
+
+class FakeClient:
+    def __init__(self, content):
+        self.response = FakeResponse(content)
+        self.calls = []
+
+    def stream(self, method, url, *, headers):
+        self.calls.append((method, url, headers))
+        return self.response
+
 
 class RssInputTests(unittest.IsolatedAsyncioTestCase):
     async def _read(self, xml, mapping):
-        client = type("Client", (), {"get": AsyncMock(return_value=FakeResponse(xml))})()
+        client = FakeClient(xml)
         source = {
             "id": "feed-source", "name": "Feed Source",
             "base_url": "https://example.com/feed.xml",
             "input_config": json.dumps({"field_mapping": mapping}),
         }
         result = await read_rss_input(client, source, record_history=False)
-        client.get.assert_awaited_once()
+        self.assertEqual(len(client.calls), 1)
+        self.assertEqual(client.calls[0][0], "GET")
         return result
 
     async def test_rss_item_maps_title_author_and_category(self):
