@@ -43,7 +43,7 @@ class WestwoodOneParserTests(unittest.TestCase):
         self.assertEqual(parsed["duration"], 213)
 
     def test_rejects_missing_artist_or_title_and_unknown_format(self):
-        with self.assertRaisesRegex(ValueError, "both a non-empty title and artist"):
+        with self.assertRaisesRegex(ValueError, "did not match the configured named-group pattern"):
             parse_westwoodone_datagram("DPS=Rodeo", format_mode="dps")
         with self.assertRaisesRegex(ValueError, "Choose Auto"):
             parse_westwoodone_datagram("Rodeo,Garth", format_mode="invalid")
