@@ -131,7 +131,7 @@ Radio Metadata currently includes **51 input connector choices**, listed alphabe
 34. **RadioBOSS** — authenticated HTTP metadata notifications.
 35. **RadioDJ** — Now Playing Info plugin text-file export; Web Export and TCP/XML modes are documented as future compatibility extensions. See [RadioDJ setup](docs/RADIODJ.md).
 36. **RCS NexGen** — configurable XML over a dedicated TCP listener, plus Generic File XML fallback; HTTP Export and Standard TCP modes remain future work. See [RCS NexGen setup](docs/RCS_NEXGEN.md).
-38. **RCS Zetta Lite** — XML over a dedicated TCP listener.
+37. **RCS Zetta Lite** — XML over a dedicated TCP listener.
 38. **Rivendell** — native Program Associated Data (PAD) JSON feed over TCP, with automatic reconnection.
 39. **RSS / Atom** — feed polling.
 40. **SAM Broadcaster PRO** — XML file from SAM's HTML Output / Now Playing.
