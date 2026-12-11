@@ -1448,6 +1448,57 @@ def _read_jazler_xml(root: ET.Element) -> dict[str, Any]:
         raise ValueError("Jazler current Song does not contain a title.")
     return {"artist": artist, "title": title, "album": album, "duration": duration, "asset_type": (event.attrib.get("eventType") or "").strip()}
 
+def _read_aeron_xml(root: ET.Element) -> dict[str, Any]:
+    """Read AerOn Studio's documented ExchangeFormat XML on-air export."""
+    def local_name(node: ET.Element) -> str:
+        return node.tag.rsplit("}", 1)[-1].casefold()
+
+    def field(node: ET.Element | None, name: str) -> str:
+        if node is None:
+            return ""
+        for key, value in node.attrib.items():
+            if key.rsplit("}", 1)[-1].casefold() == name.casefold() and str(value).strip():
+                return str(value).strip()
+        child = next((item for item in list(node) if local_name(item) == name.casefold()), None)
+        return "".join(child.itertext()).strip() if child is not None else ""
+
+    # AerOn's XML on-air template emits the active item as TrackInfo.
+    current = next((node for node in root.iter() if local_name(node) == "trackinfo"), None)
+    if current is None:
+        raise ValueError("AerOn Studio XML does not contain the active TrackInfo item. Enable the XML OnAir export template.")
+    title = field(current, "Title")
+    if not title:
+        raise ValueError("AerOn Studio active TrackInfo item does not contain a Title attribute or element.")
+
+    raw_duration = field(current, "TrackLength") or field(current, "Duration")
+    duration = None
+    if raw_duration:
+        try:
+            if ":" in raw_duration:
+                parts = raw_duration.split(":")
+                if len(parts) == 2:
+                    minutes, seconds = parts
+                    duration = round(float(minutes) * 60 + float(seconds))
+                elif len(parts) == 3:
+                    hours, minutes, seconds = parts
+                    duration = round(float(hours) * 3600 + float(minutes) * 60 + float(seconds))
+            else:
+                duration = max(0, round(float(raw_duration)))
+        except (TypeError, ValueError):
+            duration = None
+
+    next_item = next((node for node in root.iter() if local_name(node) == "trackinfonext"), None)
+    return {
+        "artist": field(current, "Artist"),
+        "title": title,
+        "album": field(current, "Album"),
+        "duration": duration,
+        "asset_type": field(current, "SongType") or field(current, "Type"),
+        "next_title": field(next_item, "Title"),
+        "playout_id": field(current, "AudioID") or field(current, "Filename"),
+    }
+
+
 async def read_file_input(source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
     config = json.loads(source.get("input_config") or "{}")
     path = str(config.get("file_path") or source.get("base_url") or "")
