@@ -1,6 +1,7 @@
 import asyncio
 import unittest
-from unittest.mock import AsyncMock, Mock
+
+import httpx
 
 from app import main
 
@@ -16,13 +17,12 @@ class AzuraCastResponseShapeTests(unittest.TestCase):
         }
 
     def run_reader(self, payload):
-        response = Mock()
-        response.json.return_value = payload
-        response.raise_for_status.return_value = None
-        client = AsyncMock()
-        client.get.return_value = response
-        result = asyncio.run(main.read_station(client, self.source, record_history=False))
-        return result
+        def handler(request):
+            return httpx.Response(200, json=payload, request=request)
+        async def run():
+            async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+                return await main.read_station(client, self.source, record_history=False)
+        return asyncio.run(run())
 
     def test_rejects_non_object_top_level_response(self):
         result = self.run_reader(["unexpected"])
@@ -38,6 +38,16 @@ class AzuraCastResponseShapeTests(unittest.TestCase):
         result = self.run_reader({"now_playing": {"song": ["unexpected"]}})
         self.assertFalse(result["online"])
         self.assertIn("current song data must be a JSON object", result["error"])
+
+    def test_rejects_oversized_response_while_streaming(self):
+        def handler(request):
+            return httpx.Response(200, content=b" " * 1048577, request=request)
+        async def run():
+            async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+                return await main.read_station(client, self.source, record_history=False)
+        result = asyncio.run(run())
+        self.assertFalse(result["online"])
+        self.assertIn("exceeds 1 MiB", result["error"])
 
     def test_reads_valid_now_playing_response(self):
         result = self.run_reader({
