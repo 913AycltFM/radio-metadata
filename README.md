@@ -125,6 +125,8 @@ Dedicated setup guides:
 
 Generic HTTP, file, TCP, RSS/Atom, and Icecast inputs are configured directly in the dashboard.
 
+**Radio.Cloud compatibility research:** MetaRadio lists Radio.Cloud as an input, but the publicly accessible vendor material located so far does not document a supported metadata export format, endpoint, authentication method, or push protocol for a third-party receiver. Radio.Cloud is therefore still a compatibility target, not one of the 21 implemented connectors. We will add a dedicated connector only after the vendor interface or a real sample feed is available; we will not guess at a private API.
+
 The input list is a subset of the broader MetaRadio compatibility catalogue supplied as the project's feature-parity reference. Other automation systems and syndication sources remain on the roadmap until their protocols are researched, implemented, and tested. Radio Metadata does not transmit RF or playout audio; metadata input compatibility is separate from encoder and streaming-output compatibility.
 
 ## Configure
