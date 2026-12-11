@@ -109,6 +109,51 @@ class WideOrbitInputTests(unittest.IsolatedAsyncioTestCase):
         record.assert_not_called()
         dispatch.assert_awaited_once()
 
+    async def test_file_stackchange_change_triggers_dispatch_without_new_history(self):
+        with tempfile.TemporaryDirectory() as directory:
+            now_path = Path(directory) / "wo_startplay.xml"
+            next_path = Path(directory) / "wo_stackchange.xml"
+            now_path.write_bytes(NOW_PLAYING)
+            next_path.write_bytes(b"<nowplaying><title>New Upcoming Song</title></nowplaying>")
+            source = self.source(input_config=json.dumps({
+                "wideorbit_mode": "file",
+                "wideorbit_nowplaying_path": str(now_path),
+                "wideorbit_upcoming_path": str(next_path),
+            }))
+            main.latest_stations[:] = [{
+                "id": "wideorbit-main", "title": "We Belong",
+                "artist": "Pat Benatar", "next_title": "Old Upcoming Song",
+            }]
+            with patch("app.main.record_now_playing", return_value=False):
+                result = await main.read_wideorbit_file_input(source)
+        self.assertTrue(result["online"])
+        self.assertTrue(result["metadata_changed"])
+        self.assertEqual(result["next_title"], "New Upcoming Song")
+
+    async def test_tcp_handler_accepts_split_xml_document(self):
+        import asyncio
+
+        class FakeWriter:
+            def __init__(self):
+                self.closed = False
+
+            def close(self):
+                self.closed = True
+
+            async def wait_closed(self):
+                return None
+
+        reader = asyncio.StreamReader()
+        reader.feed_data(NOW_PLAYING[:75])
+        reader.feed_data(NOW_PLAYING[75:])
+        reader.feed_eof()
+        writer = FakeWriter()
+        with patch("app.main.process_wideorbit_xml", new_callable=AsyncMock) as process:
+            await main.handle_wideorbit_client(reader, writer, self.source(), "nowplaying")
+        process.assert_awaited_once()
+        self.assertTrue(writer.closed)
+        self.assertEqual(process.await_args.args[1], NOW_PLAYING)
+
     async def test_reads_nowplaying_and_optional_stackchange_files(self):
         with tempfile.TemporaryDirectory() as directory:
             now_path = Path(directory) / "wo_startplay.xml"
