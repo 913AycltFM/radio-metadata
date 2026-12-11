@@ -24,7 +24,7 @@ Xdevel's Xuploader product documentation says Xuploader can acquire data from fi
 
 - TCP mode maintains a listener and supports multiple records per connection for newline or NUL framing.
 - Connection-close mode treats the received TCP stream as one record when the sender closes the connection (or after the configured idle timeout).
-- UDP mode treats each datagram as one record.
+- UDP mode treats each datagram as one record and processes packets in arrival order through a bounded 128-packet queue. Excess packets are dropped with a warning rather than creating unlimited background tasks.
 - UTF-8 text is expected; UTF-8 BOM is accepted.
 - TCP buffers and individual records are size-limited. UDP datagrams larger than the maximum UDP payload (65,507 bytes) are discarded.
 - Artist and title are split on the first configured separator, so titles may contain the separator later.
