@@ -6634,8 +6634,11 @@ async def export_artwork_library() -> dict[str, Any]:
 @app.post("/api/artwork/import")
 async def import_artwork_library(request: Request) -> dict[str, Any]:
     try:
-        payload = await request.json()
-    except Exception as exc:
+        raw = await _read_limited_request_body(request, 2097152, "Artwork Library import")
+        payload = json.loads(raw.decode("utf-8"))
+    except UnicodeDecodeError as exc:
+        raise HTTPException(status_code=400, detail="Import must be valid JSON.") from exc
+    except json.JSONDecodeError as exc:
         raise HTTPException(status_code=400, detail="Import must be valid JSON.") from exc
     raw_entries = payload.get("entries") if isinstance(payload, dict) else None
     if not isinstance(raw_entries, list) or len(raw_entries) > 500:
