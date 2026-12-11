@@ -3972,7 +3972,7 @@ async def breakawaycd_mqtt_manager() -> None:
                 if not host or not topic:
                     continue
                 loop = asyncio.get_running_loop()
-                client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"radio-metadata-{input_id}"[: client_id_limit] if False else f"radio-metadata-{input_id}"[:64])
+                client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"radio-metadata-{input_id}"[:64])
                 username = str(config.get("mqtt_username") or "")
                 if username:
                     client.username_pw_set(username, str(config.get("mqtt_password") or ""))
