@@ -23,6 +23,7 @@ Playout and automation systems can provide metadata to either workflow. FM encod
 - 31 implemented input connector types, with connector-specific setup and parsing documented below; configurations are stored persistently in SQLite.
 - Dedicated PlayoutONE Pro MetaRadio TCP/XML push listener with configurable port and XML field mapping; see [PlayoutONE Pro integration](docs/PLAYOUTONE_PRO.md).
 - Dedicated MegaSeg JSON-over-TCP metadata listener for MegaSeg 6.3+ with a configurable port and authenticated payloads; see [MegaSeg integration](docs/MEGASEG.md).
+- Dedicated Myriad OCP Pro TCP/IP XML receiver using the MetaRadioNow OCP template, alongside Myriad Playout Billboard XML file polling; see [Myriad OCP integration](docs/MYRIAD_OCP.md).
 - Background polling, current now-playing metadata, DJ status, listener count, and next track.
 - Automatic SQLite song-history capture when an observed track changes.
 - Input enable/disable, edit, and delete controls.
@@ -128,6 +129,7 @@ Dedicated setup guides:
 - [ACRCloud](docs/ACRCLOUD.md)
 - [NPR Composer 2](docs/NPR_COMPOSER_2.md)
 - [MegaSeg](docs/MEGASEG.md) — authenticated HTTP and JSON-over-TCP input.
+- [Myriad OCP](docs/MYRIAD_OCP.md) — OCP Pro TCP/IP XML template and Myriad Playout Billboard file input.
 - [NPR PRSS MetaPub](docs/NPR_PRSS_METAPUB.md)
 - [OmniPlayer](docs/OMNIPLAYER.md)
 - [OpenWeather](docs/OPENWEATHER.md)
