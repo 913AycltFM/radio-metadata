@@ -63,8 +63,8 @@ class AudioVaultFeedTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_tcp_worker_extracts_currentevent_frames_for_both_versions(self):
         cases = (
-            ("10+", b"+CurrentEvent=Artist=Frame Artist; Title=Frame Track; Duration=00:02:00;-\\r\\n", "Artist=Frame Artist; Title=Frame Track; Duration=00:02:00;"),
-            ("9.2", b"+CurrentEvent:ArtistName=Legacy Artist; SongTitle=Legacy Track; Duration=02:00;-\\n\\r", "ArtistName=Legacy Artist; SongTitle=Legacy Track; Duration=02:00;"),
+            ("10+", b"+CurrentEvent=Artist=Frame Artist; Title=Frame Track; Duration=00:02:00;-\r\n", "Artist=Frame Artist; Title=Frame Track; Duration=00:02:00;"),
+            ("9.2", b"+CurrentEvent:ArtistName=Legacy Artist; SongTitle=Legacy Track; Duration=02:00;-\n\r", "ArtistName=Legacy Artist; SongTitle=Legacy Track; Duration=02:00;"),
         )
 
         class FakeReader:
