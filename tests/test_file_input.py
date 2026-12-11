@@ -22,6 +22,21 @@ class FileInputTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["artist"], "File Artist")
         self.assertEqual(result["title"], "File Track")
 
+    async def test_rejects_invalid_field_mapping_shapes(self):
+        for mapping in ([], {"artist": ["artist"], "title": "title"}, {"artist": "artist"}):
+            with tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "now-playing.json"
+                path.write_text(json.dumps({"artist": "Artist", "title": "Track"}))
+                result = await read_file_input({
+                    "id": "file-source", "name": "File Source",
+                    "input_config": json.dumps({
+                        "file_path": str(path), "file_format": "json",
+                        "field_mapping": mapping,
+                    }),
+                }, record_history=False)
+            self.assertFalse(result["online"])
+            self.assertIn("field mapping", result["error"].lower())
+
     async def test_reads_stationplaylist_style_xml_file(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "now-playing.xml"
