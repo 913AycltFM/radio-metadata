@@ -182,6 +182,7 @@ class InputCreate(BaseModel):
     xdevel_port: int = Field(default=3603, ge=1024, le=65535)
     xdevel_separator: str = Field(default=" - ", min_length=1, max_length=30)
     xdevel_framing: Literal["newline", "null", "connection_close"] = "newline"
+    djb_format: Literal["titlegyor", "nowplay"] = "titlegyor"
     file_format: Literal["json", "xml"] = "json"
     field_mapping: dict[str, str] = Field(default_factory=lambda: {"artist":"artist","title":"title","album":"album","art":"artwork_url"})
     acrcloud_host: str = Field(default="", max_length=253)
@@ -1405,7 +1406,31 @@ async def read_file_input(source: dict[str, Any], *, record_history: bool = True
             raise ValueError("Metadata file exceeds 256 KiB.")
         text_content = content.decode("utf-8-sig")
         file_format = str(config.get("file_format") or "json").lower()
-        if file_format == "xml":
+        if source.get("input_type") == "djb":
+            djb_format = str(config.get("djb_format") or "titlegyor").lower()
+            lines = [line.strip() for line in text_content.splitlines() if line.strip()]
+            if not lines:
+                raise ValueError("DJB now-playing file is empty.")
+            if djb_format == "nowplay":
+                if len(lines) < 2:
+                    raise ValueError("DJB nowplay.txt must contain Artist on the first line and Title on the second line.")
+                artist, title = lines[0], lines[1]
+                duration = None
+            elif djb_format == "titlegyor":
+                line = lines[0]
+                if " - " not in line:
+                    raise ValueError("DJB titlegyor.txt must use the format Artist - Title (M:SS).")
+                artist, track = (part.strip() for part in line.split(" - ", 1))
+                duration = None
+                match = re.match(r"^(.*?)\\s+\\((\\d{1,2}):(\\d{2})\\)$", track)
+                if match:
+                    track = match.group(1).strip()
+                    duration = int(match.group(2)) * 60 + int(match.group(3))
+                title = track
+            else:
+                raise ValueError("DJB format must be titlegyor or nowplay.")
+            values = {"artist": artist, "title": title, "duration": duration}
+        elif file_format == "xml":
             root = ET.fromstring(text_content)
             if source.get("input_type") == "imediatech":
                 values = _read_imediatech_xml(root)
