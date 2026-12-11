@@ -497,6 +497,18 @@ def get_radioboss_input(input_id: str) -> dict[str, Any] | None:
     return item
 
 
+def get_zenon_input(input_id: str) -> dict[str, Any] | None:
+    with db_connection() as connection:
+        row = connection.execute(
+            "SELECT id, name, input_type, station_id, webhook_secret_hash, input_config, enabled "
+            "FROM inputs WHERE id = ? AND input_type = 'zenon'",
+            (input_id,),
+        ).fetchone()
+    if not row:
+        return None
+    return {**dict(row), "enabled": bool(row["enabled"])}
+
+
 def get_nextkast_input(input_id: str) -> dict[str, Any] | None:
     with db_connection() as connection:
         row = connection.execute(
