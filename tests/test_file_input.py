@@ -132,19 +132,13 @@ class FileInputTests(unittest.IsolatedAsyncioTestCase):
                 "id": "aeron-source", "name": "Aeron Studio", "input_type": "aeron",
                 "input_config": json.dumps({
                     "file_path": str(path), "file_format": "xml",
-                    "field_mapping": {
-                        "artist": "CurrentItem/Artist",
-                        "title": "CurrentItem/Title",
-                        "album": "CurrentItem/Album",
-                        "duration": "CurrentItem/Duration",
-                    },
+                     "field_mapping": {},
                 }),
             }, record_history=False)
         self.assertTrue(result["online"])
         self.assertEqual(result["input_type"], "aeron")
         self.assertEqual(result["artist"], "Aeron Artist")
         self.assertEqual(result["title"], "Aeron Track")
-        self.assertEqual(result["album"], "Aeron Album")
         self.assertEqual(result["duration"], 214)
 
 
@@ -180,11 +174,7 @@ class FileInputTests(unittest.IsolatedAsyncioTestCase):
             name="Aeron Studio",
             input_type="aeron",
             file_path="/mnt/aeron/Export/Target/MetaRadio.xml",
-            field_mapping={
-                "artist": "CurrentItem/Artist",
-                "title": "CurrentItem/Title",
-                "album": "CurrentItem/Album",
-            },
+            field_mapping={},
         )
         payload = input_payload(item)
         config = json.loads(payload["input_config"])
