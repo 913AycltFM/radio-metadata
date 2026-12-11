@@ -6,21 +6,73 @@ let stations=[],inputs=[],outputs=[],dashboardDeliveries=[],currentPage="dashboa
 let appSettings={application_name:"Radio Metadata",default_poll_interval_seconds:15,dashboard_refresh_seconds:30};
 let dashboardRefreshTimer=null;
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-async function formatApiError(detail){
- if(typeof detail==="string")return detail;
- if(Array.isArray(detail))return detail.map(item=>{
-  if(typeof item==="string")return item;
-  if(item&&typeof item==="object"){
-   const where=Array.isArray(item.loc)?item.loc.filter(x=>x!=="body").join(" → "):"";
-   const message=String(item.msg||item.message||"Invalid value");
-   return where?where+": "+message:message;
-  }
-  return String(item);
- }).join("; ");
- if(detail&&typeof detail==="object")return String(detail.message||detail.msg||JSON.stringify(detail));
- return "";
+async function apiFieldLabel(path){
+ const labels={
+  name:"Input name",input_type:"Connector type",base_url:"Server/API URL",station_shortcode:"Station shortcode / FQDN",
+  station_id:"Destination station ID",file_path:"Metadata file path",sambroadcaster_path:"SAM Broadcaster XML path",
+  simian_path:"Simian XML output path",zararadio_path:"ZaraRadio CurrentSong.txt path",playitlive_path:"PlayIt Live Now Playing path",
+  playoutone_standard_path:"PlayoutONE Standard Monitor Text File path",proppfrexx_path:"ProppFrexx metadata file path",
+  otsav_path:"OtsAV play-log path",audio_url:"Audio stream URL",acrcloud_host:"ACRCloud project host",
+  acrcloud_access_key:"ACRCloud access key",acrcloud_access_secret:"ACRCloud access secret",
+  zenofm_mount_point:"Zeno.FM mount point",icecast_mountpoint:"Icecast mount point",tcp_host:"TCP host",tcp_port:"TCP port",
+  rivendell_host:"Rivendell host",audiovault_host:"AudioVault host",audiovault_port:"AudioVault port",
+  poll_interval_seconds:"Polling interval",field_mapping:"Metadata field mapping",playoutone_mapping:"PlayoutONE field mapping",
+  metapub_api_key:"NPR PRSS API client ID",metapub_timezone:"NPR PRSS timezone",metapub_service_id:"MetaPub service ID",
+  weather_location:"Weather location",weather_latitude:"Latitude",weather_longitude:"Longitude",weather_api_key:"OpenWeather API key",
+  wideorbit_nowplaying_path:"WideOrbit Now Playing XML path",wideorbit_upcoming_path:"WideOrbit upcoming XML path",
+  wideorbit_nowplaying_port:"WideOrbit Now Playing port",wideorbit_upcoming_port:"WideOrbit upcoming port",
+  request_method:"HTTP request method",response_format:"API response format",auth_type:"Authentication type",
+  auth_token:"Bearer token",auth_username:"Username",auth_password:"Password",custom_headers:"Custom HTTP headers",
+  file_format:"File format",djb_format:"DJB file format",otsav_format:"OtsAV log format",otsav_text_pattern:"OtsAV text pattern",
+  otsav_csv_mapping:"OtsAV CSV field mapping",otsav_timezone:"OtsAV timezone",zenon_item_path:"Zenon XML item path"
+ };
+ const key=String(path||"").split(/[. →]/).filter(Boolean).pop()||"";
+ return labels[key]||key.replace(/_/g," ").replace(/\b\w/g,x=>x.toUpperCase())||"Configuration";
 }
-function api(url,options={}){const r=await fetch(url,{...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});if(!r.ok){let msg="HTTP "+r.status;try{const body=await r.json();msg=formatApiError(body.detail)||formatApiError(body.message)||msg}catch{}throw new Error(msg)}return r.status===204?null:r.json()}
+function friendlyValidationMessage(message){
+ const msg=String(message||"Invalid value").replace(/^Value error,\s*/i,"");
+ const lower=msg.toLowerCase();
+ if(lower==="field required"||lower==="missing")return "This is required. Enter a value before saving.";
+ if(lower.includes("valid integer"))return "Enter a whole number.";
+ if(lower.includes("valid number"))return "Enter a number.";
+ if(lower.includes("valid url"))return "Enter a complete URL beginning with http:// or https://.";
+ if(lower.includes("at least"))return msg.replace(/at least (\d+)/i,"must be at least $1");
+ if(lower.includes("at most"))return msg.replace(/at most (\d+)/i,"must be no more than $1");
+ if(lower.includes("extra inputs are not permitted"))return "This setting is not supported for the selected connector. Remove it or choose the correct connector.";
+ if(lower.includes("input should be"))return msg.replace(/^Input should be/i,"Choose");
+ return msg;
+}
+function formatApiError(detail){
+ if(detail==null)return "";
+ if(typeof detail==="string")return detail;
+ if(Array.isArray(detail)){
+  const entries=detail.map(item=>{
+   if(typeof item==="string")return item;
+   if(!item||typeof item!=="object")return String(item);
+   const loc=Array.isArray(item.loc)?item.loc.filter(x=>x!=="body"&&x!=="query"&&x!=="path").join("."):"";
+   const label=loc?apiFieldLabel(loc):"Configuration";
+   const message=friendlyValidationMessage(item.msg||item.message||item.error||"Check this value.");
+   return label+": "+message;
+  }).filter(Boolean);
+  return entries.length?"Please correct the following before saving:\n• "+[...new Set(entries)].join("\n• "):"";
+ }
+ if(typeof detail==="object"){
+  for(const key of ["detail","errors","validation_errors","issues","message","msg","error"]){
+   if(detail[key]!=null){const formatted=formatApiError(detail[key]);if(formatted)return formatted;}
+  }
+  return "The server rejected this configuration. Review the required fields for the selected connector and try again.";
+ }
+ return String(detail);
+}
+async function api(url,options={}){
+ const response=await fetch(url,{...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});
+ if(!response.ok){
+  let message="The request could not be completed (HTTP "+response.status+").";
+  try{const body=await response.json();message=formatApiError(body.detail)||formatApiError(body.message)||formatApiError(body)||message;}catch{}
+  throw new Error(message);
+ }
+ return response.status===204?null:response.json();
+}
 async function refresh(force=false){try{const data=await api("/api/stations"+(force?"?refresh=true":""));stations=data.stations||[];const a=document.getElementById("count-stations"),b=document.getElementById("count-online");if(a)a.textContent=data.station_count??stations.length;if(b)b.textContent=stations.filter(s=>s.online).length;const state=document.querySelector(".server-state");if(state)state.innerHTML="<i></i> API Connected";renderStations()}catch(e){const el=document.getElementById("stations");if(el)el.innerHTML='<div class="empty">Unable to load station information. Check the server logs and AzuraCast connection.</div>';const state=document.querySelector(".server-state");if(state)state.innerHTML='<i style="background:var(--red)"></i> API Unavailable'}}
 function renderStations(){const el=document.getElementById("stations");if(!el)return;el.innerHTML=stations.map(s=>'<article class="station-card"><div><h3>'+esc(s.name)+'</h3><div class="sub">'+esc(s.shortcode)+'</div><div class="song">'+esc(s.title||"No current track data")+'</div><div class="sub">'+esc(s.artist||s.error||"Waiting for metadata")+'</div>'+(s.program_name?'<div class="sub">Program: '+esc(s.program_name)+(s.program_format?" · "+esc(s.program_format):"")+'</div>':"")+(s.is_live?'<div class="sub">Live DJ: '+esc(s.dj||"On air")+'</div>':"")+'</div><span class="status '+(s.online?"":"offline")+'">'+(s.online?"ONLINE":"OFFLINE")+'</span></article>').join("")||'<div class="empty">No enabled inputs are configured.</div>'}
 async function loadInputs(){const root=document.getElementById("input-list");if(root)root.innerHTML='<div class="empty">Loading configured inputs…</div>';try{const data=await api("/api/inputs");inputs=data.inputs||[];renderInputs()}catch(e){if(root)root.innerHTML='<div class="empty">Unable to load inputs: '+esc(e.message)+'</div>'}}
@@ -54,8 +106,8 @@ async function testInputConnection(){
  try{const data=await api("/api/inputs/test",{method:"POST",body:JSON.stringify(payload)});if(!data.success){result.textContent="Connection unsuccessful: "+(data.error||data.message||"Source is offline.");result.style.color="var(--red)";return}const m=data.metadata||{};result.textContent="Connected · "+(m.artist||"Unknown artist")+" — "+(m.title||"Unknown title");result.style.color="var(--green)"}catch(e){result.textContent="Connection test failed: "+e.message;result.style.color="var(--red)"}finally{button.disabled=false;button.textContent="Test connection"}
 }
 async function saveInput(event){
- event.preventDefault();const f=new FormData(event.target);let payload;try{payload=collectInputPayload(f)}catch(e){document.getElementById("input-error").textContent=e.message;return}
- try{const result=await api(editingInput?"/api/inputs/"+encodeURIComponent(editingInput):"/api/inputs",{method:editingInput?"PUT":"POST",body:JSON.stringify(payload)});if(result.webhook_token){alert("Webhook created. Copy this secret now; it will not be shown again.\n\nEndpoint: "+location.origin+result.webhook_url+"\nAuthorization: Bearer "+result.webhook_token+"\n\nSend JSON with artist, title, album, artwork_url, duration, is_live, dj, listeners, and next_title.");}if(result.radioboss_token){const url=location.origin+result.radioboss_url;alert("RadioBOSS input created. Copy this token now; it will not be shown again.\n\nConfigure RadioBOSS HTTP notification URL as: "+url+"?token="+encodeURIComponent(result.radioboss_token)+"&artist=%artist&title=%title&album=%album&seconds=%seconds&genre=%genre&showname=%showname&nextsong=%nextsong\n\nUse HTTPS.");}if(result.mairlist_token){alert("mAirList input created. Copy this token now; it will not be shown again.\n\nHTTP logging endpoint: "+location.origin+result.mairlist_url+"\nAdd a constant POST form field named token with this value: "+result.mairlist_token+"\n\nUse HTTPS. Configure the other POST fields using the mAirList logging variables shown in the connector instructions.");}if(result.megaseg_token){const url=location.origin+result.megaseg_url;const port=Number(payload.megaseg_tcp_port||9001);const tcp="tcp://"+location.hostname+":"+port+"/{\"Title\":%Title%,\"Artist\":%Artist%,\"Album\":%Album%,\"Duration\":%LengthSeconds%,\"Token\":\""+result.megaseg_token+"\"}\\json";alert("MegaSeg input created. Copy this token now; it will not be shown again.\\n\\nHTTP option (HTTPS):\\n"+url+"?token="+encodeURIComponent(result.megaseg_token)+"&artist=%Artist%&title=%Title%&album=%Album%&duration=%LengthSeconds%\\n\\nTCP JSON option (MegaSeg 6.3+):\\n"+tcp+"\\n\\nAllow inbound TCP port "+port+" from the MegaSeg computer. Keep the token private.");}if(result.zenon_token){alert("Zenon input created. Copy this token now.\n\nWeb POST endpoint:\n"+location.origin+result.zenon_url+"?token="+encodeURIComponent(result.zenon_token)+"\n\nUse application/xml and keep the token private.")}if(result.nextkast_token){const url=location.origin+result.nextkast_url;const query="?token="+encodeURIComponent(result.nextkast_token)+"&artist=@A&title=@T&album=@L&duration=@D&type=@P&year=@Y&comments=@C&cart=@F&sequence=@Q";alert("NextKast OnAir input created. Copy this token now; it will not be shown again.\n\nIn NextKast Broadcast Settings → HTTP Send Meta Data, set the server host to "+location.hostname+", port 443, and URL/path to:\n"+result.nextkast_url+query+"\n\nIf the field accepts a full URL, use:\n"+url+query+"\n\nUse HTTPS. Keep the token private.");}closeInputForm();await loadInputs();await refresh()}catch(e){document.getElementById("input-error").textContent=e.message}
+ event.preventDefault();const f=new FormData(event.target);const errorBox=document.getElementById("input-error");errorBox.textContent="";let payload;try{payload=collectInputPayload(f)}catch(e){errorBox.textContent="Please correct this before saving:\n• "+(e.message||"Check the connector settings.");return}
+ try{const result=await api(editingInput?"/api/inputs/"+encodeURIComponent(editingInput):"/api/inputs",{method:editingInput?"PUT":"POST",body:JSON.stringify(payload)});if(result.webhook_token){alert("Webhook created. Copy this secret now; it will not be shown again.\n\nEndpoint: "+location.origin+result.webhook_url+"\nAuthorization: Bearer "+result.webhook_token+"\n\nSend JSON with artist, title, album, artwork_url, duration, is_live, dj, listeners, and next_title.");}if(result.radioboss_token){const url=location.origin+result.radioboss_url;alert("RadioBOSS input created. Copy this token now; it will not be shown again.\n\nConfigure RadioBOSS HTTP notification URL as: "+url+"?token="+encodeURIComponent(result.radioboss_token)+"&artist=%artist&title=%title&album=%album&seconds=%seconds&genre=%genre&showname=%showname&nextsong=%nextsong\n\nUse HTTPS.");}if(result.mairlist_token){alert("mAirList input created. Copy this token now; it will not be shown again.\n\nHTTP logging endpoint: "+location.origin+result.mairlist_url+"\nAdd a constant POST form field named token with this value: "+result.mairlist_token+"\n\nUse HTTPS. Configure the other POST fields using the mAirList logging variables shown in the connector instructions.");}if(result.megaseg_token){const url=location.origin+result.megaseg_url;const port=Number(payload.megaseg_tcp_port||9001);const tcp="tcp://"+location.hostname+":"+port+"/{\"Title\":%Title%,\"Artist\":%Artist%,\"Album\":%Album%,\"Duration\":%LengthSeconds%,\"Token\":\""+result.megaseg_token+"\"}\\json";alert("MegaSeg input created. Copy this token now; it will not be shown again.\\n\\nHTTP option (HTTPS):\\n"+url+"?token="+encodeURIComponent(result.megaseg_token)+"&artist=%Artist%&title=%Title%&album=%Album%&duration=%LengthSeconds%\\n\\nTCP JSON option (MegaSeg 6.3+):\\n"+tcp+"\\n\\nAllow inbound TCP port "+port+" from the MegaSeg computer. Keep the token private.");}if(result.zenon_token){alert("Zenon input created. Copy this token now.\n\nWeb POST endpoint:\n"+location.origin+result.zenon_url+"?token="+encodeURIComponent(result.zenon_token)+"\n\nUse application/xml and keep the token private.")}if(result.nextkast_token){const url=location.origin+result.nextkast_url;const query="?token="+encodeURIComponent(result.nextkast_token)+"&artist=@A&title=@T&album=@L&duration=@D&type=@P&year=@Y&comments=@C&cart=@F&sequence=@Q";alert("NextKast OnAir input created. Copy this token now; it will not be shown again.\n\nIn NextKast Broadcast Settings → HTTP Send Meta Data, set the server host to "+location.hostname+", port 443, and URL/path to:\n"+result.nextkast_url+query+"\n\nIf the field accepts a full URL, use:\n"+url+query+"\n\nUse HTTPS. Keep the token private.");}closeInputForm();await loadInputs();await refresh()}catch(e){errorBox.textContent=e.message||"The input could not be saved. Check the highlighted connector settings and try again.";errorBox.scrollIntoView({block:"nearest",behavior:"smooth"})}
 }
 async function testSavedInput(id){const button=document.querySelector('[data-test-input="'+CSS.escape(id)+'"]');const result=document.getElementById("input-test-"+id);if(!button||!result)return;button.disabled=true;button.textContent="Testing…";result.textContent="Contacting the saved metadata input…";result.style.color="var(--muted)";try{const data=await api("/api/inputs/"+encodeURIComponent(id)+"/test",{method:"POST"});if(!data.success){result.textContent="Connection unsuccessful: "+(data.error||data.message||"Station is offline.");result.style.color="var(--red)";return}const m=data.metadata||{};result.textContent="Connected · "+(m.artist||"Unknown artist")+" — "+(m.title||"Unknown title")+(m.is_live?" · Live DJ: "+(m.dj||"On air"):"");result.style.color="var(--green)"}catch(e){result.textContent="Connection test failed: "+e.message;result.style.color="var(--red)"}finally{button.disabled=false;button.textContent="Test connection"}}
 async function rotateMegaSegToken(id){if(!confirm("Rotate this MegaSeg token? The previous token will stop working immediately."))return;try{const result=await api("/api/inputs/"+encodeURIComponent(id)+"/rotate-megaseg-token",{method:"POST"});const url=location.origin+result.megaseg_url;const item=inputs.find(x=>x.id===id);const port=Number(item?.megaseg_tcp_port||9001);const tcp="tcp://"+location.hostname+":"+port+"/{\"Title\":%Title%,\"Artist\":%Artist%,\"Album\":%Album%,\"Duration\":%LengthSeconds%,\"Token\":\""+result.megaseg_token+"\"}\\json";alert("New MegaSeg token. Copy it now; the old token has been revoked.\\n\\nHTTP Send to Server URL:\\n"+url+"?token="+encodeURIComponent(result.megaseg_token)+"&artist=%Artist%&title=%Title%&album=%Album%&duration=%LengthSeconds%\\n\\nTCP JSON URL (MegaSeg 6.3+):\\n"+tcp);await loadInputs()}catch(e){alert("Unable to rotate MegaSeg token: "+e.message)}}
