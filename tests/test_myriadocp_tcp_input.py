@@ -1,3 +1,4 @@
+import asyncio
 import json
 import unittest
 from unittest.mock import AsyncMock, patch
@@ -142,6 +143,41 @@ class MyriadOcpTcpInputTests(unittest.IsolatedAsyncioTestCase):
             json.loads(payload["input_config"])["myriadocp_tcp_port"],
             3610,
         )
+
+    async def test_listener_binds_configured_tcp_port(self):
+        class FakeSocket:
+            def getsockname(self):
+                return ("0.0.0.0", 3610)
+
+        class FakeServer:
+            sockets = [FakeSocket()]
+
+            def close(self):
+                return None
+
+            async def wait_closed(self):
+                return None
+
+        server = FakeServer()
+        self.source["input_config"] = json.dumps({"myriadocp_tcp_port": 3610})
+        started = {}
+
+        async def fake_start_server(handler, *, host, port, limit):
+            started.update({"host": host, "port": port, "limit": limit})
+            return server
+
+        try:
+            with patch("app.main.list_inputs", return_value=[self.source]), patch(
+                "app.main.asyncio.start_server", side_effect=fake_start_server
+            ), patch("app.main.asyncio.sleep", side_effect=asyncio.CancelledError):
+                with self.assertRaises(asyncio.CancelledError):
+                    await main.myriadocp_tcp_listener_loop()
+            self.assertEqual(started["port"], 3610)
+            self.assertEqual(started["limit"], 65536)
+            self.assertIn(self.source["id"], main.myriadocp_tcp_servers)
+        finally:
+            main.myriadocp_tcp_servers.pop(self.source["id"], None)
+            main.myriadocp_tcp_server_configs.pop(self.source["id"], None)
 
     async def test_read_station_reports_tcp_push_mode(self):
         result = await main.read_station(None, self.source)
