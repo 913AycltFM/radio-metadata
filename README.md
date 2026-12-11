@@ -100,53 +100,56 @@ Radio Metadata currently includes **48 input connector choices**, listed alphabe
 3. **AxelTech DJ Pro** — XML metadata file.
 4. **AzuraCast** — API polling.
 5. **BE AudioVault** — CurrentEvent TCP receiver.
-6. **BSI OpX** — XML PAD file export; direct IP push remains pending protocol verification.
-7. **BSI Simian Pro 2.3** — Dynamic HTML `MetaNow` XML file.
-8. **Dalet 5.1e (Update 22)** — configurable XML file input.
-9. **DJB Radio** — `nowplay` or `titlegyor` text-file input.
-10. **ENCO DAD / PADapult** — Playback State XML file.
-11. **Generic TCP JSON** — newline-delimited JSON polling.
-12. **Generic HTTP/HTTPS** — configurable JSON/XML API polling, authentication, headers, and field mapping.
-13. **HTTP webhook** — incoming metadata push.
-14. **Icecast** — status JSON polling.
-15. **iMediaTouch (OMT)** — PlayList XML file.
-16. **Jazler RadioStar 2 / SOHO** — `NowOnAir.xml` file.
-17. **Local JSON / XML file** — generic file polling.
-18. **mAirList** — authenticated HTTP logging push.
-19. **MegaSeg** — authenticated HTTP GET/POST and JSON-over-TCP metadata input (MegaSeg 6.3+).
-20. **Myriad OCP Pro** — MetaRadioNow XML over TCP push.
-21. **Myriad Playout Billboard** — XML file polling.
-22. **NextKast OnAir** — HTTP metadata receiver.
-23. **NPR Composer 2 (retired)** — legacy widget API retained for existing station widgets only; not a current NPR service or a Cadence integration.
-24. **NPR PRSS MetaPub** — National RadioDNS Program Information XML feed.
-25. **OmniPlayer** — configurable Now Playing XML file.
-26. **OpenWeather** — current weather API.
-27. **OtsAV Radio** — daily CSV/TXT play logs.
-28. **PlayIt Live** — Now Playing text file.
-29. **PlayoutONE Pro** — MetaRadio TCP/XML push.
-30. **PlayoutONE Standard (free)** — Monitor Text File output.
-31. **ProppFrexx OnAir** — event-driven text-file export using EXEC_WRITE_FILE.
-32. **RadioBOSS** — authenticated HTTP metadata notifications.
-33. **RadioDJ** — Now Playing Info text file.
-34. **RCS Zetta Lite** — XML over a dedicated TCP listener.
-35. **Rivendell** — native Program Associated Data (PAD) JSON feed over TCP, with automatic reconnection.
-36. **RSS / Atom** — feed polling.
-37. **SAM Broadcaster PRO** — XML file from SAM's HTML Output / Now Playing.
-38. **Scott Studio SS32** — Type-E XML now-playing over a dedicated TCP listener.
-39. **Smarts Broadcast Systems Skylla** — XML now-playing push over TCP; field paths require a real sample. See [Skylla integration](docs/SKYLLA.md).
-40. **Spinitron v2** — API polling for recent spins using station-scoped Bearer authentication.
-41. **StationPlaylist Studio** — XML file input.
-42. **VirtualDJ** — latest played-track entry from Track History M3U; history-delay based, not deck-aware live output.
-43. **WideOrbit Radio Automation** — Start Play XML via file polling or TCP push, with optional Stack Change upcoming-track data.
-44. **Xdevel X-Automation** — candidate Xuploader TCP text input; framing and payload still require a representative capture before native compatibility is claimed.
-45. **ZaraRadio 1.6.2** — `CurrentSong.txt` polling with ID3 or filename-based artist/title parsing.
-46. **Zeno.FM** — live now-playing metadata through Zeno's Server-Sent Events subscription API.
+6. **BreakawayCD** — configurable MQTT JSON subscription; exact vendor topic and payload mapping remain installation-specific. See [BreakawayCD integration](docs/BREAKAWAYCD.md).
+7. **BSI OpX** — XML PAD file export; direct IP push remains pending protocol verification.
+8. **BSI Simian Pro 2.3** — Dynamic HTML `MetaNow` XML file.
+9. **Dalet 5.1e (Update 22)** — configurable XML file input.
+10. **DJB Radio** — `nowplay` or `titlegyor` text-file input.
+11. **ENCO DAD / PADapult** — Playback State XML file.
+12. **Generic TCP JSON** — newline-delimited JSON polling.
+13. **Generic HTTP/HTTPS** — configurable JSON/XML API polling, authentication, headers, and field mapping.
+14. **HTTP webhook** — incoming metadata push.
+15. **Icecast** — status JSON polling.
+16. **iMediaTouch (OMT)** — PlayList XML file.
+17. **Jazler RadioStar 2 / SOHO** — `NowOnAir.xml` file.
+18. **Local JSON / XML file** — generic file polling.
+19. **mAirList** — authenticated HTTP logging push.
+20. **MegaSeg** — authenticated HTTP GET/POST and JSON-over-TCP metadata input (MegaSeg 6.3+).
+21. **Myriad OCP Pro** — MetaRadioNow XML over TCP push.
+22. **Myriad Playout Billboard** — XML file polling.
+23. **NextKast OnAir** — HTTP metadata receiver.
+24. **NPR Composer 2 (retired)** — legacy widget API retained for existing station widgets only; not a current NPR service or a Cadence integration.
+25. **NPR PRSS MetaPub** — National RadioDNS Program Information XML feed.
+26. **OmniPlayer** — configurable Now Playing XML file.
+27. **OpenWeather** — current weather API.
+28. **OtsAV Radio** — daily CSV/TXT play logs.
+29. **PlayIt Live** — Now Playing text file.
+30. **PlayoutONE Pro** — MetaRadio TCP/XML push.
+31. **PlayoutONE Standard (free)** — Monitor Text File output.
+32. **ProppFrexx OnAir** — event-driven text-file export using EXEC_WRITE_FILE.
+33. **RadioBOSS** — authenticated HTTP metadata notifications.
+34. **RadioDJ** — Now Playing Info text file.
+35. **RCS Zetta Lite** — XML over a dedicated TCP listener.
+36. **Rivendell** — native Program Associated Data (PAD) JSON feed over TCP, with automatic reconnection.
+37. **RSS / Atom** — feed polling.
+38. **SAM Broadcaster PRO** — XML file from SAM's HTML Output / Now Playing.
+39. **Scott Studio SS32** — Type-E XML now-playing over a dedicated TCP listener.
+40. **Smarts Broadcast Systems Skylla** — XML now-playing push over TCP; field paths require a real sample. See [Skylla integration](docs/SKYLLA.md).
+41. **Spinitron v2** — API polling for recent spins using station-scoped Bearer authentication.
+42. **StationPlaylist Studio** — XML file input.
+43. **VirtualDJ** — latest played-track entry from Track History M3U; history-delay based, not deck-aware live output.
+44. **WideOrbit Radio Automation** — Start Play XML via file polling or TCP push, with optional Stack Change upcoming-track data.
+45. **Xdevel X-Automation** — candidate Xuploader TCP text input; framing and payload still require a representative capture before native compatibility is claimed.
+46. **ZaraRadio 1.6.2** — `CurrentSong.txt` polling with ID3 or filename-based artist/title parsing.
+47. **Zeno.FM** — live now-playing metadata through Zeno's Server-Sent Events subscription API.
 47. **Zenon Media** — Nowplaying Playlist Export using authenticated XML Web POST with configurable item and field paths.
 
 Connector availability means the application contains an input implementation; it does **not** imply vendor certification or live interoperability testing. Where live vendor testing has not been performed, automated tests use representative fixtures and the setup guide describes the expected input format. File-based inputs must be readable by the Radio Metadata service account; for Windows playout systems feeding a Linux server, this commonly requires a shared folder mounted on the server.
 
 Dedicated setup guides:
 
+- [BreakawayCD](docs/BREAKAWAYCD.md) — configurable MQTT JSON subscription; vendor topic/payload mapping requires installation-specific values.
+- [Dalet Galaxy](docs/DALET_GALAXY.md) — WebService3 research; waiting for a documented current-on-air interface.
 - [BSI OpX](docs/BSI_OPX.md) — XML PAD file export, with configurable XML field mapping; direct IP push is pending protocol verification.
 - [Smarts Broadcast Systems Skylla](docs/SKYLLA.md) — native XML now-playing over TCP; field paths must be mapped from a real sample.
 - [ACRCloud](docs/ACRCLOUD.md)
@@ -180,7 +183,7 @@ Generic HTTP, file, TCP, RSS/Atom, and Icecast inputs are configured directly in
 
 **Arrakis APEX compatibility research:** MetaRadio lists APEX as a supported input, but neither its March 2026 release note nor Arrakis's public APEX manual describes the external now-playing transport or payload. Arrakis's documented legacy XML/text formats apply to New~Wave, Digilink-Xtreme, and Digilink-HD; they must not be assumed to work with APEX. See [Arrakis APEX research](docs/ARRAKIS_APEX.md). APEX-specific instructions or a real output sample are required before adding a native connector.
 
-**Radio.Cloud compatibility research:** MetaRadio lists Radio.Cloud as an input, but the publicly accessible vendor material located so far does not document a supported metadata export format, endpoint, authentication method, or push protocol for a third-party receiver. Radio.Cloud is therefore still a compatibility target and is not included among the 47 input connector choices. We will add a dedicated connector only after the vendor interface or a real sample feed is available; we will not guess at a private API.
+**Radio.Cloud compatibility research:** MetaRadio lists Radio.Cloud as an input, but the publicly accessible vendor material located so far does not document a supported metadata export format, endpoint, authentication method, or push protocol for a third-party receiver. Radio.Cloud is therefore still a compatibility target and is not included among the 48 input connector choices. We will add a dedicated connector only after the vendor interface or a real sample feed is available; we will not guess at a private API.
 
 **Xdevel X-Automation research:** Xdevel documents an Xautomation-to-Xuploader IP/port connection that sends Artist - Title metadata, but does not publish the TCP framing or raw payload format. The candidate TCP input is available, but vendor-specific framing and payload compatibility remain unverified until a representative capture or vendor specification is available. See [Xdevel X-Automation research](docs/XDEVEL_XAUTOMATION.md).
 
