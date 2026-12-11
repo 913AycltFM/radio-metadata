@@ -1542,10 +1542,10 @@ async def read_simian_input(source: dict[str, Any], *, record_history: bool = Tr
 
 async def read_sambroadcaster_input(source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
     """Read SAM Broadcaster PRO's documented SAMBroadcaster XML HTML Output file."""
-    config = json.loads(source.get("input_config") or "{}")
-    path = str(config.get("sambroadcaster_path") or source.get("base_url") or "")
     result = {"id": source["id"], "name": source["name"], "shortcode": source.get("station_shortcode") or source["id"], "input_type": "sambroadcaster", "online": False}
     try:
+        config = json.loads(source.get("input_config") or "{}")
+        path = str(config.get("sambroadcaster_path") or source.get("base_url") or "")
         if not path or not Path(path).is_absolute():
             raise ValueError("An absolute SAM Broadcaster Now Playing XML path is required.")
         def read_limited_file() -> bytes:
