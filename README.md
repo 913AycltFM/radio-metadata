@@ -113,7 +113,7 @@ Radio Metadata currently includes **51 input connector choices**, listed alphabe
 16. **iMediaTouch (OMT)** — PlayList XML file.
 17. **Jazler RadioStar 2 / SOHO** — `NowOnAir.xml` file.
 18. **Local JSON / XML file** — generic file polling.
-19. **mAirList** — authenticated HTTP logging push.
+19. **mAirList** — authenticated HTTP logging push; see [mAirList setup](docs/MAIRLIST_HTTP_LOGGING.md).
 20. **MegaSeg** — authenticated HTTP GET/POST and JSON-over-TCP metadata input (MegaSeg 6.3+).
 21. **Myriad OCP Pro** — MetaRadioNow XML over TCP push.
 22. **Myriad Playout Billboard** — XML file polling.
