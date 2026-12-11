@@ -12,7 +12,7 @@ An independent, open-source radio metadata platform supporting **FM broadcast RD
 
 Radio Metadata supports two distinct metadata delivery paths:
 
-1. **FM broadcast RDS/RBDS:** manages station identity and RDS/RBDS profile data. The current alpha supports profile configuration, validation, and preview; live encoder transmission is not yet implemented.
+1. **FM broadcast RDS/RBDS:** manages station identity and RDS/RBDS profile data. The current alpha includes profile configuration, validation, preview, and an initial UECP PS/RadioText transmission path over TCP, UDP, and serial. Encoder-specific behavior and physical hardware verification remain outstanding.
 2. **Internet radio:** manages now-playing metadata for online streams. The alpha includes configurable HTTP GET/POST, TCP/UDP, Icecast mount metadata, and SHOUTcast DNAS metadata outputs.
 
 Playout and automation systems can provide metadata to either workflow. FM encoders and internet streaming servers use different protocols, so their output pipelines remain separate.
@@ -34,8 +34,8 @@ Playout and automation systems can provide metadata to either workflow. FM encod
 - Metadata placeholders for artist, title, album, artwork, station, duration, and observed time.
 - Automatic missing-artwork lookup through the public iTunes Search API, with exact-match validation and persistent positive/negative caching; see [automatic artwork lookup](docs/AUTOMATIC_ARTWORK.md).
 - Linux systemd installer and persistent database storage.
-- RDS/RBDS profile CRUD, validation, and preview (not live transmission).
-- Raw TCP, UDP, and optional serial byte-transport primitives (not complete encoder protocols).
+- RDS/RBDS profile CRUD, validation, and preview, plus initial UECP PS/RadioText transmission over TCP, UDP, and optional serial transport; this is not yet a claim of support for every encoder or firmware.
+- Raw TCP, UDP, and optional serial byte-transport primitives, with initial UECP framing and dispatch; model-specific hardware verification remains outstanding.
 - Generic timed metadata override prototype for the current HTTP output path.
 - Initial metadata merge profiles, per-field source priorities, preview, and live dispatch integration.
 - Data Rules with persistence, API, baseline dashboard create/list/delete, deterministic transformations/filters, and live dispatch application.
@@ -129,7 +129,7 @@ The input list is a subset of the broader MetaRadio compatibility catalogue supp
 
 ## Configure
 
-The first-run configuration is station-neutral; no station is preconfigured. Sign in to the dashboard and add an input connector for each station or metadata source. Configure one or more destinations separately under **Outputs**. See [Input connectors](#input-connectors) for the current connector list and setup guides. A connector's presence in the application is not a claim of vendor certification or successful live testing. RDS/RBDS profiles can be configured and previewed, but live encoder transmission is not yet implemented.
+The first-run configuration is station-neutral; no station is preconfigured. Sign in to the dashboard and add an input connector for each station or metadata source. Configure one or more destinations separately under **Outputs**. See [Input connectors](#input-connectors) for the current connector list and setup guides. A connector's presence in the application is not a claim of vendor certification or successful live testing. RDS/RBDS profiles can be configured and previewed; an initial UECP PS/RadioText transmission path is implemented, but physical encoder compatibility remains unverified.
 
 - `GET /api/health` — application health and version.
 - `GET /api/inputs` — list configured inputs.
@@ -174,7 +174,7 @@ Radio Metadata currently provides these output capabilities:
 - **SHOUTcast DNAS** — stream-specific metadata updates through the DNAS admin API.
 - **FM RDS/RBDS via UECP** — initial station-bound PS and dynamic RadioText delivery over TCP, UDP, and serial transports. This is an initial implementation; broader RDS groups, encoder-specific behavior, and physical encoder/firmware verification remain outstanding.
 
-The generic HTTP, TCP, UDP, Icecast, and SHOUTcast destinations can be configured in **Outputs**. Delivery attempts are logged. A successful local socket write or UDP handoff does not prove that a remote receiver processed the metadata. Icecast and SHOUTcast real-server interoperability testing remains part of release verification. UECP protocol tests do not constitute hardware certification.
+The generic HTTP, TCP, UDP, Icecast, and SHOUTcast destinations can be configured in **Outputs**. Initial UECP RDS/RBDS PS and dynamic RadioText delivery is available through the station-bound encoder output path using TCP, UDP, or serial transport. Delivery attempts are logged. A successful local socket write or UDP handoff does not prove that a remote receiver processed the metadata. Icecast and SHOUTcast real-server interoperability testing remains part of release verification; UECP protocol tests do not constitute hardware certification.
 
 ### MetaRadio output compatibility targets
 
