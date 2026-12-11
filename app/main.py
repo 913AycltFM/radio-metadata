@@ -151,7 +151,7 @@ class LetsEncryptRequest(BaseModel):
 
 class InputCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "acrcloud", "icecast", "radiodj", "radioboss", "mairlist", "megaseg", "myriadocp", "nextkast", "nprcomposer", "nprmetapub", "omniplayer", "openweather", "otsav", "playitlive", "playoutone", "playoutone_standard", "proppfrexx", "rcszetta", "rivendell", "sambroadcaster", "scottstudio", "simian"] = "azuracast"
+    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "acrcloud", "icecast", "radiodj", "radioboss", "mairlist", "megaseg", "myriadocp", "nextkast", "nprcomposer", "nprmetapub", "omniplayer", "openweather", "otsav", "playitlive", "playoutone", "playoutone_standard", "proppfrexx", "rcszetta", "rivendell", "sambroadcaster", "scottstudio", "simian", "zararadio"] = "azuracast"
     base_url: HttpUrl | None = None
     request_method: Literal["GET", "POST"] = "GET"
     response_format: Literal["json", "xml"] = "json"
@@ -165,6 +165,9 @@ class InputCreate(BaseModel):
     file_path: str = Field(default="", max_length=2048)
     sambroadcaster_path: str = Field(default="", max_length=2048)
     simian_path: str = Field(default="", max_length=2048)
+    zararadio_path: str = Field(default="", max_length=2048)
+    zararadio_format: Literal["id3", "title-artist", "artist-title"] = "id3"
+    zararadio_separator: str = Field(default=" - ", min_length=1, max_length=30)
     scottstudio_port: int = Field(default=5005, ge=1024, le=65535)
     file_format: Literal["json", "xml"] = "json"
     field_mapping: dict[str, str] = Field(default_factory=lambda: {"artist":"artist","title":"title","album":"album","art":"artwork_url"})
@@ -302,6 +305,11 @@ class InputCreate(BaseModel):
                 raise ValueError("Simian Pro 2.3 requires an absolute path to its Dynamic HTML XML output file.")
             if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", self.station_id.strip()):
                 raise ValueError("Simian Pro 2.3 requires a destination station ID.")
+        elif self.input_type == "zararadio":
+            if not self.zararadio_path.strip() or not Path(self.zararadio_path).is_absolute():
+                raise ValueError("ZaraRadio 1.6.2 requires an absolute path to CurrentSong.txt.")
+            if "\\n" in self.zararadio_separator or "\\r" in self.zararadio_separator:
+                raise ValueError("ZaraRadio filename separator cannot contain a line break.")
         elif self.input_type == "playoutone_standard":
             if not self.playoutone_standard_path.strip() or not Path(self.playoutone_standard_path).is_absolute():
                 raise ValueError("PlayoutONE Standard requires an absolute path to the Monitor Text File output.")
@@ -794,11 +802,11 @@ def input_payload(
         "id": safe_id,
         "name": item.name.strip(),
         "input_type": item.input_type,
-        "base_url": (f"tcp://0.0.0.0:{item.scottstudio_port}" if item.input_type == "scottstudio" else f"tcp://{item.tcp_host.strip()}:{item.tcp_port}" if item.input_type == "tcp" else item.sambroadcaster_path.strip() if item.input_type == "sambroadcaster" else item.file_path.strip() if item.input_type in {"file", "stationplaylist", "radiodj", "myriadocp", "omniplayer"} else item.playitlive_path.strip() if item.input_type == "playitlive" else item.playoutone_standard_path.strip() if item.input_type == "playoutone_standard" else item.proppfrexx_path.strip() if item.input_type == "proppfrexx" else f"tcp://0.0.0.0:{item.playoutone_port}" if item.input_type == "playoutone" else f"tcp://{item.rivendell_host.strip()}:{item.rivendell_port}" if item.input_type == "rivendell" else f"tcp://0.0.0.0:{item.rcszetta_port}" if item.input_type == "rcszetta" else item.simian_path.strip() if item.input_type == "simian" else item.otsav_path.strip() if item.input_type == "otsav" else str(item.audio_url).rstrip("/") if item.input_type == "acrcloud" and item.audio_url else str(item.base_url).rstrip("/") if item.base_url else "https://contentdepot.prss.org" if item.input_type == "nprmetapub" else "https://api.openweathermap.org/data/2.5/weather" if item.input_type == "openweather" else ""),
+        "base_url": (f"tcp://0.0.0.0:{item.scottstudio_port}" if item.input_type == "scottstudio" else f"tcp://{item.tcp_host.strip()}:{item.tcp_port}" if item.input_type == "tcp" else item.sambroadcaster_path.strip() if item.input_type == "sambroadcaster" else item.file_path.strip() if item.input_type in {"file", "stationplaylist", "radiodj", "myriadocp", "omniplayer"} else item.playitlive_path.strip() if item.input_type == "playitlive" else item.playoutone_standard_path.strip() if item.input_type == "playoutone_standard" else item.proppfrexx_path.strip() if item.input_type == "proppfrexx" else f"tcp://0.0.0.0:{item.playoutone_port}" if item.input_type == "playoutone" else f"tcp://{item.rivendell_host.strip()}:{item.rivendell_port}" if item.input_type == "rivendell" else f"tcp://0.0.0.0:{item.rcszetta_port}" if item.input_type == "rcszetta" else item.zararadio_path.strip() if item.input_type == "zararadio" else item.simian_path.strip() if item.input_type == "simian" else item.otsav_path.strip() if item.input_type == "otsav" else str(item.audio_url).rstrip("/") if item.input_type == "acrcloud" and item.audio_url else str(item.base_url).rstrip("/") if item.base_url else "https://contentdepot.prss.org" if item.input_type == "nprmetapub" else "https://api.openweathermap.org/data/2.5/weather" if item.input_type == "openweather" else ""),
         "station_shortcode": item.station_shortcode.strip(),
         "station_id": item.station_id.strip(),
         "webhook_secret_hash": webhook_secret_hash,
-        "input_config": json.dumps({"request_method":item.request_method,"response_format":item.response_format,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"icecast_mountpoint":item.icecast_mountpoint.strip(),"radiodj_separator":item.radiodj_separator,"playitlive_path":item.playitlive_path.strip(),"playitlive_separator":item.playitlive_separator,"playoutone_standard_path":item.playoutone_standard_path.strip(),"playoutone_standard_separator":item.playoutone_standard_separator,"proppfrexx_path":item.proppfrexx_path.strip(),"proppfrexx_separator":item.proppfrexx_separator,"file_path":item.file_path,"sambroadcaster_path":item.sambroadcaster_path.strip(),"simian_path":item.simian_path.strip(),"file_format":("xml" if item.input_type in {"stationplaylist", "myriadocp", "omniplayer"} else item.file_format),"field_mapping":item.field_mapping,"acrcloud_host":item.acrcloud_host.strip(),"acrcloud_access_key":item.acrcloud_access_key.strip(),"acrcloud_access_secret":item.acrcloud_access_secret,"acrcloud_sample_seconds":item.acrcloud_sample_seconds,"metapub_service_id":item.metapub_service_id.strip(),"metapub_api_key":item.metapub_api_key.strip(),"metapub_timezone":item.metapub_timezone.strip(),"weather_api_key":item.weather_api_key.strip(),"weather_location":item.weather_location.strip(),"weather_latitude":item.weather_latitude,"weather_longitude":item.weather_longitude,"weather_units":item.weather_units,"weather_language":item.weather_language.strip(),"otsav_path":item.otsav_path.strip(),"otsav_format":item.otsav_format,"otsav_csv_has_header":item.otsav_csv_has_header,"otsav_csv_delimiter":item.otsav_csv_delimiter,"otsav_csv_mapping":item.otsav_csv_mapping,"otsav_text_pattern":item.otsav_text_pattern.strip(),"otsav_timezone":item.otsav_timezone.strip(),"playoutone_port":item.playoutone_port,"playoutone_mapping":item.playoutone_mapping,"rcszetta_port":item.rcszetta_port,"rivendell_host":item.rivendell_host.strip(),"rivendell_port":item.rivendell_port,"rivendell_extended":item.rivendell_extended,"scottstudio_port":item.scottstudio_port}),
+        "input_config": json.dumps({"request_method":item.request_method,"response_format":item.response_format,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"icecast_mountpoint":item.icecast_mountpoint.strip(),"radiodj_separator":item.radiodj_separator,"playitlive_path":item.playitlive_path.strip(),"playitlive_separator":item.playitlive_separator,"playoutone_standard_path":item.playoutone_standard_path.strip(),"playoutone_standard_separator":item.playoutone_standard_separator,"proppfrexx_path":item.proppfrexx_path.strip(),"proppfrexx_separator":item.proppfrexx_separator,"file_path":item.file_path,"sambroadcaster_path":item.sambroadcaster_path.strip(),"simian_path":item.simian_path.strip(),"zararadio_path":item.zararadio_path.strip(),"zararadio_format":item.zararadio_format,"zararadio_separator":item.zararadio_separator,"file_format":("xml" if item.input_type in {"stationplaylist", "myriadocp", "omniplayer"} else item.file_format),"field_mapping":item.field_mapping,"acrcloud_host":item.acrcloud_host.strip(),"acrcloud_access_key":item.acrcloud_access_key.strip(),"acrcloud_access_secret":item.acrcloud_access_secret,"acrcloud_sample_seconds":item.acrcloud_sample_seconds,"metapub_service_id":item.metapub_service_id.strip(),"metapub_api_key":item.metapub_api_key.strip(),"metapub_timezone":item.metapub_timezone.strip(),"weather_api_key":item.weather_api_key.strip(),"weather_location":item.weather_location.strip(),"weather_latitude":item.weather_latitude,"weather_longitude":item.weather_longitude,"weather_units":item.weather_units,"weather_language":item.weather_language.strip(),"otsav_path":item.otsav_path.strip(),"otsav_format":item.otsav_format,"otsav_csv_has_header":item.otsav_csv_has_header,"otsav_csv_delimiter":item.otsav_csv_delimiter,"otsav_csv_mapping":item.otsav_csv_mapping,"otsav_text_pattern":item.otsav_text_pattern.strip(),"otsav_timezone":item.otsav_timezone.strip(),"playoutone_port":item.playoutone_port,"playoutone_mapping":item.playoutone_mapping,"rcszetta_port":item.rcszetta_port,"rivendell_host":item.rivendell_host.strip(),"rivendell_port":item.rivendell_port,"rivendell_extended":item.rivendell_extended,"scottstudio_port":item.scottstudio_port}),
         "enabled": item.enabled,
         "poll_interval_seconds": item.poll_interval_seconds,
     }
@@ -1118,6 +1126,97 @@ def _simian_duration(value: Any) -> int | None:
         total = minutes * 60 + seconds
         return total if seconds < 60 and total <= 86400 else None
     return _playoutone_duration(raw)
+
+
+
+def _parse_zararadio_filename(value: str, mode: str, separator: str) -> tuple[str, str]:
+    raw = str(value or "").strip().strip('"').strip()
+    if not raw:
+        raise ValueError("ZaraRadio CurrentSong.txt is empty.")
+    stem = Path(raw).stem if ("/" in raw or "\\\\" in raw) else raw
+    if mode == "title-artist":
+        if separator not in stem:
+            raise ValueError("ZaraRadio filename does not contain the configured title/artist separator.")
+        title, artist = (part.strip() for part in stem.split(separator, 1))
+    elif mode == "artist-title":
+        if separator not in stem:
+            raise ValueError("ZaraRadio filename does not contain the configured artist/title separator.")
+        artist, title = (part.strip() for part in stem.split(separator, 1))
+    else:
+        title, artist = stem, ""
+    if not title:
+        raise ValueError("ZaraRadio filename did not provide a track title.")
+    return title, artist
+
+
+def _read_zararadio_id3(media_path: str) -> dict[str, str]:
+    from mutagen import File as MutagenFile
+    path = Path(media_path)
+    if not path.is_file():
+        raise ValueError(
+            "ZaraRadio ID3 mode requires the media file path in CurrentSong.txt to be accessible "
+            "to the Radio Metadata server. Mount the shared media folder or choose a filename format."
+        )
+    audio = MutagenFile(str(path), easy=True)
+    if audio is None or not audio.tags:
+        raise ValueError("No readable ID3-style metadata tags were found in the current ZaraRadio media file.")
+    def first_tag(*keys: str) -> str:
+        for key in keys:
+            values = audio.tags.get(key)
+            if values:
+                return str(values[0]).strip()
+        return ""
+    title = first_tag("title")
+    artist = first_tag("artist", "albumartist")
+    album = first_tag("album")
+    if not title:
+        raise ValueError("The current ZaraRadio media file has no ID3 title tag.")
+    return {"title": title, "artist": artist, "album": album}
+
+
+async def read_zararadio_input(source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
+    """Read ZaraRadio 1.6.2 CurrentSong.txt and optionally extract media ID3 tags."""
+    config = json.loads(source.get("input_config") or "{}")
+    path = str(config.get("zararadio_path") or source.get("base_url") or "").strip()
+    mode = str(config.get("zararadio_format") or "id3")
+    separator = str(config.get("zararadio_separator") or " - ")
+    station_id = str(source.get("station_id") or source.get("station_shortcode") or source["id"])
+    result: dict[str, Any] = {
+        "id": source["id"], "name": source["name"], "shortcode": station_id,
+        "station_id": station_id, "input_type": "zararadio", "online": False,
+    }
+    try:
+        if not path or not Path(path).is_absolute():
+            raise ValueError("An absolute ZaraRadio CurrentSong.txt path is required.")
+        current_file = Path(path)
+        if not current_file.is_file():
+            raise ValueError(f"ZaraRadio CurrentSong.txt was not found: {path}")
+        content = await asyncio.to_thread(current_file.read_bytes)
+        if len(content) > 65536:
+            raise ValueError("ZaraRadio CurrentSong.txt exceeds 64 KiB.")
+        lines = content.decode("utf-8-sig").strip().splitlines()
+        if not lines or not lines[0].strip():
+            raise ValueError("ZaraRadio CurrentSong.txt is empty or has no current item.")
+        current_item = lines[0].strip().strip('"')
+        if mode == "id3":
+            tags = await asyncio.to_thread(_read_zararadio_id3, current_item)
+            title, artist = tags["title"], tags["artist"]
+            album = tags["album"]
+        elif mode in {"title-artist", "artist-title"}:
+            title, artist = _parse_zararadio_filename(current_item, mode, separator)
+            album = ""
+        else:
+            raise ValueError("ZaraRadio text format must be ID3, title-artist, or artist-title.")
+        received_at = datetime.now(timezone.utc).isoformat()
+        result.update({
+            "online": True, "title": title, "artist": artist, "album": album,
+            "filename": current_item, "received_at": received_at,
+        })
+        if record_history:
+            result["metadata_changed"] = record_now_playing(result, received_at)
+    except (OSError, UnicodeDecodeError, ValueError, TypeError, ImportError, json.JSONDecodeError) as exc:
+        result["error"] = str(exc)
+    return result
 
 
 async def read_simian_input(source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
@@ -1907,6 +2006,8 @@ async def read_otsav_input(source: dict[str, Any], *, record_history: bool = Tru
 
 
 async def read_station(client: httpx.AsyncClient, source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
+    if source.get("input_type") == "zararadio":
+        return await read_zararadio_input(source, record_history=record_history)
     if source.get("input_type") == "simian":
         return await read_simian_input(source, record_history=record_history)
     if source.get("input_type") == "otsav":
