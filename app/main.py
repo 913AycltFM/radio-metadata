@@ -310,6 +310,8 @@ class InputCreate(BaseModel):
                 raise ValueError("ZaraRadio 1.6.2 requires an absolute path to CurrentSong.txt.")
             if "\\n" in self.zararadio_separator or "\\r" in self.zararadio_separator:
                 raise ValueError("ZaraRadio filename separator cannot contain a line break.")
+            if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", self.station_id.strip()):
+                raise ValueError("ZaraRadio 1.6.2 requires a destination station ID.")
         elif self.input_type == "playoutone_standard":
             if not self.playoutone_standard_path.strip() or not Path(self.playoutone_standard_path).is_absolute():
                 raise ValueError("PlayoutONE Standard requires an absolute path to the Monitor Text File output.")
@@ -1133,7 +1135,8 @@ def _parse_zararadio_filename(value: str, mode: str, separator: str) -> tuple[st
     raw = str(value or "").strip().strip('"').strip()
     if not raw:
         raise ValueError("ZaraRadio CurrentSong.txt is empty.")
-    stem = Path(raw).stem if ("/" in raw or "\\\\" in raw) else raw
+    filename = raw.replace("\\\\", "/").rsplit("/", 1)[-1]
+    stem = Path(filename).stem
     if mode == "title-artist":
         if separator not in stem:
             raise ValueError("ZaraRadio filename does not contain the configured title/artist separator.")
