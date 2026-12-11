@@ -75,6 +75,15 @@ class WebhookInputApiTests(unittest.TestCase):
             )
         self.assertEqual(response.status_code, 415)
 
+    def test_rejects_oversized_body_during_streaming(self):
+        with patch("app.main.get_webhook_input", return_value=self.source):
+            response = self.client.post(
+                "/api/webhooks/example-webhook",
+                headers={"Authorization": "Bearer test-secret", "Content-Type": "application/json"},
+                content=b" " * 65537,
+            )
+        self.assertEqual(response.status_code, 413)
+
     def test_webhook_requires_a_title(self):
         with patch("app.main.get_webhook_input", return_value=self.source):
             response = self.client.post(
