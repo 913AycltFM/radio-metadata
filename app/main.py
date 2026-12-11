@@ -151,7 +151,7 @@ class LetsEncryptRequest(BaseModel):
 
 class InputCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "aeron", "acrcloud", "icecast", "radiodj", "radioboss", "mairlist", "megaseg", "myriadocp", "nextkast", "nprcomposer", "nprmetapub", "omniplayer", "openweather", "otsav", "playitlive", "playoutone", "playoutone_standard", "proppfrexx", "rcszetta", "rivendell", "sambroadcaster", "scottstudio", "simian", "zararadio", "zenon", "zenofm", "wideorbit", "xdevel", "audiovault", "axeltech", "dalet51e", "encodad", "djb", "imediatech", "jazler"] = "azuracast"
+    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "aeron", "acrcloud", "icecast", "radiodj", "radioboss", "mairlist", "megaseg", "myriadocp", "myriadocp_tcp", "nextkast", "nprcomposer", "nprmetapub", "omniplayer", "openweather", "otsav", "playitlive", "playoutone", "playoutone_standard", "proppfrexx", "rcszetta", "rivendell", "sambroadcaster", "scottstudio", "simian", "zararadio", "zenon", "zenofm", "wideorbit", "xdevel", "audiovault", "axeltech", "dalet51e", "encodad", "djb", "imediatech", "jazler"] = "azuracast"
     base_url: HttpUrl | None = None
     request_method: Literal["GET", "POST"] = "GET"
     response_format: Literal["json", "xml"] = "json"
@@ -196,6 +196,7 @@ class InputCreate(BaseModel):
     playitlive_separator: str = Field(default="|||", min_length=1, max_length=30)
     playoutone_port: int = Field(default=3601, ge=1024, le=65535)
     megaseg_tcp_port: int = Field(default=9001, ge=1024, le=65535)
+    myriadocp_tcp_port: int = Field(default=3604, ge=1024, le=65535)
     rcszetta_port: int = Field(default=3602, ge=1024, le=65535)
     rivendell_host: str = Field(default="", max_length=253)
     rivendell_port: int = Field(default=34289, ge=1, le=65535)
@@ -315,6 +316,9 @@ class InputCreate(BaseModel):
         elif self.input_type == "scottstudio":
             if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", self.station_id.strip()):
                 raise ValueError("Scott Studio SS32 requires a destination station ID.")
+        elif self.input_type == "myriadocp_tcp":
+            if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", self.station_id.strip()):
+                raise ValueError("Myriad OCP Pro requires a destination station ID.")
         elif self.input_type == "simian":
             if not self.simian_path.strip() or not Path(self.simian_path).is_absolute():
                 raise ValueError("Simian Pro 2.3 requires an absolute path to its Dynamic HTML XML output file.")
@@ -855,11 +859,11 @@ def input_payload(
         "id": safe_id,
         "name": item.name.strip(),
         "input_type": item.input_type,
-        "base_url": (f"tcp://0.0.0.0:{item.scottstudio_port}" if item.input_type == "scottstudio" else f"tcp://{item.audiovault_host.strip()}:{item.audiovault_port}" if item.input_type == "audiovault" else f"tcp://{item.tcp_host.strip()}:{item.tcp_port}" if item.input_type == "tcp" else item.sambroadcaster_path.strip() if item.input_type == "sambroadcaster" else item.file_path.strip() if item.input_type in {"file", "stationplaylist", "aeron", "radiodj", "myriadocp", "omniplayer", "axeltech", "dalet51e", "encodad", "djb", "imediatech", "jazler"} else item.playitlive_path.strip() if item.input_type == "playitlive" else item.playoutone_standard_path.strip() if item.input_type == "playoutone_standard" else item.proppfrexx_path.strip() if item.input_type == "proppfrexx" else f"tcp://0.0.0.0:{item.playoutone_port}" if item.input_type == "playoutone" else f"tcp://{item.rivendell_host.strip()}:{item.rivendell_port}" if item.input_type == "rivendell" else f"tcp://0.0.0.0:{item.rcszetta_port}" if item.input_type == "rcszetta" else item.zararadio_path.strip() if item.input_type == "zararadio" else item.wideorbit_nowplaying_path.strip() if item.input_type == "wideorbit" and item.wideorbit_mode == "file" else f"tcp://0.0.0.0:{item.wideorbit_nowplaying_port}" if item.input_type == "wideorbit" else f"https://api.zeno.fm/mounts/metadata/subscribe/{item.zenofm_mount_point.strip()}" if item.input_type == "zenofm" else f"tcp://0.0.0.0:{item.xdevel_port}" if item.input_type == "xdevel" else f"/api/zenon/{safe_id}" if item.input_type == "zenon" else item.simian_path.strip() if item.input_type == "simian" else item.otsav_path.strip() if item.input_type == "otsav" else str(item.audio_url).rstrip("/") if item.input_type == "acrcloud" and item.audio_url else str(item.base_url).rstrip("/") if item.base_url else "https://contentdepot.prss.org" if item.input_type == "nprmetapub" else "https://api.openweathermap.org/data/2.5/weather" if item.input_type == "openweather" else ""),
+        "base_url": (f"tcp://0.0.0.0:{item.scottstudio_port}" if item.input_type == "scottstudio" else f"tcp://{item.audiovault_host.strip()}:{item.audiovault_port}" if item.input_type == "audiovault" else f"tcp://{item.tcp_host.strip()}:{item.tcp_port}" if item.input_type == "tcp" else item.sambroadcaster_path.strip() if item.input_type == "sambroadcaster" else f"tcp://0.0.0.0:{item.myriadocp_tcp_port}" if item.input_type == "myriadocp_tcp" else item.file_path.strip() if item.input_type in {"file", "stationplaylist", "aeron", "radiodj", "myriadocp", "omniplayer", "axeltech", "dalet51e", "encodad", "djb", "imediatech", "jazler"} else item.playitlive_path.strip() if item.input_type == "playitlive" else item.playoutone_standard_path.strip() if item.input_type == "playoutone_standard" else item.proppfrexx_path.strip() if item.input_type == "proppfrexx" else f"tcp://0.0.0.0:{item.playoutone_port}" if item.input_type == "playoutone" else f"tcp://{item.rivendell_host.strip()}:{item.rivendell_port}" if item.input_type == "rivendell" else f"tcp://0.0.0.0:{item.rcszetta_port}" if item.input_type == "rcszetta" else item.zararadio_path.strip() if item.input_type == "zararadio" else item.wideorbit_nowplaying_path.strip() if item.input_type == "wideorbit" and item.wideorbit_mode == "file" else f"tcp://0.0.0.0:{item.wideorbit_nowplaying_port}" if item.input_type == "wideorbit" else f"https://api.zeno.fm/mounts/metadata/subscribe/{item.zenofm_mount_point.strip()}" if item.input_type == "zenofm" else f"tcp://0.0.0.0:{item.xdevel_port}" if item.input_type == "xdevel" else f"/api/zenon/{safe_id}" if item.input_type == "zenon" else item.simian_path.strip() if item.input_type == "simian" else item.otsav_path.strip() if item.input_type == "otsav" else str(item.audio_url).rstrip("/") if item.input_type == "acrcloud" and item.audio_url else str(item.base_url).rstrip("/") if item.base_url else "https://contentdepot.prss.org" if item.input_type == "nprmetapub" else "https://api.openweathermap.org/data/2.5/weather" if item.input_type == "openweather" else ""),
         "station_shortcode": item.zenofm_mount_point.strip() if item.input_type == "zenofm" else item.station_shortcode.strip(),
         "station_id": item.station_id.strip(),
         "webhook_secret_hash": webhook_secret_hash,
-        "input_config": json.dumps({"request_method":item.request_method,"response_format":item.response_format,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"audiovault_host":item.audiovault_host.strip(),"audiovault_port":item.audiovault_port,"audiovault_version":item.audiovault_version,"icecast_mountpoint":item.icecast_mountpoint.strip(),"radiodj_separator":item.radiodj_separator,"playitlive_path":item.playitlive_path.strip(),"playitlive_separator":item.playitlive_separator,"playoutone_standard_path":item.playoutone_standard_path.strip(),"playoutone_standard_separator":item.playoutone_standard_separator,"proppfrexx_path":item.proppfrexx_path.strip(),"proppfrexx_separator":item.proppfrexx_separator,"file_path":item.file_path,"sambroadcaster_path":item.sambroadcaster_path.strip(),"simian_path":item.simian_path.strip(),"zararadio_path":item.zararadio_path.strip(),"zararadio_format":item.zararadio_format,"zararadio_separator":item.zararadio_separator,"zenon_item_path":item.zenon_item_path.strip(),"zenofm_mount_point":item.zenofm_mount_point.strip(),"wideorbit_mode":item.wideorbit_mode,"wideorbit_nowplaying_path":item.wideorbit_nowplaying_path.strip(),"wideorbit_upcoming_path":item.wideorbit_upcoming_path.strip(),"wideorbit_nowplaying_port":item.wideorbit_nowplaying_port,"wideorbit_upcoming_port":item.wideorbit_upcoming_port,"xdevel_port":item.xdevel_port,"xdevel_separator":item.xdevel_separator,"xdevel_framing":item.xdevel_framing,"djb_format":item.djb_format,"file_format":("xml" if item.input_type in {"stationplaylist", "aeron", "myriadocp", "omniplayer", "axeltech", "dalet51e", "encodad", "imediatech"} else item.file_format),"field_mapping":item.field_mapping,"acrcloud_host":item.acrcloud_host.strip(),"acrcloud_access_key":item.acrcloud_access_key.strip(),"acrcloud_access_secret":item.acrcloud_access_secret,"acrcloud_sample_seconds":item.acrcloud_sample_seconds,"metapub_service_id":item.metapub_service_id.strip(),"metapub_api_key":item.metapub_api_key.strip(),"metapub_timezone":item.metapub_timezone.strip(),"weather_api_key":item.weather_api_key.strip(),"weather_location":item.weather_location.strip(),"weather_latitude":item.weather_latitude,"weather_longitude":item.weather_longitude,"weather_units":item.weather_units,"weather_language":item.weather_language.strip(),"otsav_path":item.otsav_path.strip(),"otsav_format":item.otsav_format,"otsav_csv_has_header":item.otsav_csv_has_header,"otsav_csv_delimiter":item.otsav_csv_delimiter,"otsav_csv_mapping":item.otsav_csv_mapping,"otsav_text_pattern":item.otsav_text_pattern.strip(),"otsav_timezone":item.otsav_timezone.strip(),"playoutone_port":item.playoutone_port,"playoutone_mapping":item.playoutone_mapping,"rcszetta_port":item.rcszetta_port,"rivendell_host":item.rivendell_host.strip(),"rivendell_port":item.rivendell_port,"rivendell_extended":item.rivendell_extended,"scottstudio_port":item.scottstudio_port,"megaseg_tcp_port":item.megaseg_tcp_port}),
+        "input_config": json.dumps({"request_method":item.request_method,"response_format":item.response_format,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"audiovault_host":item.audiovault_host.strip(),"audiovault_port":item.audiovault_port,"audiovault_version":item.audiovault_version,"icecast_mountpoint":item.icecast_mountpoint.strip(),"radiodj_separator":item.radiodj_separator,"playitlive_path":item.playitlive_path.strip(),"playitlive_separator":item.playitlive_separator,"playoutone_standard_path":item.playoutone_standard_path.strip(),"playoutone_standard_separator":item.playoutone_standard_separator,"proppfrexx_path":item.proppfrexx_path.strip(),"proppfrexx_separator":item.proppfrexx_separator,"file_path":item.file_path,"sambroadcaster_path":item.sambroadcaster_path.strip(),"simian_path":item.simian_path.strip(),"zararadio_path":item.zararadio_path.strip(),"zararadio_format":item.zararadio_format,"zararadio_separator":item.zararadio_separator,"zenon_item_path":item.zenon_item_path.strip(),"zenofm_mount_point":item.zenofm_mount_point.strip(),"wideorbit_mode":item.wideorbit_mode,"wideorbit_nowplaying_path":item.wideorbit_nowplaying_path.strip(),"wideorbit_upcoming_path":item.wideorbit_upcoming_path.strip(),"wideorbit_nowplaying_port":item.wideorbit_nowplaying_port,"wideorbit_upcoming_port":item.wideorbit_upcoming_port,"xdevel_port":item.xdevel_port,"xdevel_separator":item.xdevel_separator,"xdevel_framing":item.xdevel_framing,"djb_format":item.djb_format,"file_format":("xml" if item.input_type in {"stationplaylist", "aeron", "myriadocp", "omniplayer", "axeltech", "dalet51e", "encodad", "imediatech"} else item.file_format),"field_mapping":item.field_mapping,"acrcloud_host":item.acrcloud_host.strip(),"acrcloud_access_key":item.acrcloud_access_key.strip(),"acrcloud_access_secret":item.acrcloud_access_secret,"acrcloud_sample_seconds":item.acrcloud_sample_seconds,"metapub_service_id":item.metapub_service_id.strip(),"metapub_api_key":item.metapub_api_key.strip(),"metapub_timezone":item.metapub_timezone.strip(),"weather_api_key":item.weather_api_key.strip(),"weather_location":item.weather_location.strip(),"weather_latitude":item.weather_latitude,"weather_longitude":item.weather_longitude,"weather_units":item.weather_units,"weather_language":item.weather_language.strip(),"otsav_path":item.otsav_path.strip(),"otsav_format":item.otsav_format,"otsav_csv_has_header":item.otsav_csv_has_header,"otsav_csv_delimiter":item.otsav_csv_delimiter,"otsav_csv_mapping":item.otsav_csv_mapping,"otsav_text_pattern":item.otsav_text_pattern.strip(),"otsav_timezone":item.otsav_timezone.strip(),"playoutone_port":item.playoutone_port,"playoutone_mapping":item.playoutone_mapping,"rcszetta_port":item.rcszetta_port,"rivendell_host":item.rivendell_host.strip(),"rivendell_port":item.rivendell_port,"rivendell_extended":item.rivendell_extended,"scottstudio_port":item.scottstudio_port,"megaseg_tcp_port":item.megaseg_tcp_port,"myriadocp_tcp_port":item.myriadocp_tcp_port}),
         "enabled": item.enabled,
         "poll_interval_seconds": item.poll_interval_seconds,
     }
@@ -2207,6 +2211,10 @@ async def read_station(client: httpx.AsyncClient, source: dict[str, Any], *, rec
         return {"id": source["id"], "name": source["name"], "input_type": "rivendell", "online": False, "error": "Rivendell PAD is a persistent TCP feed. It reconnects automatically and reports online after receiving a valid padUpdate."}
     if source.get("input_type") == "scottstudio":
         return {"id": source["id"], "name": source["name"], "input_type": "scottstudio", "online": False, "error": "Scott Studio SS32 is a TCP push input. Configure SS32 Now Playing with Host Mode Off and IP routing Format E to this server and port."}
+    if source.get("input_type") == "myriadocp_tcp":
+        config = json.loads(source.get("input_config") or "{}")
+        port = int(config.get("myriadocp_tcp_port") or 3604)
+        return {"id": source["id"], "name": source["name"], "station_id": source.get("station_id") or source["id"], "input_type": "myriadocp_tcp", "online": False, "error": f"Myriad OCP Pro is a TCP/XML push input. Send the MetaRadioNow template to TCP port {port} to verify it."}
     if source.get("input_type") == "openweather":
         return await read_openweather_input(client, source, record_history=record_history)
     if source.get("input_type") == "nprmetapub":
@@ -2344,6 +2352,8 @@ audiovault_tasks: dict[str, asyncio.Task] = {}
 audiovault_task_configs: dict[str, str] = {}
 megaseg_servers: dict[str, asyncio.AbstractServer] = {}
 megaseg_server_configs: dict[str, str] = {}
+myriadocp_tcp_servers: dict[str, asyncio.AbstractServer] = {}
+myriadocp_tcp_server_configs: dict[str, str] = {}
 
 playoutone_servers: dict[str, asyncio.AbstractServer] = {}
 playoutone_server_configs: dict[str, str] = {}
@@ -2610,6 +2620,160 @@ async def process_scottstudio_xml(source: dict[str, Any], document: bytes | str)
     if metadata["metadata_changed"]:
         await dispatch_metadata(metadata)
     return True
+
+
+def _myriadocp_duration(value: Any) -> int | None:
+    raw = str(value or "").strip()
+    if not raw:
+        return None
+    try:
+        if re.fullmatch(r"\d{1,2}:\d{2}:\d{2}(?:\.\d+)?", raw):
+            hours, minutes, seconds = raw.split(":")
+            total = float(hours) * 3600 + float(minutes) * 60 + float(seconds)
+        elif re.fullmatch(r"\d{1,2}:\d{2}(?:\.\d+)?", raw):
+            minutes, seconds = raw.split(":")
+            total = float(minutes) * 60 + float(seconds)
+        else:
+            total = float(raw)
+        return round(total) if 0 <= total <= 86400 else None
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def parse_myriadocp_tcp_xml(document: bytes | str) -> dict[str, Any]:
+    """Parse the MetaRadio-compatible XML template populated by Myriad OCP tags."""
+    root = ET.fromstring(document)
+    if root.tag.rsplit("}", 1)[-1].lower() != "metaradionow":
+        raise ValueError('Myriad OCP XML root must be "MetaRadioNow".')
+
+    def field(name: str) -> str:
+        node = next((child for child in root if child.tag.rsplit("}", 1)[-1].lower() == name.lower()), None)
+        return "".join(node.itertext()).strip() if node is not None else ""
+
+    title = field("Title")
+    if not title:
+        raise ValueError("Myriad OCP MetaRadioNow XML does not contain a current Title.")
+    return {
+        "title": title[:500],
+        "artist": field("Artist")[:300],
+        "album": field("Album")[:300],
+        "duration": _myriadocp_duration(field("Duration")),
+        "start_timestamp": field("StartTimestamp")[:80],
+        "asset_type": field("Type")[:80] or "Music",
+        "record_id": field("PlayoutId")[:160],
+    }
+
+
+async def process_myriadocp_tcp_xml(source: dict[str, Any], document: bytes | str) -> bool:
+    values = parse_myriadocp_tcp_xml(document)
+    station_id = str(source.get("station_id") or source["id"])
+    received_at = datetime.now(timezone.utc).isoformat()
+    metadata = {
+        "id": source["id"], "name": source["name"], "shortcode": station_id,
+        "station_id": station_id, "input_type": "myriadocp_tcp", "online": True,
+        "artist": values["artist"], "title": values["title"], "album": values["album"],
+        "duration": values["duration"], "asset_type": values["asset_type"],
+        "record_id": values["record_id"], "start_timestamp": values["start_timestamp"],
+        "received_at": received_at,
+    }
+    metadata["metadata_changed"] = record_now_playing(metadata, received_at)
+    latest_stations[:] = [item for item in latest_stations if item.get("id") != source["id"]]
+    latest_stations.append(metadata)
+    if metadata["metadata_changed"]:
+        await dispatch_metadata(metadata)
+    return True
+
+
+async def handle_myriadocp_tcp_client(reader: asyncio.StreamReader, writer: asyncio.StreamWriter, source: dict[str, Any]) -> None:
+    """Receive bounded MetaRadioNow XML messages from Myriad OCP Pro over TCP."""
+    buffer = bytearray()
+    marker = b"</MetaRadioNow>"
+    try:
+        while True:
+            try:
+                chunk = await asyncio.wait_for(reader.read(4096), timeout=90.0)
+            except asyncio.TimeoutError:
+                if not buffer:
+                    break
+                raise ValueError("Myriad OCP XML message timed out before its closing MetaRadioNow element.")
+            if not chunk:
+                break
+            buffer.extend(chunk)
+            if len(buffer) > 262144:
+                raise ValueError("Myriad OCP TCP buffer exceeded 256 KiB.")
+            while True:
+                end = bytes(buffer).lower().find(marker.lower())
+                if end < 0:
+                    if len(buffer) > 65536:
+                        raise ValueError("Myriad OCP XML document exceeds 64 KiB.")
+                    break
+                end += len(marker)
+                document = bytes(buffer[:end]).strip()
+                del buffer[:end]
+                if len(document) > 65536:
+                    raise ValueError("Myriad OCP XML document exceeds 64 KiB.")
+                await process_myriadocp_tcp_xml(source, document)
+        if buffer.strip():
+            if len(buffer) > 65536:
+                raise ValueError("Myriad OCP XML document exceeds 64 KiB.")
+            await process_myriadocp_tcp_xml(source, bytes(buffer).strip())
+    except asyncio.CancelledError:
+        raise
+    except (OSError, UnicodeDecodeError, ValueError, TypeError, ET.ParseError) as exc:
+        logger.warning("Myriad OCP TCP input %s rejected an XML message: %s", source.get("id"), exc)
+    finally:
+        writer.close()
+        with suppress(Exception):
+            await writer.wait_closed()
+
+
+async def myriadocp_tcp_listener_loop() -> None:
+    """Maintain one TCP XML listener for each enabled Myriad OCP Pro input."""
+    while True:
+        try:
+            configured = [item for item in list_inputs() if item.get("input_type") == "myriadocp_tcp" and item.get("enabled")]
+            desired = {str(item["id"]): item for item in configured}
+            for input_id, server in list(myriadocp_tcp_servers.items()):
+                source = desired.get(input_id)
+                config = json.loads(source.get("input_config") or "{}") if source else {}
+                port = int(config.get("myriadocp_tcp_port") or 3604) if source else None
+                signature = json.dumps(source.get("input_config") or "{}", sort_keys=True) if source else ""
+                if not source or myriadocp_tcp_server_configs.get(input_id) != signature or (server.sockets and server.sockets[0].getsockname()[1] != port):
+                    server.close()
+                    await server.wait_closed()
+                    myriadocp_tcp_servers.pop(input_id, None)
+                    myriadocp_tcp_server_configs.pop(input_id, None)
+            occupied = {
+                sock.getsockname()[1]
+                for servers in (myriadocp_tcp_servers, megaseg_servers, playoutone_servers, rcszetta_servers, scottstudio_servers, xdevel_servers, wideorbit_servers)
+                for server in servers.values()
+                for sock in (server.sockets or [])
+            }
+            for input_id, source in desired.items():
+                if input_id in myriadocp_tcp_servers:
+                    continue
+                config = json.loads(source.get("input_config") or "{}")
+                port = int(config.get("myriadocp_tcp_port") or 3604)
+                if port in occupied:
+                    logger.error("Myriad OCP TCP input %s cannot bind TCP port %s because it is already in use by another configured input.", input_id, port)
+                    continue
+                try:
+                    server = await asyncio.start_server(
+                        lambda reader, writer, current=source: handle_myriadocp_tcp_client(reader, writer, current),
+                        host=os.getenv("RADIO_METADATA_BIND_HOST", "0.0.0.0"),
+                        port=port, limit=65536,
+                    )
+                    myriadocp_tcp_servers[input_id] = server
+                    myriadocp_tcp_server_configs[input_id] = json.dumps(source.get("input_config") or "{}", sort_keys=True)
+                    occupied.add(port)
+                    logger.info("Myriad OCP TCP input %s listening on TCP port %s.", input_id, port)
+                except OSError as exc:
+                    logger.error("Unable to start Myriad OCP TCP input %s on TCP port %s: %s", input_id, port, exc)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("Myriad OCP TCP listener manager failed")
+        await asyncio.sleep(5)
 
 
 async def handle_scottstudio_client(reader: asyncio.StreamReader, writer: asyncio.StreamWriter, source: dict[str, Any]) -> None:
@@ -3589,6 +3753,7 @@ async def lifespan(_: FastAPI):
     zenofm_task = asyncio.create_task(zenofm_connection_manager(), name="radio-metadata-zenofm-sse")
     audiovault_task = asyncio.create_task(audiovault_connection_manager(), name="radio-metadata-audiovault-tcp")
     megaseg_task = asyncio.create_task(megaseg_listener_loop(), name="radio-metadata-megaseg-tcp-json")
+    myriadocp_tcp_task = asyncio.create_task(myriadocp_tcp_listener_loop(), name="radio-metadata-myriadocp-tcp-xml")
     yield
     schedule_task.cancel()
     with suppress(asyncio.CancelledError):
@@ -3602,6 +3767,14 @@ async def lifespan(_: FastAPI):
     rcszetta_task.cancel()
     with suppress(asyncio.CancelledError):
         await rcszetta_task
+    myriadocp_tcp_task.cancel()
+    with suppress(asyncio.CancelledError):
+        await myriadocp_tcp_task
+    for server in list(myriadocp_tcp_servers.values()):
+        server.close()
+        await server.wait_closed()
+    myriadocp_tcp_servers.clear()
+    myriadocp_tcp_server_configs.clear()
     megaseg_task.cancel()
     with suppress(asyncio.CancelledError):
         await megaseg_task
