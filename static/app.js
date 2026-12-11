@@ -6,7 +6,21 @@ let stations=[],inputs=[],outputs=[],dashboardDeliveries=[],currentPage="dashboa
 let appSettings={application_name:"Radio Metadata",default_poll_interval_seconds:15,dashboard_refresh_seconds:30};
 let dashboardRefreshTimer=null;
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-async function api(url,options={}){const r=await fetch(url,{...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});if(!r.ok){let msg="HTTP "+r.status;try{msg=(await r.json()).detail||msg}catch{}throw new Error(msg)}return r.status===204?null:r.json()}
+async function formatApiError(detail){
+ if(typeof detail==="string")return detail;
+ if(Array.isArray(detail))return detail.map(item=>{
+  if(typeof item==="string")return item;
+  if(item&&typeof item==="object"){
+   const where=Array.isArray(item.loc)?item.loc.filter(x=>x!=="body").join(" → "):"";
+   const message=String(item.msg||item.message||"Invalid value");
+   return where?where+": "+message:message;
+  }
+  return String(item);
+ }).join("; ");
+ if(detail&&typeof detail==="object")return String(detail.message||detail.msg||JSON.stringify(detail));
+ return "";
+}
+function api(url,options={}){const r=await fetch(url,{...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});if(!r.ok){let msg="HTTP "+r.status;try{const body=await r.json();msg=formatApiError(body.detail)||formatApiError(body.message)||msg}catch{}throw new Error(msg)}return r.status===204?null:r.json()}
 async function refresh(force=false){try{const data=await api("/api/stations"+(force?"?refresh=true":""));stations=data.stations||[];const a=document.getElementById("count-stations"),b=document.getElementById("count-online");if(a)a.textContent=data.station_count??stations.length;if(b)b.textContent=stations.filter(s=>s.online).length;const state=document.querySelector(".server-state");if(state)state.innerHTML="<i></i> API Connected";renderStations()}catch(e){const el=document.getElementById("stations");if(el)el.innerHTML='<div class="empty">Unable to load station information. Check the server logs and AzuraCast connection.</div>';const state=document.querySelector(".server-state");if(state)state.innerHTML='<i style="background:var(--red)"></i> API Unavailable'}}
 function renderStations(){const el=document.getElementById("stations");if(!el)return;el.innerHTML=stations.map(s=>'<article class="station-card"><div><h3>'+esc(s.name)+'</h3><div class="sub">'+esc(s.shortcode)+'</div><div class="song">'+esc(s.title||"No current track data")+'</div><div class="sub">'+esc(s.artist||s.error||"Waiting for metadata")+'</div>'+(s.program_name?'<div class="sub">Program: '+esc(s.program_name)+(s.program_format?" · "+esc(s.program_format):"")+'</div>':"")+(s.is_live?'<div class="sub">Live DJ: '+esc(s.dj||"On air")+'</div>':"")+'</div><span class="status '+(s.online?"":"offline")+'">'+(s.online?"ONLINE":"OFFLINE")+'</span></article>').join("")||'<div class="empty">No enabled inputs are configured.</div>'}
 async function loadInputs(){const root=document.getElementById("input-list");if(root)root.innerHTML='<div class="empty">Loading configured inputs…</div>';try{const data=await api("/api/inputs");inputs=data.inputs||[];renderInputs()}catch(e){if(root)root.innerHTML='<div class="empty">Unable to load inputs: '+esc(e.message)+'</div>'}}
