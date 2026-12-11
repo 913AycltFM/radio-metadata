@@ -2,7 +2,7 @@
 
 Radio Metadata supports MegaSeg's existing authenticated HTTP Send to Server integration and a dedicated JSON-over-TCP receiver for **MegaSeg 6.3 or later**.
 
-MegaSeg 6.3 added the `\\json` option for Send to Server TCP/Telnet URLs. MegaSeg documents a JSON URL pattern containing `Title`, `Artist`, `Album`, and `Duration` fields. See the [MegaSeg 6.3 release notes](https://www.megaseg.com/version).
+MegaSeg 6.3 added the `\json` option for Send to Server TCP/Telnet URLs. MegaSeg documents a JSON URL pattern containing `Title`, `Artist`, `Album`, and `Duration` fields. See the [MegaSeg 6.3 release notes](https://www.megaseg.com/version).
 
 ## Create the input
 
@@ -18,10 +18,10 @@ The same token is used by both the HTTP and TCP input methods.
 In MegaSeg, open **Settings/Preferences → Logs → Send to Server**, choose a custom TCP/Telnet destination, and use this URL pattern. Replace the host, port, and token with the values for your Radio Metadata server and input:
 
 ```text
-tcp://RADIO_METADATA_HOST:9001/{"Title":%Title%,"Artist":%Artist%,"Album":%Album%,"Duration":%LengthSeconds%,"Token":"YOUR_INPUT_TOKEN"}\\json
+tcp://RADIO_METADATA_HOST:9001/{"Title":%Title%,"Artist":%Artist%,"Album":%Album%,"Duration":%LengthSeconds%,"Token":"YOUR_INPUT_TOKEN"}\json
 ```
 
-MegaSeg substitutes its documented variables and the `\\json` option JSON-escapes the variable values. The receiver accepts the JSON object, validates the token, and dispatches the metadata to the selected station.
+MegaSeg substitutes its documented variables and the `\json` option JSON-escapes the variable values. The receiver accepts the JSON object, validates the token, and dispatches the metadata to the selected station.
 
 Supported fields include:
 
