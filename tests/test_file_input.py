@@ -123,14 +123,11 @@ class FileInputTests(unittest.IsolatedAsyncioTestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "MetaRadio.xml"
             path.write_text("""<?xml version="1.0" encoding="UTF-8"?>
-<MetaRadio>
-  <CurrentItem>
-    <Artist>Aeron Artist</Artist>
-    <Title>Aeron Track</Title>
-    <Album>Aeron Album</Album>
-    <Duration>214</Duration>
-  </CurrentItem>
-</MetaRadio>""")
+<ExchangeFormat>
+  <TrackInfoLast Title="Previous Track" Artist="Previous Artist" TrackLength="03:10"/>
+  <TrackInfo Title="Aeron Track" Artist="Aeron Artist" TrackLength="03:34" AudioID="AERON-42"/>
+  <TrackInfoNext Title="Next Aeron Track" Artist="Next Artist" TrackLength="04:01"/>
+</ExchangeFormat>""")
             result = await read_file_input({
                 "id": "aeron-source", "name": "Aeron Studio", "input_type": "aeron",
                 "input_config": json.dumps({
@@ -149,6 +146,34 @@ class FileInputTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["title"], "Aeron Track")
         self.assertEqual(result["album"], "Aeron Album")
         self.assertEqual(result["duration"], 214)
+
+
+    async def test_aeron_studio_xml_reads_namespace_and_child_fields(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "aeron.xml"
+            path.write_text("""<?xml version="1.0" encoding="UTF-8"?>
+<a:ExchangeFormat xmlns:a="urn:aeron">
+  <a:TrackInfo><a:Title>Namespaced Track</a:Title><a:Artist>Namespaced Artist</a:Artist><a:TrackLength>01:02:03</a:TrackLength></a:TrackInfo>
+</a:ExchangeFormat>""")
+            result = await read_file_input({
+                "id": "aeron-source", "name": "AerOn Studio", "input_type": "aeron",
+                "input_config": json.dumps({"file_path": str(path), "file_format": "xml"}),
+            }, record_history=False)
+        self.assertTrue(result["online"])
+        self.assertEqual(result["title"], "Namespaced Track")
+        self.assertEqual(result["artist"], "Namespaced Artist")
+        self.assertEqual(result["duration"], 3723)
+
+    async def test_aeron_studio_xml_rejects_missing_active_track_title(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "aeron.xml"
+            path.write_text("<ExchangeFormat><TrackInfo Artist='Artist only'/></ExchangeFormat>")
+            result = await read_file_input({
+                "id": "aeron-source", "name": "AerOn Studio", "input_type": "aeron",
+                "input_config": json.dumps({"file_path": str(path), "file_format": "xml"}),
+            }, record_history=False)
+        self.assertFalse(result["online"])
+        self.assertIn("does not contain a Title", result["error"])
 
     def test_aeron_studio_input_is_saved_as_xml_file_connector(self):
         item = InputCreate(
