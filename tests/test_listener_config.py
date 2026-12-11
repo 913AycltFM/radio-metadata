@@ -191,5 +191,29 @@ class ListenerConfigurationTests(unittest.TestCase):
         self.assertEqual(warning.call_count, 2)
 
 
+class ReadStationConfigurationTests(unittest.IsolatedAsyncioTestCase):
+    async def test_malformed_push_and_vendor_configs_return_clear_offline_errors(self):
+        for input_type in ("wideorbit", "skylla", "rcsnexgen", "westwoodone", "myriadocp_tcp", "arrakis_apex", "dalet_galaxy", "genesys", "iautomate_radio", "live365", "radio_cloud"):
+            with self.subTest(input_type=input_type):
+                source = {
+                    "id": f"bad-{input_type}", "name": input_type,
+                    "input_type": input_type, "input_config": "{",
+                }
+                result = await main.read_station(None, source)
+                self.assertFalse(result["online"])
+                self.assertIn("configuration is invalid", result["error"])
+
+    async def test_non_object_push_and_vendor_configs_return_clear_offline_errors(self):
+        for input_type in ("wideorbit", "skylla", "rcsnexgen", "westwoodone", "myriadocp_tcp", "arrakis_apex", "dalet_galaxy", "genesys", "iautomate_radio", "live365", "radio_cloud"):
+            with self.subTest(input_type=input_type):
+                source = {
+                    "id": f"array-{input_type}", "name": input_type,
+                    "input_type": input_type, "input_config": "[]",
+                }
+                result = await main.read_station(None, source)
+                self.assertFalse(result["online"])
+                self.assertIn("configuration must be a JSON object", result["error"])
+
+
 if __name__ == "__main__":
     unittest.main()
