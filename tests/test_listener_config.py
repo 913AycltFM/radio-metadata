@@ -150,5 +150,46 @@ class ListenerConfigurationTests(unittest.TestCase):
 
 
 
+    def test_tcp_client_filter_validates_rivendell_and_audiovault_independently(self):
+        valid_rivendell = {
+            "id": "rivendell-valid", "input_type": "rivendell", "enabled": True,
+            "input_config": json.dumps({"rivendell_host": "127.0.0.1", "rivendell_port": 34290}),
+        }
+        bad_rivendell = {
+            "id": "rivendell-bad", "input_type": "rivendell", "enabled": True,
+            "input_config": "{",
+        }
+        valid_audiovault = {
+            "id": "audiovault-valid", "input_type": "audiovault", "enabled": True,
+            "input_config": json.dumps({"audiovault_host": "localhost"}),
+        }
+        missing_host = {
+            "id": "audiovault-no-host", "input_type": "audiovault", "enabled": True,
+            "input_config": json.dumps({"audiovault_port": 4321}),
+        }
+        with patch("app.main.list_inputs", return_value=[valid_rivendell, bad_rivendell, valid_audiovault, missing_host]), patch("app.main.logger.warning") as warning:
+            rivendell = main._configured_tcp_client_inputs("rivendell", "rivendell_host", "rivendell_port", 34289)
+            audiovault = main._configured_tcp_client_inputs("audiovault", "audiovault_host", "audiovault_port", 4321)
+        self.assertEqual([(item["id"], host, port) for item, host, port in rivendell],
+                         [("rivendell-valid", "127.0.0.1", 34290)])
+        self.assertEqual([(item["id"], host, port) for item, host, port in audiovault],
+                         [("audiovault-valid", "localhost", 4321)])
+        self.assertEqual(warning.call_count, 2)
+
+    def test_tcp_client_filter_rejects_non_object_and_invalid_ports(self):
+        non_object = {
+            "id": "rivendell-array", "input_type": "rivendell", "enabled": True,
+            "input_config": "[]",
+        }
+        bad_port = {
+            "id": "rivendell-port", "input_type": "rivendell", "enabled": True,
+            "input_config": json.dumps({"rivendell_host": "localhost", "rivendell_port": 70000}),
+        }
+        with patch("app.main.list_inputs", return_value=[non_object, bad_port]), patch("app.main.logger.warning") as warning:
+            result = main._configured_tcp_client_inputs("rivendell", "rivendell_host", "rivendell_port", 34289)
+        self.assertEqual(result, [])
+        self.assertEqual(warning.call_count, 2)
+
+
 if __name__ == "__main__":
     unittest.main()
