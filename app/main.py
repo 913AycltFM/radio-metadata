@@ -1321,7 +1321,9 @@ async def read_rss_input(client: httpx.AsyncClient, source: dict[str, Any], *, r
         dated_entries = [(stamp, index, node) for index, node in enumerate(entries) if (stamp := _rss_entry_datetime(node)) is not None]
         entry = max(dated_entries, key=lambda item: (item[0], -item[1]))[2] if dated_entries else entries[0]
         fields = _rss_entry_fields(entry, feed_root)
-        mapping = config.get("field_mapping") or {"title": "title"}
+        mapping = config.get("field_mapping")
+        if mapping is None or mapping == {}:
+            mapping = {"title": "title"}
         if not isinstance(mapping, dict):
             raise ValueError("RSS field mapping must be a JSON object.")
         values = {}
