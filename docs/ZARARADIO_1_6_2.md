@@ -40,7 +40,7 @@ For ID3 mode, the media-file path written inside `CurrentSong.txt` must also res
 | Filename parsing | title and artist |
 | CurrentSong file value | retained as filename |
 
-The connector reads the first non-empty line and limits the file to 64 KiB. It does not infer a start timestamp or duration from ZaraRadio's current-song file. It also does not parse the historical activity log format in this initial implementation.
+The connector reads the first non-empty line and enforces the 64 KiB file limit while reading (it does not load an oversized file into memory first). Filename separators must contain printable, non-whitespace characters. It does not infer a start timestamp or duration from ZaraRadio's current-song file. It also does not parse the historical activity log format in this initial implementation.
 
 ZaraRadio's CurrentSong output can retain the last item if playback is interrupted, and certain jingles/announcements may not cause the file to change. Treat the file as ZaraRadio's current exported metadata, not as proof that audio is currently on-air.
 
