@@ -22,8 +22,7 @@ class VendorProfileTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(profile=profile):
                 item = InputCreate(
                     name=profile,
-                    input_type="vendor_profile",
-                    vendor_profile=profile,
+                    input_type=profile,
                     vendor_transport="file",
                     file_path=f"/mnt/vendor/{profile}.json",
                     file_format="json",
@@ -31,9 +30,23 @@ class VendorProfileTests(unittest.IsolatedAsyncioTestCase):
                 )
                 saved = input_payload(item)
                 config = json.loads(saved["input_config"])
-                self.assertEqual(saved["input_type"], "vendor_profile")
+                self.assertEqual(saved["input_type"], profile)
                 self.assertEqual(config["vendor_profile"], profile)
                 self.assertEqual(config["vendor_transport"], "file")
+
+    def test_legacy_vendor_profile_input_remains_supported(self):
+        item = InputCreate(
+            name="Legacy Radio.Cloud profile",
+            input_type="vendor_profile",
+            vendor_profile="radio_cloud",
+            vendor_transport="file",
+            file_path="/mnt/radiocloud/nowplaying.json",
+            field_mapping={"title": "title"},
+        )
+        payload = input_payload(item)
+        config = json.loads(payload["input_config"])
+        self.assertEqual(payload["input_type"], "vendor_profile")
+        self.assertEqual(config["vendor_profile"], "radio_cloud")
 
     def test_arrakis_profile_can_be_saved_as_configurable_xml_file(self):
         item = InputCreate(
@@ -106,7 +119,7 @@ class VendorProfileTests(unittest.IsolatedAsyncioTestCase):
             async with httpx.AsyncClient() as client:
                 result = await read_station(client, source, record_history=False)
         self.assertTrue(result["online"])
-        self.assertEqual(result["input_type"], "vendor_profile")
+        self.assertEqual(result["input_type"], "live365")
         self.assertEqual(result["vendor_profile"], "live365")
         self.assertEqual(result["artist"], "Profile Artist")
         self.assertEqual(result["title"], "Profile Track")
