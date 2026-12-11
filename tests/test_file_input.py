@@ -119,7 +119,7 @@ class FileInputTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(result.get("error"))
 
 
-    async def test_aeron_studio_xml_connector_reads_mapped_export(self):
+    async def test_aeron_studio_xml_connector_reads_exchangeformat_export(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "MetaRadio.xml"
             path.write_text("""<?xml version="1.0" encoding="UTF-8"?>
@@ -140,7 +140,8 @@ class FileInputTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["artist"], "Aeron Artist")
         self.assertEqual(result["title"], "Aeron Track")
         self.assertEqual(result["duration"], 214)
-
+        self.assertEqual(result["next_title"], "Next Aeron Track")
+        self.assertEqual(result["playout_id"], "AERON-42")
 
     async def test_aeron_studio_xml_reads_namespace_and_child_fields(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -179,7 +180,6 @@ class FileInputTests(unittest.IsolatedAsyncioTestCase):
         payload = input_payload(item)
         config = json.loads(payload["input_config"])
         self.assertEqual(payload["base_url"], "/mnt/aeron/Export/Target/MetaRadio.xml")
-        self.assertEqual(config["file_format"], "xml")
         self.assertEqual(config["file_format"], "xml")
 
 
