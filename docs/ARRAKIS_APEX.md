@@ -8,13 +8,13 @@
 
 Arrakis describes APEX as a radio automation system whose on-air software displays the currently playing item. The current APEX product page also describes title/artist metadata being sent automatically to supported streaming providers through its encoder/internet-streaming workflow.
 
-The Arrakis APEX manual (revision 1.0, March 2018) describes the APEX on-air playlist, recent play log, and file information. The public manual does not document a third-party now-playing export interface.
+The Arrakis APEX manual (revision 1.0, March 2018) identifies the APEX on-air software's Playlist, Hot Keys, Recent Play Log, Audio Library, and File Info views. The manual does not document a third-party now-playing export interface or a network/file metadata feed. Arrakis's current product page says APEX can send title/artist metadata to supported streaming providers, but it does not identify a third-party receiver protocol.
 
 ## Important product distinction
 
 Arrakis publishes older generic streaming-service data formats for other automation products, including New~Wave, Digilink-Xtreme, and Digilink-HD. Those older systems write fixed-name files under their respective Streaming Services directories, and the documentation provides XML examples such as `NowPlaying/Current/Artist`, `Title`, `Album`, `Duration`, and `Category`.
 
-Those formats are **not established as APEX formats**. Radio Metadata must not label an APEX connector as implemented by simply reusing a New~Wave or Digilink XML reader.
+Those formats are **not established as APEX formats**. Arrakis's own legacy streaming notes explicitly name New~Wave, Digilink-Xtreme, and Digilink-HD as the products covered by those formats. The same manual describes their fixed-name file outputs and, for selected products/formats, RS-232 output. None of that establishes APEX compatibility. Radio Metadata must not label an APEX connector as implemented by simply reusing a New~Wave or Digilink XML reader.
 
 ## What is not established for APEX
 
@@ -44,4 +44,5 @@ Once the interface is confirmed, implement the correct reader/listener, configur
 - [Arrakis APEX Automation Manual](https://www.arrakis-systems.com/pdfs/APEX%20Manual.pdf) — APEX on-air software and playlist/log documentation.
 - [Arrakis Automation Support](https://www.arrakis-systems.com/arrakis---automation-support.html) — official support and APEX documentation entry point.
 - [MetaRadio March 2026 update](https://www.mediarealm.com.au/articles/metaradio-update-260-march-2026/) — confirms Arrakis APEX was added as an input integration, without publishing the protocol.
-- [Arrakis legacy streaming data format notes](https://www.arrakis-systems.com/ftp/pub/Automation/Training/Streaming%20Services%20notes/Streaming%20Service%20Data%20Format%20Notes.pdf) — describes file-based formats for New~Wave, Digilink-Xtreme, and Digilink-HD, not APEX.
+- [Arrakis legacy streaming data format notes](https://www.arrakis-systems.com/ftp/pub/Automation/Training/Streaming%20Services%20notes/Streaming%20Service%20Data%20Format%20Notes.pdf) — describes file formats 1–6 and optional RS-232 output for New~Wave, Digilink-Xtreme, and Digilink-HD, not APEX.
+- [MetaRadio v2.6 release notes](https://www.mediarealm.com.au/articles/metaradio-update-260-march-2026/) — announces Arrakis APEX as a new MetaRadio input but does not publish its transport or payload.
