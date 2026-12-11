@@ -4935,9 +4935,13 @@ async def westwoodone_listener_loop() -> None:
             configured = _configured_westwoodone_inputs()
             desired = {str(item["id"]): (item, port) for item, port in configured}
             for input_id, transport in list(westwoodone_transports.items()):
-                source = desired.get(input_id)
-                signature = json.dumps(source.get("input_config") or {}, sort_keys=True) if source else ""
-                if not source or westwoodone_transport_configs.get(input_id) != signature:
+                desired_entry = desired.get(input_id)
+                signature = json.dumps({
+                    "input_config": desired_entry[0].get("input_config"),
+                    "station_id": desired_entry[0].get("station_id"),
+                    "port": desired_entry[1],
+                }, sort_keys=True) if desired_entry else ""
+                if not desired_entry or westwoodone_transport_configs.get(input_id) != signature:
                     transport.close()
                     westwoodone_transports.pop(input_id, None)
                     westwoodone_transport_configs.pop(input_id, None)
@@ -4954,7 +4958,9 @@ async def westwoodone_listener_loop() -> None:
                         lambda current=source: Receiver(current),
                         local_addr=(os.getenv("RADIO_METADATA_BIND_HOST", "0.0.0.0"), port))
                     westwoodone_transports[input_id] = transport
-                    westwoodone_transport_configs[input_id] = json.dumps(source.get("input_config") or {}, sort_keys=True)
+                    westwoodone_transport_configs[input_id] = json.dumps({
+                        "input_config": source.get("input_config"), "station_id": source.get("station_id"), "port": port,
+                    }, sort_keys=True)
                     occupied.add(port)
                     logger.info("WestwoodOne Satellite input %s listening on UDP port %s.", input_id, port)
                 except OSError as exc:
