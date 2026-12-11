@@ -98,7 +98,7 @@ Radio Metadata currently includes **32 input connector types**:
 6. **ACRCloud** — music fingerprinting from captured audio.
 7. **Icecast** — status JSON polling.
 8. **StationPlaylist Studio** — XML file input.
-10. **AerOn Studio** — dedicated XML OnAir file reader for the documented `ExchangeFormat` structure, including current and next track data.
+9. **AerOn Studio** — dedicated XML OnAir file reader for the documented `ExchangeFormat` structure, including current and next track data.
 10. **RadioDJ** — Now Playing Info text file.
 11. **RadioBOSS** — authenticated HTTP metadata notifications.
 12. **Myriad OCP** — OCP Pro TCP/IP XML template push, plus the Myriad Playout Billboard XML file option.
