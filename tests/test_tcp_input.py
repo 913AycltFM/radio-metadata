@@ -25,6 +25,22 @@ class FakeWriter:
 
 
 class TcpInputTests(unittest.IsolatedAsyncioTestCase):
+    async def test_invalid_json_configuration_returns_offline_error(self):
+        result = await read_tcp_input({
+            "id": "tcp-source", "name": "TCP Source",
+            "input_config": "{not valid json",
+        }, record_history=False)
+        self.assertFalse(result["online"])
+        self.assertTrue(result.get("error"))
+
+    async def test_non_object_configuration_returns_clear_error(self):
+        result = await read_tcp_input({
+            "id": "tcp-source", "name": "TCP Source",
+            "input_config": "[]",
+        }, record_history=False)
+        self.assertFalse(result["online"])
+        self.assertIn("JSON object", result["error"])
+
     async def test_reads_newline_delimited_json_and_maps_metadata(self):
         reader = FakeReader(b'{"now_playing":{"artist":"Example Artist","title":"Example Track"}}\n')
         writer = FakeWriter()
