@@ -4211,7 +4211,12 @@ async def westwoodone_listener_loop() -> None:
             if len(data) > 8192:
                 logger.warning("WestwoodOne input %s dropped oversized UDP datagram from %s", self.source.get("id"), addr[0])
                 return
-            asyncio.create_task(process_westwoodone_datagram(self.source, data))
+            asyncio.create_task(self.process(data, addr))
+        async def process(self, data: bytes, addr: tuple[str, int]) -> None:
+            try:
+                await process_westwoodone_datagram(self.source, data)
+            except (UnicodeDecodeError, ValueError, TypeError) as exc:
+                logger.warning("WestwoodOne input %s rejected UDP datagram from %s: %s", self.source.get("id"), addr[0], exc)
         def error_received(self, exc: Exception) -> None:
             logger.warning("WestwoodOne UDP input %s socket error: %s", self.source.get("id"), exc)
     while True:
