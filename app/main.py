@@ -3519,16 +3519,25 @@ async def scottstudio_listener_loop() -> None:
 
 
 def _wideorbit_duration(value: Any) -> int | None:
+    """Convert WideOrbit's integer millisecond duration without accepting lossy values."""
     raw = str(value or "").strip()
     if not raw:
         return None
-    try:
-        milliseconds = int(float(raw))
-        if milliseconds < 0 or milliseconds > 86_400_000:
-            return None
-        return round(milliseconds / 1000)
-    except (TypeError, ValueError, OverflowError):
+    if not re.fullmatch(r"\d{1,12}", raw):
         return None
+    milliseconds = int(raw)
+    if milliseconds > 86_400_000:
+        return None
+    return (milliseconds + 500) // 1000
+
+
+def _read_wideorbit_xml_file(path: str, label: str) -> bytes:
+    """Read at most one byte beyond the documented 64 KiB XML limit."""
+    with open(path, "rb") as handle:
+        content = handle.read(65537)
+    if len(content) > 65536:
+        raise ValueError(f"WideOrbit {label} XML file exceeds 64 KiB.")
+    return content
 
 
 def parse_wideorbit_xml(document: bytes | str) -> dict[str, Any]:
@@ -3604,17 +3613,13 @@ async def read_wideorbit_file_input(source: dict[str, Any], *, record_history: b
     try:
         if not path or not Path(path).is_absolute():
             raise ValueError("An absolute WideOrbit Now Playing XML file path is required.")
-        content = await asyncio.to_thread(Path(path).read_bytes)
-        if len(content) > 65536:
-            raise ValueError("WideOrbit Now Playing XML file exceeds 64 KiB.")
+        content = await asyncio.to_thread(_read_wideorbit_xml_file, path, "Now Playing")
         parsed = parse_wideorbit_xml(content)
         next_title = ""
         upcoming_path = str(config.get("wideorbit_upcoming_path") or "").strip()
         if upcoming_path:
             try:
-                upcoming_content = await asyncio.to_thread(Path(upcoming_path).read_bytes)
-                if len(upcoming_content) > 65536:
-                    raise ValueError("WideOrbit Stack Change XML file exceeds 64 KiB.")
+                upcoming_content = await asyncio.to_thread(_read_wideorbit_xml_file, upcoming_path, "Stack Change")
                 next_title = parse_wideorbit_xml(upcoming_content)["title"]
             except FileNotFoundError:
                 next_title = ""
