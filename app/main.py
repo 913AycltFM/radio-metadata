@@ -5765,6 +5765,29 @@ async def rotate_webhook_secret(input_id: str) -> dict[str, Any]:
     return {"input": saved, "webhook_token": token, "webhook_url": f"/api/webhooks/{input_id}"}
 
 
+async def _read_limited_request_body(request: Request, max_bytes: int, description: str) -> bytes:
+    """Read a request body incrementally and stop as soon as its size limit is exceeded."""
+    content_length = request.headers.get("content-length")
+    if content_length:
+        try:
+            declared_length = int(content_length)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="Invalid Content-Length header") from exc
+        if declared_length < 0:
+            raise HTTPException(status_code=400, detail="Invalid Content-Length header")
+        if declared_length > max_bytes:
+            raise HTTPException(status_code=413, detail=f"{description} exceeds {max_bytes // 1024} KiB")
+    body = bytearray()
+    async for chunk in request.stream():
+        if len(body) + len(chunk) > max_bytes:
+            raise HTTPException(status_code=413, detail=f"{description} exceeds {max_bytes // 1024} KiB")
+        body.extend(chunk)
+    raw = bytes(body)
+    # Preserve the bounded bytes for Starlette's multipart/form parser and later body reads.
+    request._body = raw
+    return raw
+
+
 @app.post("/api/webhooks/{input_id}")
 async def receive_webhook(input_id: str, request: Request) -> dict[str, Any]:
     source = get_webhook_input(input_id)
@@ -5780,9 +5803,7 @@ async def receive_webhook(input_id: str, request: Request) -> dict[str, Any]:
         raise HTTPException(status_code=401, detail="Invalid webhook token")
     if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
         raise HTTPException(status_code=415, detail="Content-Type must be application/json")
-    raw = await request.body()
-    if len(raw) > 65536:
-        raise HTTPException(status_code=413, detail="Webhook payload exceeds 64 KiB")
+    raw = await _read_limited_request_body(request, 65536, "Webhook payload")
     try:
         item = WebhookMetadata.model_validate_json(raw)
     except Exception as exc:
@@ -5966,9 +5987,7 @@ async def receive_nextkast_metadata(input_id: str, request: Request) -> dict[str
         raise HTTPException(status_code=404, detail="NextKast input not found or disabled")
     values = {str(key): str(value) for key, value in request.query_params.items()}
     if request.method == "POST":
-        raw = await request.body()
-        if len(raw) > 65536:
-            raise HTTPException(status_code=413, detail="NextKast notification exceeds 64 KiB")
+        raw = await _read_limited_request_body(request, 65536, "NextKast notification")
         content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
         try:
             if content_type == "application/json":
@@ -6059,9 +6078,7 @@ async def receive_radioboss_notification(input_id: str, request: Request) -> dic
         raise HTTPException(status_code=401, detail="Invalid RadioBOSS token")
     values = dict(request.query_params)
     if request.method == "POST":
-        raw = await request.body()
-        if len(raw) > 65536:
-            raise HTTPException(status_code=413, detail="RadioBOSS notification exceeds 64 KiB")
+        raw = await _read_limited_request_body(request, 65536, "RadioBOSS notification")
         content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
         try:
             if content_type == "application/json":
@@ -6141,9 +6158,7 @@ async def receive_mairlist_log(input_id: str, request: Request) -> dict[str, Any
         raise HTTPException(status_code=404, detail="mAirList input not found or disabled")
     authorization = request.headers.get("authorization", "")
     bearer = authorization[7:].strip() if authorization.lower().startswith("bearer ") else ""
-    raw = await request.body()
-    if len(raw) > 65536:
-        raise HTTPException(status_code=413, detail="mAirList log entry exceeds 64 KiB")
+    raw = await _read_limited_request_body(request, 65536, "mAirList log entry")
     content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
     values: dict[str, str] = {}
     try:
@@ -6393,9 +6408,7 @@ async def receive_megaseg_now_playing(input_id: str, request: Request) -> dict[s
     authorization = request.headers.get("authorization", "")
     bearer = authorization[7:].strip() if authorization.lower().startswith("bearer ") else ""
     if request.method == "POST":
-        raw = await request.body()
-        if len(raw) > 65536:
-            raise HTTPException(status_code=413, detail="MegaSeg notification exceeds 64 KiB")
+        raw = await _read_limited_request_body(request, 65536, "MegaSeg notification")
         content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
         try:
             if content_type == "application/json":
