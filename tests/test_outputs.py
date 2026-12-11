@@ -182,6 +182,17 @@ class OutputDatabaseTests(unittest.TestCase):
 
 
 class OutputProfileTests(unittest.TestCase):
+    def setUp(self):
+        self.tempdir = tempfile.TemporaryDirectory()
+        self.db_path = Path(self.tempdir.name) / "radio-metadata.sqlite3"
+        self.path_patch = patch.object(database, "database_path", return_value=self.db_path)
+        self.path_patch.start()
+        database.initialize_database()
+
+    def tearDown(self):
+        self.path_patch.stop()
+        self.tempdir.cleanup()
+
     def test_output_profile_is_saved_and_defaults_for_legacy_outputs(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "nowplaying.txt"
