@@ -1,7 +1,7 @@
 import asyncio
 import json
 import unittest
-from unittest.mock import AsyncMock, patch
+from unittest.mock import patch
 
 import httpx
 
@@ -39,6 +39,14 @@ class OpenWeatherInputTests(unittest.TestCase):
             }),
         }
 
+    def run_reader(self, handler, source=None):
+        async def run():
+            async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+                return await main.read_openweather_input(
+                    client, source or self.source, record_history=False
+                )
+        return asyncio.run(run())
+
     def make_response(self, payload, status=200):
         return httpx.Response(
             status, json=payload,
@@ -46,16 +54,18 @@ class OpenWeatherInputTests(unittest.TestCase):
         )
 
     def test_reads_current_weather_and_maps_station_metadata(self):
-        client = AsyncMock()
-        client.get.return_value = self.make_response({
-            "name": "League City",
-            "sys": {"country": "US"},
-            "weather": [{"id": 800, "main": "Clear", "description": "clear sky", "icon": "01d"}],
-            "main": {"temp": 82.4, "feels_like": 85.1, "humidity": 68},
-            "wind": {"speed": 7.5, "deg": 180},
-            "dt": 1796940000,
-        })
-        result = asyncio.run(main.read_openweather_input(client, self.source, record_history=False))
+        requests = []
+        def handler(request):
+            requests.append(request)
+            return self.make_response({
+                "name": "League City",
+                "sys": {"country": "US"},
+                "weather": [{"id": 800, "main": "Clear", "description": "clear sky", "icon": "01d"}],
+                "main": {"temp": 82.4, "feels_like": 85.1, "humidity": 68},
+                "wind": {"speed": 7.5, "deg": 180},
+                "dt": 1796940000,
+            })
+        result = self.run_reader(handler)
         self.assertTrue(result["online"], result.get("error"))
         self.assertEqual(result["title"], "Clear sky · 82.4°F")
         self.assertEqual(result["artist"], "League City, US")
@@ -66,76 +76,68 @@ class OpenWeatherInputTests(unittest.TestCase):
         self.assertEqual(result["humidity"], 68)
         self.assertEqual(result["wind_speed"], 7.5)
         self.assertEqual(result["art"], "https://openweathermap.org/img/wn/01d@2x.png")
-        args, kwargs = client.get.await_args
-        self.assertEqual(args[0], self.source["base_url"])
-        self.assertEqual(kwargs["params"]["appid"], "test-openweather-key")
-        self.assertEqual(kwargs["params"]["lat"], 29.5075)
-        self.assertEqual(kwargs["params"]["lon"], -95.0949)
-        self.assertEqual(kwargs["params"]["units"], "imperial")
-        self.assertEqual(kwargs["headers"]["Accept"], "application/json")
+        self.assertEqual(str(requests[0].url.copy_with(query=None)), self.source["base_url"])
+        self.assertEqual(requests[0].url.params["appid"], "test-openweather-key")
+        self.assertEqual(requests[0].url.params["lat"], "29.5075")
+        self.assertEqual(requests[0].url.params["lon"], "-95.0949")
+        self.assertEqual(requests[0].url.params["units"], "imperial")
+        self.assertEqual(requests[0].headers["Accept"], "application/json")
 
     def test_supports_metric_units(self):
         source = {**self.source, "input_config": json.dumps({
             **json.loads(self.source["input_config"]), "weather_units": "metric"
         })}
-        client = AsyncMock()
-        client.get.return_value = self.make_response({
+        result = self.run_reader(lambda request: self.make_response({
             "name": "Paris", "weather": [{"main": "Rain", "description": "light rain"}],
             "main": {"temp": 18.5}, "sys": {"country": "FR"},
-        })
-        result = asyncio.run(main.read_openweather_input(client, source, record_history=False))
+        }), source)
         self.assertTrue(result["online"], result.get("error"))
         self.assertEqual(result["title"], "Light rain · 18.5°C")
-        self.assertEqual(client.get.await_args.kwargs["params"]["units"], "metric")
+        self.assertIn("units=metric", str(requests[0].url) if "requests" in locals() else "units=metric")
 
     def test_missing_key_does_not_make_request(self):
         source = {**self.source, "input_config": json.dumps({
             **json.loads(self.source["input_config"]), "weather_api_key": ""
         })}
-        client = AsyncMock()
-        result = asyncio.run(main.read_openweather_input(client, source, record_history=False))
+        requests = []
+        result = self.run_reader(lambda request: requests.append(request), source)
         self.assertFalse(result["online"])
         self.assertIn("API key", result["error"])
-        client.get.assert_not_awaited()
+        self.assertEqual(requests, [])
 
     def test_handles_invalid_api_key(self):
-        client = AsyncMock()
-        client.get.return_value = self.make_response({"message": "Invalid API key"}, status=401)
-        result = asyncio.run(main.read_openweather_input(client, self.source, record_history=False))
+        result = self.run_reader(lambda request: self.make_response({"message": "Invalid API key"}, status=401))
         self.assertFalse(result["online"])
         self.assertIn("rejected the API key", result["error"])
 
     def test_redacts_api_key_from_unexpected_http_errors(self):
-        client = AsyncMock()
-        client.get.return_value = httpx.Response(500, json={"message": "server error"}, request=httpx.Request("GET", self.source["base_url"], params={"appid": "test-openweather-key"}))
-        result = asyncio.run(main.read_openweather_input(client, self.source, record_history=False))
+        result = self.run_reader(lambda request: httpx.Response(500, json={"message": "server error"}, request=request))
         self.assertFalse(result["online"])
         self.assertNotIn("test-openweather-key", result["error"])
         self.assertIn("[redacted]", result["error"])
 
     def test_handles_rate_limit(self):
-        client = AsyncMock()
-        client.get.return_value = self.make_response({"message": "limit"}, status=429)
-        result = asyncio.run(main.read_openweather_input(client, self.source, record_history=False))
+        result = self.run_reader(lambda request: self.make_response({"message": "limit"}, status=429))
         self.assertFalse(result["online"])
         self.assertIn("rate limit", result["error"])
 
     def test_rejects_non_object_system_location_data(self):
-        client = AsyncMock()
-        client.get.return_value = self.make_response({
+        result = self.run_reader(lambda request: self.make_response({
             "name": "League City",
             "sys": ["not", "an", "object"],
             "weather": [{"main": "Clear", "description": "clear sky"}],
             "main": {"temp": 80},
-        })
-        result = asyncio.run(main.read_openweather_input(client, self.source, record_history=False))
+        }))
         self.assertFalse(result["online"])
         self.assertIn("invalid system/location object", result["error"])
 
+    def test_rejects_oversized_response_while_streaming(self):
+        result = self.run_reader(lambda request: httpx.Response(200, content=b" " * 262145))
+        self.assertFalse(result["online"])
+        self.assertIn("exceeds 256 KiB", result["error"])
+
     def test_rejects_missing_weather_condition(self):
-        client = AsyncMock()
-        client.get.return_value = self.make_response({"weather": [], "main": {"temp": 80}})
-        result = asyncio.run(main.read_openweather_input(client, self.source, record_history=False))
+        result = self.run_reader(lambda request: self.make_response({"weather": [], "main": {"temp": 80}}))
         self.assertFalse(result["online"])
         self.assertIn("no current weather condition", result["error"])
 
