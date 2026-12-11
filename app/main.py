@@ -2837,7 +2837,8 @@ async def read_station(client: httpx.AsyncClient, source: dict[str, Any], *, rec
     config: dict[str, Any] = {}
     if input_type in {"wideorbit", "skylla", "rcsnexgen", "westwoodone", "myriadocp_tcp", "vendor_profile", "arrakis_apex", "dalet_galaxy", "genesys", "iautomate_radio", "live365", "radio_cloud"}:
         try:
-                if not isinstance(config, dict):
+            config = json.loads(source.get("input_config") or "{}")
+            if not isinstance(config, dict):
                 raise ValueError("configuration must be a JSON object")
         except (json.JSONDecodeError, TypeError, ValueError) as exc:
             return {
