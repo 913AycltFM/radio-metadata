@@ -52,6 +52,7 @@ from app.metadata.scheduling import resolve_input_schedule
 from app.metadata.artwork import apply_artwork, preview_artwork
 from app.metadata.artwork_lookup import lookup_artwork
 from app.inputs.acrcloud import recognize_stream
+from app.inputs.westwoodone import parse_westwoodone_datagram
 from app.auth import admin_exists, create_admin, create_session, delete_session, session_username, verify_admin
 from app.rds.dispatch import build_now_playing_frame
 from app.rds.rtplus import build_rtplus_preview
@@ -151,7 +152,7 @@ class LetsEncryptRequest(BaseModel):
 
 class InputCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "aeron", "bsiopx", "acrcloud", "icecast", "radiodj", "radioboss", "mairlist", "megaseg", "myriadocp", "myriadocp_tcp", "nextkast", "nprcomposer", "nprmetapub", "spinitron", "omniplayer", "openweather", "otsav", "playitlive", "playoutone", "skylla", "playoutone_standard", "proppfrexx", "rcszetta", "rivendell", "sambroadcaster", "scottstudio", "simian", "zararadio", "zenon", "zenofm", "wideorbit", "xdevel", "audiovault", "axeltech", "dalet51e", "encodad", "djb", "imediatech", "jazler", "virtualdj", "breakawaycd", "nowplaying2"] = "azuracast"
+    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "aeron", "bsiopx", "acrcloud", "icecast", "radiodj", "radioboss", "mairlist", "megaseg", "myriadocp", "myriadocp_tcp", "nextkast", "nprcomposer", "nprmetapub", "spinitron", "omniplayer", "openweather", "otsav", "playitlive", "playoutone", "skylla", "playoutone_standard", "proppfrexx", "rcszetta", "rivendell", "sambroadcaster", "scottstudio", "simian", "zararadio", "zenon", "zenofm", "wideorbit", "xdevel", "audiovault", "axeltech", "dalet51e", "encodad", "djb", "imediatech", "jazler", "virtualdj", "breakawaycd", "nowplaying2", "westwoodone"] = "azuracast"
     base_url: HttpUrl | None = None
     request_method: Literal["GET", "POST"] = "GET"
     response_format: Literal["json", "xml"] = "json"
@@ -179,6 +180,11 @@ class InputCreate(BaseModel):
     wideorbit_nowplaying_port: int = Field(default=12345, ge=1024, le=65535)
     wideorbit_upcoming_port: int | None = Field(default=12346, ge=1024, le=65535)
     scottstudio_port: int = Field(default=5005, ge=1024, le=65535)
+    westwoodone_port: int = Field(default=54574, ge=1024, le=65535)
+    westwoodone_format: Literal["auto", "dps", "delimited"] = "auto"
+    westwoodone_delimiter: Literal[",", ";", "\\t", "|"] = ","
+    westwoodone_mapping: dict[str, int] = Field(default_factory=lambda: {"title": 0, "artist": 1, "duration": 2})
+    westwoodone_dps_pattern: str = Field(default=r"DPS=\s*(?P<title>.*?)\s+by\s+(?P<artist>.+)", max_length=1000)
     xdevel_port: int = Field(default=3603, ge=1024, le=65535)
     xdevel_separator: str = Field(default=" - ", min_length=1, max_length=30)
     xdevel_framing: Literal["newline", "null", "connection_close"] = "newline"
@@ -369,6 +375,19 @@ class InputCreate(BaseModel):
                 raise ValueError("Rivendell requires a valid host name or IP address.")
             if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", self.station_id.strip()):
                 raise ValueError("Rivendell requires a destination station ID.")
+        elif self.input_type == "westwoodone":
+            if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", self.station_id.strip()):
+                raise ValueError("WestwoodOne Satellite requires a destination station ID.")
+            if not {"title", "artist"}.issubset(self.westwoodone_mapping):
+                raise ValueError("WestwoodOne delimited mapping must define title and artist column indexes.")
+            if any(not isinstance(index, int) or index < 0 or index > 31 for index in self.westwoodone_mapping.values()):
+                raise ValueError("WestwoodOne column indexes must be whole numbers from 0 to 31.")
+            try:
+                compiled = re.compile(self.westwoodone_dps_pattern)
+            except re.error as exc:
+                raise ValueError("WestwoodOne DPS pattern is not a valid regular expression.") from exc
+            if not {"title", "artist"}.issubset(compiled.groupindex):
+                raise ValueError("WestwoodOne DPS pattern must define named groups (?P<title>...) and (?P<artist>...).")
         elif self.input_type == "scottstudio":
             if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", self.station_id.strip()):
                 raise ValueError("Scott Studio SS32 requires a destination station ID.")
@@ -2462,6 +2481,10 @@ async def read_station(client: httpx.AsyncClient, source: dict[str, Any], *, rec
         return {"id": source["id"], "name": source["name"], "input_type": "rcszetta", "online": False, "error": "RCS Zetta is a TCP push input. Send a Zetta Lite Now Playing Export message to verify it."}
     if source.get("input_type") == "rivendell":
         return {"id": source["id"], "name": source["name"], "input_type": "rivendell", "online": False, "error": "Rivendell PAD is a persistent TCP feed. It reconnects automatically and reports online after receiving a valid padUpdate."}
+    if source.get("input_type") == "westwoodone":
+        config = json.loads(source.get("input_config") or "{}")
+        port = int(config.get("westwoodone_port") or 54574)
+        return {"id": source["id"], "name": source["name"], "station_id": source.get("station_id") or source["id"], "input_type": "westwoodone", "online": False, "error": f"WestwoodOne Satellite is a UDP push input. Send a configured DPS= or delimited now-playing datagram to UDP port {port} to verify it."}
     if source.get("input_type") == "scottstudio":
         return {"id": source["id"], "name": source["name"], "input_type": "scottstudio", "online": False, "error": "Scott Studio SS32 is a TCP push input. Configure SS32 Now Playing with Host Mode Off and IP routing Format E to this server and port."}
     if source.get("input_type") == "myriadocp_tcp":
@@ -2618,6 +2641,8 @@ rcszetta_servers: dict[str, asyncio.AbstractServer] = {}
 rcszetta_server_configs: dict[str, str] = {}
 scottstudio_servers: dict[str, asyncio.AbstractServer] = {}
 scottstudio_server_configs: dict[str, str] = {}
+westwoodone_transports: dict[str, asyncio.DatagramTransport] = {}
+westwoodone_transport_configs: dict[str, str] = {}
 
 def _playoutone_duration(value: Any) -> int | None:
     raw = str(value or "").strip()
@@ -4153,6 +4178,80 @@ async def scheduled_message_loop() -> None:
         await asyncio.sleep(1)
 
 
+async def process_westwoodone_datagram(source: dict[str, Any], payload: bytes) -> bool:
+    config = json.loads(source.get("input_config") or "{}")
+    parsed = parse_westwoodone_datagram(
+        payload,
+        format_mode=config.get("westwoodone_format", "auto"),
+        delimiter=config.get("westwoodone_delimiter", ","),
+        mapping=config.get("westwoodone_mapping") or {"title": 0, "artist": 1, "duration": 2},
+        dps_pattern=config.get("westwoodone_dps_pattern") or r"DPS=\s*(?P<title>.*?)\s+by\s+(?P<artist>.+)",
+    )
+    received_at = datetime.now(timezone.utc).isoformat()
+    station_id = str(source.get("station_id") or source["id"])
+    metadata = {"id": source["id"], "name": source["name"], "shortcode": station_id, "station_id": station_id,
+        "input_type": "westwoodone", "online": True, "artist": parsed["artist"], "title": parsed["title"],
+        "album": "", "duration": parsed.get("duration"), "art": "", "asset_type": "Music",
+        "dj": None, "listeners": None, "received_at": received_at}
+    metadata["metadata_changed"] = record_now_playing(metadata, received_at)
+    latest_stations[:] = [item for item in latest_stations if item.get("id") != source["id"]]
+    latest_stations.append(metadata)
+    if metadata["metadata_changed"]:
+        await dispatch_metadata(metadata)
+    return True
+
+
+async def westwoodone_listener_loop() -> None:
+    """Bind one UDP socket per configured WestwoodOne Satellite input."""
+    loop = asyncio.get_running_loop()
+    class Receiver(asyncio.DatagramProtocol):
+        def __init__(self, source: dict[str, Any]):
+            self.source = source
+        def datagram_received(self, data: bytes, addr: tuple[str, int]) -> None:
+            if len(data) > 8192:
+                logger.warning("WestwoodOne input %s dropped oversized UDP datagram from %s", self.source.get("id"), addr[0])
+                return
+            asyncio.create_task(process_westwoodone_datagram(self.source, data))
+        def error_received(self, exc: Exception) -> None:
+            logger.warning("WestwoodOne UDP input %s socket error: %s", self.source.get("id"), exc)
+    while True:
+        try:
+            configured = [item for item in list_inputs() if item.get("input_type") == "westwoodone" and item.get("enabled")]
+            desired = {str(item["id"]): item for item in configured}
+            for input_id, transport in list(westwoodone_transports.items()):
+                source = desired.get(input_id)
+                signature = json.dumps(source.get("input_config") or {}, sort_keys=True) if source else ""
+                if not source or westwoodone_transport_configs.get(input_id) != signature:
+                    transport.close()
+                    westwoodone_transports.pop(input_id, None)
+                    westwoodone_transport_configs.pop(input_id, None)
+            occupied = {sock[1] for transport in westwoodone_transports.values()
+                        if (sock := transport.get_extra_info("sockname"))}
+            for input_id, source in desired.items():
+                if input_id in westwoodone_transports:
+                    continue
+                config = json.loads(source.get("input_config") or "{}")
+                port = int(config.get("westwoodone_port") or 54574)
+                if port in occupied:
+                    logger.error("WestwoodOne input %s cannot bind UDP port %s because it is already in use.", input_id, port)
+                    continue
+                try:
+                    transport, _ = await loop.create_datagram_endpoint(
+                        lambda current=source: Receiver(current),
+                        local_addr=(os.getenv("RADIO_METADATA_BIND_HOST", "0.0.0.0"), port))
+                    westwoodone_transports[input_id] = transport
+                    westwoodone_transport_configs[input_id] = json.dumps(source.get("input_config") or {}, sort_keys=True)
+                    occupied.add(port)
+                    logger.info("WestwoodOne Satellite input %s listening on UDP port %s.", input_id, port)
+                except OSError as exc:
+                    logger.error("Unable to bind WestwoodOne input %s to UDP port %s: %s", input_id, port, exc)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("WestwoodOne UDP listener manager failed")
+        await asyncio.sleep(5)
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     global poll_task
@@ -4172,7 +4271,15 @@ async def lifespan(_: FastAPI):
     audiovault_task = asyncio.create_task(audiovault_connection_manager(), name="radio-metadata-audiovault-tcp")
     megaseg_task = asyncio.create_task(megaseg_listener_loop(), name="radio-metadata-megaseg-tcp-json")
     myriadocp_tcp_task = asyncio.create_task(myriadocp_tcp_listener_loop(), name="radio-metadata-myriadocp-tcp-xml")
+    westwoodone_task = asyncio.create_task(westwoodone_listener_loop(), name="radio-metadata-westwoodone-udp")
     yield
+    westwoodone_task.cancel()
+    with suppress(asyncio.CancelledError):
+        await westwoodone_task
+    for transport in list(westwoodone_transports.values()):
+        transport.close()
+    westwoodone_transports.clear()
+    westwoodone_transport_configs.clear()
     schedule_task.cancel()
     with suppress(asyncio.CancelledError):
         await schedule_task
