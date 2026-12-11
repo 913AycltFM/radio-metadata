@@ -16,6 +16,26 @@ class FakeResponse:
     def json(self):
         return self.payload
 
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, exc_type, exc, traceback):
+        return False
+
+    async def aiter_bytes(self):
+        for offset in range(0, len(self.content), 8192):
+            yield self.content[offset:offset + 8192]
+
+
+class FakeStreamClient:
+    def __init__(self, response):
+        self.response = response
+        self.stream_calls = []
+
+    def stream(self, method, url, **kwargs):
+        self.stream_calls.append((method, url, kwargs))
+        return self.response
+
 
 class IcecastInputTests(unittest.IsolatedAsyncioTestCase):
     def make_source(self, mountpoint="/main.mp3"):
@@ -35,13 +55,13 @@ class IcecastInputTests(unittest.IsolatedAsyncioTestCase):
                 ]
             }
         })
-        client = type("Client", (), {"get": AsyncMock(return_value=response)})()
+        client = FakeStreamClient(response)
         result = await read_icecast_input(client, self.make_source(), record_history=False)
         self.assertTrue(result["online"])
         self.assertEqual(result["artist"], "Example Artist")
         self.assertEqual(result["title"], "Example Track")
         self.assertEqual(result["listeners"], 27)
-        self.assertEqual(client.get.await_args.args[0], "https://radio.example.com:8443/status-json.xsl")
+        self.assertEqual(client.stream_calls[0][0:2], ("GET", "https://radio.example.com:8443/status-json.xsl"))
 
     async def test_reads_explicit_artist_and_title_from_single_source_object(self):
         response = FakeResponse({
