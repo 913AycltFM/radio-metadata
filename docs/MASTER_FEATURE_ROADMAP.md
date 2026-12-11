@@ -85,6 +85,7 @@ Initial adapters:
 18. Jazler
 19. OmniPlayer
 20. Generic HTTP/HTTPS, TCP, UDP, files, RSS, XML, and webhooks
+- Implemented: RCS Zetta Lite XML over TCP with a dedicated listener and automated fixture tests. RCS NexGen's documented XML file export is supported through the Generic File input; a dedicated NexGen TCP adapter is not claimed. Live vendor interoperability testing remains outstanding.
 
 Additional candidate inputs from the supplied compatibility reference: Aeron Studio, Arrakis Apex, AudioVault, AxelTech DJPro, BSI/OpX, Breakaway, DJB Automation, Genesys, iMediaTouch, MegaSeg, NPR Composer/PRSS, OtsAV, RadioBOSS, Radio.Cloud, Skylla, Spinitron, Westwood One, Xdevel X-Automation, Zeno.fm, Zenon Media, Live365, Icecast metadata, OpenWeather, ACRCloud, and other documented sources.
 
