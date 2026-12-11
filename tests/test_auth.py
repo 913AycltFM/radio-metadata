@@ -30,6 +30,9 @@ class AuthenticationTests(unittest.TestCase):
         response = self.client.get("/", follow_redirects=False)
         self.assertEqual(response.status_code, 303)
         self.assertEqual(response.headers["location"], "/login")
+        dashboard = self.client.get("/dashboard", follow_redirects=False)
+        self.assertEqual(dashboard.status_code, 303)
+        self.assertEqual(dashboard.headers["location"], "/login")
 
         setup = self.client.post("/api/auth/setup", json={
             "username": "stationadmin",
@@ -40,7 +43,10 @@ class AuthenticationTests(unittest.TestCase):
 
         protected = self.client.get("/api/settings")
         self.assertEqual(protected.status_code, 200)
-        self.assertEqual(self.client.get("/").status_code, 200)
+        root_redirect = self.client.get("/", follow_redirects=False)
+        self.assertEqual(root_redirect.status_code, 303)
+        self.assertEqual(root_redirect.headers["location"], "/dashboard")
+        self.assertEqual(self.client.get("/dashboard").status_code, 200)
 
         logout = self.client.post("/api/auth/logout")
         self.assertEqual(logout.status_code, 200)
