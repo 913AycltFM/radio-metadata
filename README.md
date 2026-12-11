@@ -20,7 +20,7 @@ Playout and automation systems can provide metadata to either workflow. FM encod
 ## Current capabilities
 
 - FastAPI dashboard and JSON API.
-- 30 implemented input connector types, with connector-specific setup and parsing documented below; configurations are stored persistently in SQLite.
+- 31 implemented input connector types, with connector-specific setup and parsing documented below; configurations are stored persistently in SQLite.
 - Dedicated PlayoutONE Pro MetaRadio TCP/XML push listener with configurable port and XML field mapping; see [PlayoutONE Pro integration](docs/PLAYOUTONE_PRO.md).
 - Background polling, current now-playing metadata, DJ status, listener count, and next track.
 - Automatic SQLite song-history capture when an observed track changes.
@@ -86,7 +86,7 @@ HTTPS requires a public DNS domain name; do not enter a bare IP address. If HTTP
 
 ## Input connectors
 
-Radio Metadata currently includes **30 input connector types**:
+Radio Metadata currently includes **31 input connector types**:
 
 1. **AzuraCast** — API polling.
 2. **Generic HTTP/HTTPS** — configurable JSON/XML requests, authentication, headers, and field mapping.
@@ -100,7 +100,8 @@ Radio Metadata currently includes **30 input connector types**:
 10. **RadioBOSS** — authenticated HTTP metadata notifications.
 11. **Myriad OCP** — Billboard XML file.
 12. **NextKast OnAir** — HTTP metadata receiver.
-13. **NPR Composer 2** — legacy widget API.
+30. **MegaSeg** — authenticated HTTP GET/POST and JSON-over-TCP metadata input (MegaSeg 6.3+).
+14. **NPR Composer 2** — legacy widget API.
 14. **NPR PRSS MetaPub** — National RadioDNS Program Information XML feed.
 15. **OmniPlayer** — configurable Now Playing XML file.
 16. **OpenWeather** — current weather API.
@@ -125,6 +126,7 @@ Dedicated setup guides:
 
 - [ACRCloud](docs/ACRCLOUD.md)
 - [NPR Composer 2](docs/NPR_COMPOSER_2.md)
+- [MegaSeg](docs/MEGASEG.md) — authenticated HTTP and JSON-over-TCP input.
 - [NPR PRSS MetaPub](docs/NPR_PRSS_METAPUB.md)
 - [OmniPlayer](docs/OMNIPLAYER.md)
 - [OpenWeather](docs/OPENWEATHER.md)
@@ -148,7 +150,7 @@ Dedicated setup guides:
 
 Generic HTTP, file, TCP, RSS/Atom, and Icecast inputs are configured directly in the dashboard.
 
-**Radio.Cloud compatibility research:** MetaRadio lists Radio.Cloud as an input, but the publicly accessible vendor material located so far does not document a supported metadata export format, endpoint, authentication method, or push protocol for a third-party receiver. Radio.Cloud is therefore still a compatibility target, not one of the 29 implemented connectors. We will add a dedicated connector only after the vendor interface or a real sample feed is available; we will not guess at a private API.
+**Radio.Cloud compatibility research:** MetaRadio lists Radio.Cloud as an input, but the publicly accessible vendor material located so far does not document a supported metadata export format, endpoint, authentication method, or push protocol for a third-party receiver. Radio.Cloud is therefore still a compatibility target, not one of the 30 implemented connectors. We will add a dedicated connector only after the vendor interface or a real sample feed is available; we will not guess at a private API.
 
 **Xdevel X-Automation research:** Xdevel documents an Xautomation-to-Xuploader IP/port connection that sends Artist - Title metadata, but does not publish the TCP framing or raw payload format. The integration is therefore in development and is not included in the 30 implemented input connectors until a representative capture or vendor specification is available. See [Xdevel X-Automation research](docs/XDEVEL_XAUTOMATION.md).
 
