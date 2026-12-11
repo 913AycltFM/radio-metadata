@@ -136,6 +136,28 @@ class OtsAVPlayLogInputTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(result["online"])
         self.assertIn("empty", result["error"])
 
+    async def test_rejects_invalid_csv_field_mapping_shapes(self):
+        invalid_mappings = [
+            ([], "JSON object"),
+            ({"title": "Title"}, "Artist"),
+            ({"artist": "Artist"}, "Title"),
+            ({"artist": [], "title": "Title"}, "non-empty text"),
+            ({"artist": "Artist", "title": "Title", "unknown": "Other"}, "unsupported"),
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "playlog.csv"
+            path.write_text("Artist,Title\\nTest Artist,Test Song\\n", encoding="utf-8")
+            for mapping, expected_error in invalid_mappings:
+                with self.subTest(mapping=mapping):
+                    source = self.source({
+                        "otsav_path": str(path), "otsav_format": "csv",
+                        "otsav_csv_has_header": True, "otsav_csv_delimiter": ",",
+                        "otsav_csv_mapping": mapping,
+                    })
+                    result = await main.read_station(None, source, record_history=False)
+                    self.assertFalse(result["online"])
+                    self.assertIn(expected_error, result["error"])
+
     async def test_invalid_txt_pattern_must_capture_artist_and_title(self):
         with self.assertRaises(Exception):
             main.InputCreate(
