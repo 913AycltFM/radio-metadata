@@ -2665,7 +2665,10 @@ async def read_openweather_input(client: httpx.AsyncClient, source: dict[str, An
         symbol = "°F" if units == "imperial" else "°C" if units == "metric" else " K"
         title = f"{condition[:1].upper() + condition[1:]} · {temperature:g}{symbol}"
         place = str(payload.get("name") or location)
-        country = str((payload.get("sys") or {}).get("country") or "")
+        system_data = payload.get("sys") or {}
+        if not isinstance(system_data, dict):
+            raise ValueError("OpenWeather returned an invalid system/location object.")
+        country = str(system_data.get("country") or "")
         place_label = f"{place}, {country}" if country else place
         humidity = main_data.get("humidity")
         wind = payload.get("wind") or {}
