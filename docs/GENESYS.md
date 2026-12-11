@@ -64,3 +64,21 @@ Useful references:
 - [CartChunk format overview](https://www.charliedavy.co.uk/help/MyLibrary/scr/Tag_Types.htm) — identifies CartChunk as a metadata format used by several playout systems.
 
 **Decision unchanged:** native connector implementation remains blocked pending Genesys-specific outbound now-playing documentation or a real station capture.
+
+
+## Connector implementation review — 2026-12-11
+
+The current MetaRadio support catalogue continues to list Genesys as a supported input, but its public support page does not provide a Genesys setup procedure, transport selection, or sample payload. This confirms the compatibility target, not an implementable protocol.
+
+A review of the legacy Arctic Palm capture guide adds only generic transport context: its system can capture metadata over IP, serial, or from a file, and its compatibility table includes Genesys. It does not identify which of those transports Genesys uses or describe a Genesys-specific record. The generic choices must not be converted into assumed Genesys settings.
+
+Genesys Cloud Audio Connector documentation was also checked and explicitly describes bidirectional voice-interaction streaming for contact-center voice bots. It is unrelated to the Genesys radio playout product and is not a valid input protocol for Radio Metadata.
+
+**Implementation decision:** the existing configurable Genesys vendor profile remains the safe supported path for a station that already has a documented file, HTTP, or TCP export. No separate native listener or parser is being added until the actual Genesys radio automation version and its outbound now-playing format are known. This avoids presenting a made-up connector as working support.
+
+Additional evidence reviewed:
+- [MetaRadio support catalogue](https://www.mediarealm.com.au/metaradio/support/) — Genesys appears in the supported list, without a public Genesys-specific setup guide.
+- [Arctic Palm capture guide](https://arcticpalmapps.com/csl-capturing-automation-satellite-metadata/) — explains generic IP, serial, and file capture; its Genesys entry has no protocol or payload definition.
+- [Genesys Cloud Audio Connector](https://help.genesys.cloud/articles/audio-connector-overview/) — contact-center voice-bot audio integration, not radio playout metadata.
+
+**Next implementation requirement:** obtain the Genesys radio automation product/version and one sample of its actual live output (file contents or captured network/serial message), plus the configured transport details. With that evidence, the native connector can be implemented and fixture-tested against real data.
