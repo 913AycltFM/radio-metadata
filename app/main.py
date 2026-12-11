@@ -27,7 +27,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, HttpUrl, field_validator, model_validator
 from urllib.parse import parse_qs, urlsplit
 
-from app.outputs import DEFAULT_TEMPLATE, check_streaming_server, deliver_output
+from app.outputs import DEFAULT_TEMPLATE, check_streaming_server, check_npr_cadence, deliver_output
 from app.metadata.merge import merge_metadata, MERGE_FIELDS
 from app.metadata.rules import apply_data_rules, RULE_FIELDS, RULE_ACTIONS
 from app.version import __version__
@@ -5520,8 +5520,12 @@ async def check_output_connection(output_id: str) -> dict[str, Any]:
     destination = get_output(output_id)
     if not destination:
         raise HTTPException(status_code=404, detail="Output not found")
+    if destination.get("transport") == "nprcadence":
+        async with httpx.AsyncClient(timeout=httpx.Timeout(10.0, connect=5.0), follow_redirects=False) as client:
+            result = await check_npr_cadence(destination, client)
+        return {"output_id": output_id, **result}
     if destination.get("transport") not in {"icecast", "shoutcast"}:
-        raise HTTPException(status_code=400, detail="Connection checks are available only for Icecast and SHOUTcast outputs.")
+        raise HTTPException(status_code=400, detail="Connection checks are available only for Icecast, SHOUTcast, and NPR Cadence outputs.")
     result = await check_streaming_server(destination)
     return {"output_id": output_id, **result}
 
