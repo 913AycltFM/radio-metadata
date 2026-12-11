@@ -10,6 +10,20 @@ from app import main
 
 
 class OtsAVPlayLogInputTests(unittest.IsolatedAsyncioTestCase):
+    async def test_invalid_json_configuration_returns_offline_error(self):
+        source = json.loads('{"id":"otsav-main","name":"OtsAV Main","input_type":"otsav","station_id":"main_fm","base_url":"/tmp/unused"}')
+        source["input_config"] = "{invalid"
+        result = await main.read_otsav_input(source, record_history=False)
+        self.assertFalse(result["online"])
+        self.assertIn("invalid JSON", result["error"])
+
+    async def test_non_object_configuration_returns_clear_error(self):
+        source = json.loads('{"id":"otsav-main","name":"OtsAV Main","input_type":"otsav","station_id":"main_fm","base_url":"/tmp/unused"}')
+        source["input_config"] = "[]"
+        result = await main.read_otsav_input(source, record_history=False)
+        self.assertFalse(result["online"])
+        self.assertIn("JSON object", result["error"])
+
     def source(self, config):
         return {
             "id": "otsav-main", "name": "OtsAV Main", "input_type": "otsav",
