@@ -1,0 +1,131 @@
+import json
+import unittest
+from unittest.mock import AsyncMock, patch
+
+from app import main
+
+
+class XdevelInputTests(unittest.IsolatedAsyncioTestCase):
+    def source(self, framing="newline"):
+        return {
+            "id": "xdevel-main",
+            "name": "Xdevel Main",
+            "input_type": "xdevel",
+            "station_id": "main_fm",
+            "enabled": True,
+            "input_config": json.dumps({
+                "xdevel_separator": " - ",
+                "xdevel_framing": framing,
+                "xdevel_port": 3603,
+            }),
+        }
+
+    def test_configuration_requires_station_id(self):
+        with self.assertRaises(Exception):
+            main.InputCreate(name="Xdevel", input_type="xdevel")
+
+    def test_configuration_rejects_separator_with_line_break(self):
+        with self.assertRaises(Exception):
+            main.InputCreate(
+                name="Xdevel", input_type="xdevel", station_id="main_fm",
+                xdevel_separator="\n",
+            )
+
+    def test_input_payload_persists_tcp_settings(self):
+        item = main.InputCreate(
+            name="Xdevel", input_type="xdevel", station_id="main_fm",
+            xdevel_port=3610, xdevel_separator=" - ", xdevel_framing="null",
+        )
+        payload = main.input_payload(item)
+        self.assertEqual(payload["base_url"], "tcp://0.0.0.0:3610")
+        config = json.loads(payload["input_config"])
+        self.assertEqual(config["xdevel_port"], 3610)
+        self.assertEqual(config["xdevel_framing"], "null")
+
+    def test_parses_artist_title_and_preserves_title_hyphens(self):
+        parsed = main.parse_xdevel_line("Artist Name - Song - Remastered")
+        self.assertEqual(parsed, {"artist": "Artist Name", "title": "Song - Remastered"})
+
+    def test_parses_utf8_bom_and_crlf_wrapping(self):
+        parsed = main.parse_xdevel_line(b"\xef\xbb\xbfArtist - T\xc3\xa9st\r\n")
+        self.assertEqual(parsed["artist"], "Artist")
+        self.assertEqual(parsed["title"], "T\u00e9st")
+
+    def test_rejects_missing_artist_title_or_separator(self):
+        for value in ("", "Artist only", " - Title", "Artist - "):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                main.parse_xdevel_line(value)
+
+    async def test_records_metadata_and_dispatches(self):
+        main.latest_stations.clear()
+        with patch("app.main.record_now_playing", return_value=True) as record, \
+             patch("app.main.dispatch_metadata", new_callable=AsyncMock) as dispatch:
+            accepted = await main.process_xdevel_record(self.source(), b"Artist - Song")
+        self.assertTrue(accepted)
+        metadata = record.call_args.args[0]
+        self.assertEqual(metadata["input_type"], "xdevel")
+        self.assertEqual(metadata["station_id"], "main_fm")
+        self.assertEqual(metadata["artist"], "Artist")
+        self.assertEqual(metadata["title"], "Song")
+        dispatch.assert_awaited_once()
+
+    async def test_tcp_handler_reads_newline_delimited_records(self):
+        import asyncio
+
+        class FakeWriter:
+            def __init__(self):
+                self.closed = False
+
+            def close(self):
+                self.closed = True
+
+            async def wait_closed(self):
+                return None
+
+        reader = asyncio.StreamReader()
+        reader.feed_data(b"Artist One - Song One\\nArtist Two - Song Two\\n")
+        reader.feed_eof()
+        writer = FakeWriter()
+        with patch("app.main.process_xdevel_record", new_callable=AsyncMock) as process:
+            await main.handle_xdevel_client(reader, writer, self.source())
+        self.assertEqual(process.await_count, 2)
+        self.assertEqual(process.await_args_list[0].args[1], b"Artist One - Song One")
+        self.assertTrue(writer.closed)
+
+    async def test_tcp_handler_reads_nul_delimited_records(self):
+        import asyncio
+
+        class FakeWriter:
+            def close(self):
+                pass
+
+            async def wait_closed(self):
+                return None
+
+        reader = asyncio.StreamReader()
+        reader.feed_data(b"Artist - First\x00Artist - Second\x00")
+        reader.feed_eof()
+        with patch("app.main.process_xdevel_record", new_callable=AsyncMock) as process:
+            await main.handle_xdevel_client(reader, FakeWriter(), self.source("null"))
+        self.assertEqual(process.await_count, 2)
+
+    async def test_tcp_handler_flushes_connection_close_record(self):
+        import asyncio
+
+        class FakeWriter:
+            def close(self):
+                pass
+
+            async def wait_closed(self):
+                return None
+
+        reader = asyncio.StreamReader()
+        reader.feed_data(b"Artist - Song")
+        reader.feed_eof()
+        with patch("app.main.process_xdevel_record", new_callable=AsyncMock) as process:
+            await main.handle_xdevel_client(reader, FakeWriter(), self.source("connection_close"))
+        process.assert_awaited_once_with(self.source("connection_close"), b"Artist - Song")
+
+
+if __name__ == "__main__":
+    unittest.main()
