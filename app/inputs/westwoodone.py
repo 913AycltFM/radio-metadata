@@ -63,10 +63,22 @@ def parse_westwoodone_datagram(
             row = next(csv.reader(io.StringIO(text), delimiter=delimiter, strict=True))
         except (csv.Error, StopIteration) as exc:
             raise ValueError("WestwoodOne delimited datagram is not valid CSV text.") from exc
-        columns = mapping or {"title": 0, "artist": 1, "duration": 2}
+        columns = mapping if mapping is not None else {"title": 0, "artist": 1, "duration": 2}
+        if not isinstance(columns, dict):
+            raise ValueError("WestwoodOne column mapping must be a JSON object.")
+        if set(columns) - {"title", "artist", "duration"}:
+            raise ValueError("WestwoodOne column mapping contains an unsupported field.")
+        for required_field in ("title", "artist"):
+            index = columns.get(required_field)
+            if isinstance(index, bool) or not isinstance(index, int) or not 0 <= index <= 65535:
+                raise ValueError(f"WestwoodOne {required_field} column must be a zero-based non-negative integer.")
+        if "duration" in columns:
+            index = columns["duration"]
+            if isinstance(index, bool) or not isinstance(index, int) or not 0 <= index <= 65535:
+                raise ValueError("WestwoodOne duration column must be a zero-based non-negative integer.")
         def field(name: str) -> str:
             index = columns.get(name)
-            return str(row[index]).strip() if isinstance(index, int) and 0 <= index < len(row) else ""
+            return str(row[index]).strip() if isinstance(index, int) and not isinstance(index, bool) and index < len(row) else ""
         title, artist, duration = field("title"), field("artist"), _duration_seconds(field("duration"))
     else:
         raise ValueError("Choose Auto, DPS= text, or delimited text for WestwoodOne format.")
