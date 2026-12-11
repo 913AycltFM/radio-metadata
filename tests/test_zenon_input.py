@@ -89,6 +89,23 @@ class ZenonInputTests(unittest.IsolatedAsyncioTestCase):
                 await main.receive_zenon_metadata("zenon-main", self.request(b"<Playlist>", token=self.token))
         self.assertEqual(error.exception.status_code, 422)
 
+    async def test_rejects_xml_entity_declarations(self):
+        payload = b'<!DOCTYPE Playlist [<!ENTITY track "Injected">]><Playlist><Current><Title>&track;</Title></Current></Playlist>'
+        with patch("app.main.get_zenon_input", return_value=self.source()):
+            with self.assertRaises(main.HTTPException) as error:
+                await main.receive_zenon_metadata("zenon-main", self.request(payload, token=self.token))
+        self.assertEqual(error.exception.status_code, 422)
+
+    async def test_rejects_corrupt_stored_configuration(self):
+        source = self.source(input_config="{not-json")
+        with patch("app.main.get_zenon_input", return_value=source):
+            with self.assertRaises(main.HTTPException) as error:
+                await main.receive_zenon_metadata(
+                    "zenon-main",
+                    self.request(b"<Playlist><Current><Title>Track</Title></Current></Playlist>", token=self.token),
+                )
+        self.assertEqual(error.exception.status_code, 422)
+
     async def test_rejects_missing_title_mapping(self):
         source = self.source(input_config=json.dumps({
             "zenon_item_path": ".//Current",
