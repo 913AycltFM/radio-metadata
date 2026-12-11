@@ -151,7 +151,7 @@ class LetsEncryptRequest(BaseModel):
 
 class InputCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "acrcloud", "icecast", "radiodj", "radioboss", "mairlist", "megaseg", "myriadocp", "nextkast", "nprcomposer", "nprmetapub", "omniplayer", "openweather", "otsav", "playitlive", "playoutone", "playoutone_standard", "proppfrexx", "rcszetta", "rivendell", "sambroadcaster"] = "azuracast"
+    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "acrcloud", "icecast", "radiodj", "radioboss", "mairlist", "megaseg", "myriadocp", "nextkast", "nprcomposer", "nprmetapub", "omniplayer", "openweather", "otsav", "playitlive", "playoutone", "playoutone_standard", "proppfrexx", "rcszetta", "rivendell", "sambroadcaster", "scottstudio"] = "azuracast"
     base_url: HttpUrl | None = None
     request_method: Literal["GET", "POST"] = "GET"
     response_format: Literal["json", "xml"] = "json"
@@ -164,6 +164,7 @@ class InputCreate(BaseModel):
     tcp_port: int | None = Field(default=None, ge=1, le=65535)
     file_path: str = Field(default="", max_length=2048)
     sambroadcaster_path: str = Field(default="", max_length=2048)
+    scottstudio_port: int = Field(default=5005, ge=1024, le=65535)
     file_format: Literal["json", "xml"] = "json"
     field_mapping: dict[str, str] = Field(default_factory=lambda: {"artist":"artist","title":"title","album":"album","art":"artwork_url"})
     acrcloud_host: str = Field(default="", max_length=253)
@@ -292,6 +293,9 @@ class InputCreate(BaseModel):
                 raise ValueError("Rivendell requires a valid host name or IP address.")
             if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", self.station_id.strip()):
                 raise ValueError("Rivendell requires a destination station ID.")
+        elif self.input_type == "scottstudio":
+            if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", self.station_id.strip()):
+                raise ValueError("Scott Studio SS32 requires a destination station ID.")
         elif self.input_type == "playoutone_standard":
             if not self.playoutone_standard_path.strip() or not Path(self.playoutone_standard_path).is_absolute():
                 raise ValueError("PlayoutONE Standard requires an absolute path to the Monitor Text File output.")
@@ -784,11 +788,11 @@ def input_payload(
         "id": safe_id,
         "name": item.name.strip(),
         "input_type": item.input_type,
-        "base_url": (f"tcp://{item.tcp_host.strip()}:{item.tcp_port}" if item.input_type == "tcp" else item.sambroadcaster_path.strip() if item.input_type == "sambroadcaster" else item.file_path.strip() if item.input_type in {"file", "stationplaylist", "radiodj", "myriadocp", "omniplayer"} else item.playitlive_path.strip() if item.input_type == "playitlive" else item.playoutone_standard_path.strip() if item.input_type == "playoutone_standard" else item.proppfrexx_path.strip() if item.input_type == "proppfrexx" else f"tcp://0.0.0.0:{item.playoutone_port}" if item.input_type == "playoutone" else f"tcp://{item.rivendell_host.strip()}:{item.rivendell_port}" if item.input_type == "rivendell" else f"tcp://0.0.0.0:{item.rcszetta_port}" if item.input_type == "rcszetta" else item.otsav_path.strip() if item.input_type == "otsav" else str(item.audio_url).rstrip("/") if item.input_type == "acrcloud" and item.audio_url else str(item.base_url).rstrip("/") if item.base_url else "https://contentdepot.prss.org" if item.input_type == "nprmetapub" else "https://api.openweathermap.org/data/2.5/weather" if item.input_type == "openweather" else ""),
+        "base_url": (f"tcp://0.0.0.0:{item.scottstudio_port}" if item.input_type == "scottstudio" else f"tcp://{item.tcp_host.strip()}:{item.tcp_port}" if item.input_type == "tcp" else item.sambroadcaster_path.strip() if item.input_type == "sambroadcaster" else item.file_path.strip() if item.input_type in {"file", "stationplaylist", "radiodj", "myriadocp", "omniplayer"} else item.playitlive_path.strip() if item.input_type == "playitlive" else item.playoutone_standard_path.strip() if item.input_type == "playoutone_standard" else item.proppfrexx_path.strip() if item.input_type == "proppfrexx" else f"tcp://0.0.0.0:{item.playoutone_port}" if item.input_type == "playoutone" else f"tcp://{item.rivendell_host.strip()}:{item.rivendell_port}" if item.input_type == "rivendell" else f"tcp://0.0.0.0:{item.rcszetta_port}" if item.input_type == "rcszetta" else item.otsav_path.strip() if item.input_type == "otsav" else str(item.audio_url).rstrip("/") if item.input_type == "acrcloud" and item.audio_url else str(item.base_url).rstrip("/") if item.base_url else "https://contentdepot.prss.org" if item.input_type == "nprmetapub" else "https://api.openweathermap.org/data/2.5/weather" if item.input_type == "openweather" else ""),
         "station_shortcode": item.station_shortcode.strip(),
         "station_id": item.station_id.strip(),
         "webhook_secret_hash": webhook_secret_hash,
-        "input_config": json.dumps({"request_method":item.request_method,"response_format":item.response_format,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"icecast_mountpoint":item.icecast_mountpoint.strip(),"radiodj_separator":item.radiodj_separator,"playitlive_path":item.playitlive_path.strip(),"playitlive_separator":item.playitlive_separator,"playoutone_standard_path":item.playoutone_standard_path.strip(),"playoutone_standard_separator":item.playoutone_standard_separator,"proppfrexx_path":item.proppfrexx_path.strip(),"proppfrexx_separator":item.proppfrexx_separator,"file_path":item.file_path,"sambroadcaster_path":item.sambroadcaster_path.strip(),"file_format":("xml" if item.input_type in {"stationplaylist", "myriadocp", "omniplayer"} else item.file_format),"field_mapping":item.field_mapping,"acrcloud_host":item.acrcloud_host.strip(),"acrcloud_access_key":item.acrcloud_access_key.strip(),"acrcloud_access_secret":item.acrcloud_access_secret,"acrcloud_sample_seconds":item.acrcloud_sample_seconds,"metapub_service_id":item.metapub_service_id.strip(),"metapub_api_key":item.metapub_api_key.strip(),"metapub_timezone":item.metapub_timezone.strip(),"weather_api_key":item.weather_api_key.strip(),"weather_location":item.weather_location.strip(),"weather_latitude":item.weather_latitude,"weather_longitude":item.weather_longitude,"weather_units":item.weather_units,"weather_language":item.weather_language.strip(),"otsav_path":item.otsav_path.strip(),"otsav_format":item.otsav_format,"otsav_csv_has_header":item.otsav_csv_has_header,"otsav_csv_delimiter":item.otsav_csv_delimiter,"otsav_csv_mapping":item.otsav_csv_mapping,"otsav_text_pattern":item.otsav_text_pattern.strip(),"otsav_timezone":item.otsav_timezone.strip(),"playoutone_port":item.playoutone_port,"playoutone_mapping":item.playoutone_mapping,"rcszetta_port":item.rcszetta_port,"rivendell_host":item.rivendell_host.strip(),"rivendell_port":item.rivendell_port,"rivendell_extended":item.rivendell_extended}),
+        "input_config": json.dumps({"request_method":item.request_method,"response_format":item.response_format,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"icecast_mountpoint":item.icecast_mountpoint.strip(),"radiodj_separator":item.radiodj_separator,"playitlive_path":item.playitlive_path.strip(),"playitlive_separator":item.playitlive_separator,"playoutone_standard_path":item.playoutone_standard_path.strip(),"playoutone_standard_separator":item.playoutone_standard_separator,"proppfrexx_path":item.proppfrexx_path.strip(),"proppfrexx_separator":item.proppfrexx_separator,"file_path":item.file_path,"sambroadcaster_path":item.sambroadcaster_path.strip(),"file_format":("xml" if item.input_type in {"stationplaylist", "myriadocp", "omniplayer"} else item.file_format),"field_mapping":item.field_mapping,"acrcloud_host":item.acrcloud_host.strip(),"acrcloud_access_key":item.acrcloud_access_key.strip(),"acrcloud_access_secret":item.acrcloud_access_secret,"acrcloud_sample_seconds":item.acrcloud_sample_seconds,"metapub_service_id":item.metapub_service_id.strip(),"metapub_api_key":item.metapub_api_key.strip(),"metapub_timezone":item.metapub_timezone.strip(),"weather_api_key":item.weather_api_key.strip(),"weather_location":item.weather_location.strip(),"weather_latitude":item.weather_latitude,"weather_longitude":item.weather_longitude,"weather_units":item.weather_units,"weather_language":item.weather_language.strip(),"otsav_path":item.otsav_path.strip(),"otsav_format":item.otsav_format,"otsav_csv_has_header":item.otsav_csv_has_header,"otsav_csv_delimiter":item.otsav_csv_delimiter,"otsav_csv_mapping":item.otsav_csv_mapping,"otsav_text_pattern":item.otsav_text_pattern.strip(),"otsav_timezone":item.otsav_timezone.strip(),"playoutone_port":item.playoutone_port,"playoutone_mapping":item.playoutone_mapping,"rcszetta_port":item.rcszetta_port,"rivendell_host":item.rivendell_host.strip(),"rivendell_port":item.rivendell_port,"rivendell_extended":item.rivendell_extended,"scottstudio_port":item.scottstudio_port}),
         "enabled": item.enabled,
         "poll_interval_seconds": item.poll_interval_seconds,
     }
@@ -1851,6 +1855,8 @@ async def read_station(client: httpx.AsyncClient, source: dict[str, Any], *, rec
         return {"id": source["id"], "name": source["name"], "input_type": "rcszetta", "online": False, "error": "RCS Zetta is a TCP push input. Send a Zetta Lite Now Playing Export message to verify it."}
     if source.get("input_type") == "rivendell":
         return {"id": source["id"], "name": source["name"], "input_type": "rivendell", "online": False, "error": "Rivendell PAD is a persistent TCP feed. It reconnects automatically and reports online after receiving a valid padUpdate."}
+    if source.get("input_type") == "scottstudio":
+        return {"id": source["id"], "name": source["name"], "input_type": "scottstudio", "online": False, "error": "Scott Studio SS32 is a TCP push input. Configure SS32 Now Playing with Host Mode Off and IP routing Format E to this server and port."}
     if source.get("input_type") == "openweather":
         return await read_openweather_input(client, source, record_history=record_history)
     if source.get("input_type") == "nprmetapub":
@@ -1983,6 +1989,8 @@ playoutone_servers: dict[str, asyncio.AbstractServer] = {}
 playoutone_server_configs: dict[str, str] = {}
 rcszetta_servers: dict[str, asyncio.AbstractServer] = {}
 rcszetta_server_configs: dict[str, str] = {}
+scottstudio_servers: dict[str, asyncio.AbstractServer] = {}
+scottstudio_server_configs: dict[str, str] = {}
 
 def _playoutone_duration(value: Any) -> int | None:
     raw = str(value or "").strip()
@@ -2193,6 +2201,142 @@ async def rcszetta_listener_loop() -> None:
         await asyncio.sleep(5)
 
 
+
+
+
+def _scottstudio_duration(value: Any) -> int | None:
+    raw = str(value or "").strip()
+    if not raw:
+        return None
+    if re.fullmatch(r"\\d{1,2}:\\d{2}", raw):
+        minutes, seconds = (int(part) for part in raw.split(":"))
+        total = minutes * 60 + seconds
+        return total if seconds < 60 and total <= 86400 else None
+    return _playoutone_duration(raw)
+
+
+async def process_scottstudio_xml(source: dict[str, Any], document: bytes | str) -> bool:
+    """Map one documented Scott Studio SS32 NowPlaying XML document."""
+    root = ET.fromstring(document)
+    if root.tag.rsplit("}", 1)[-1].lower() != "nowplaying":
+        raise ValueError('Scott Studio XML root must be "NowPlaying".')
+    events = [node for node in root.iter() if node.tag.rsplit("}", 1)[-1] == "SS32Event"]
+    if not events:
+        raise ValueError("Scott Studio NowPlaying XML contains no SS32Event.")
+    valid_events = [node for node in events if (node.get("valid") or "true").lower() == "true"]
+    candidates = valid_events or events
+    current = next((node for node in candidates if node.get("pos") == "0"), candidates[0])
+    def field(name: str) -> str:
+        node = next((child for child in current if child.tag.rsplit("}", 1)[-1].lower() == name.lower()), None)
+        return (node.text or "").strip() if node is not None else ""
+    title = field("Title")
+    if not title:
+        raise ValueError("Scott Studio current SS32Event title is empty.")
+    station_id = str(source.get("station_id") or source["id"])
+    received_at = datetime.now(timezone.utc).isoformat()
+    metadata = {
+        "id": source["id"], "name": source["name"], "shortcode": station_id,
+        "station_id": station_id, "input_type": "scottstudio", "online": True,
+        "artist": field("Artist"), "title": title, "album": "",
+        "duration": _scottstudio_duration(field("Len")),
+        "asset_type": field("Type") or "Music", "dj": "", "next_title": "",
+        "category_id": field("CatId"), "cart_id": field("CutId"),
+        "intro": field("Intro"), "trivia": field("Trivia"),
+        "seconds_remaining": field("SecondsRemaining"), "received_at": received_at,
+    }
+    metadata["metadata_changed"] = record_now_playing(metadata, received_at)
+    latest_stations[:] = [item for item in latest_stations if item.get("id") != source["id"]]
+    latest_stations.append(metadata)
+    if metadata["metadata_changed"]:
+        await dispatch_metadata(metadata)
+    return True
+
+
+async def handle_scottstudio_client(reader: asyncio.StreamReader, writer: asyncio.StreamWriter, source: dict[str, Any]) -> None:
+    """Receive bounded, potentially repeated SS32 NowPlaying XML messages on TCP."""
+    buffer = bytearray()
+    marker = b"</NowPlaying>"
+    try:
+        while True:
+            try:
+                chunk = await asyncio.wait_for(reader.read(4096), timeout=90.0)
+            except asyncio.TimeoutError:
+                if not buffer:
+                    break
+                raise ValueError("Scott Studio XML message timed out before its closing NowPlaying element.")
+            if not chunk:
+                break
+            buffer.extend(chunk)
+            if len(buffer) > 262144:
+                raise ValueError("Scott Studio TCP buffer exceeded 256 KiB.")
+            while True:
+                end = bytes(buffer).lower().find(marker.lower())
+                if end < 0:
+                    if len(buffer) > 65536:
+                        raise ValueError("Scott Studio XML document exceeds 64 KiB.")
+                    break
+                end += len(marker)
+                document = bytes(buffer[:end])
+                del buffer[:end]
+                if len(document) > 65536:
+                    raise ValueError("Scott Studio XML document exceeds 64 KiB.")
+                await process_scottstudio_xml(source, document)
+    except asyncio.CancelledError:
+        raise
+    except (OSError, UnicodeDecodeError, ValueError, TypeError, ET.ParseError) as exc:
+        logger.warning("Scott Studio SS32 input %s rejected a TCP message: %s", source.get("id"), exc)
+    finally:
+        writer.close()
+        with suppress(Exception):
+            await writer.wait_closed()
+
+
+async def scottstudio_listener_loop() -> None:
+    """Keep one TCP listener active for each enabled Scott Studio SS32 input."""
+    while True:
+        try:
+            configured = [item for item in list_inputs() if item.get("input_type") == "scottstudio" and item.get("enabled")]
+            desired = {str(item["id"]): item for item in configured}
+            for input_id, server in list(scottstudio_servers.items()):
+                source = desired.get(input_id)
+                config = json.loads(source.get("input_config") or "{}") if source else {}
+                port = int(config.get("scottstudio_port") or 5005) if source else None
+                signature = json.dumps(source.get("input_config") or "{}", sort_keys=True) if source else ""
+                if not source or scottstudio_server_configs.get(input_id) != signature or (server.sockets and server.sockets[0].getsockname()[1] != port):
+                    server.close()
+                    await server.wait_closed()
+                    scottstudio_servers.pop(input_id, None)
+                    scottstudio_server_configs.pop(input_id, None)
+            occupied = {
+                sock.getsockname()[1]
+                for server in [*playoutone_servers.values(), *rcszetta_servers.values(), *scottstudio_servers.values()]
+                for sock in (server.sockets or [])
+            }
+            for input_id, source in desired.items():
+                if input_id in scottstudio_servers:
+                    continue
+                config = json.loads(source.get("input_config") or "{}")
+                port = int(config.get("scottstudio_port") or 5005)
+                if port in occupied:
+                    logger.error("Scott Studio SS32 input %s cannot bind TCP port %s because it is already in use by another configured input.", input_id, port)
+                    continue
+                try:
+                    server = await asyncio.start_server(
+                        lambda reader, writer, current=source: handle_scottstudio_client(reader, writer, current),
+                        host=os.getenv("RADIO_METADATA_BIND_HOST", "0.0.0.0"),
+                        port=port, limit=65536,
+                    )
+                    scottstudio_servers[input_id] = server
+                    scottstudio_server_configs[input_id] = json.dumps(source.get("input_config") or "{}", sort_keys=True)
+                    occupied.add(port)
+                    logger.info("Scott Studio SS32 input %s listening on TCP port %s.", input_id, port)
+                except OSError as exc:
+                    logger.error("Unable to start Scott Studio SS32 input %s on TCP port %s: %s", input_id, port, exc)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("Scott Studio SS32 TCP listener manager failed")
+        await asyncio.sleep(5)
 
 
 def _rivendell_duration(value: Any) -> int | None:
@@ -2470,6 +2614,7 @@ async def lifespan(_: FastAPI):
     playoutone_task = asyncio.create_task(playoutone_listener_loop(), name="radio-metadata-playoutone-listeners")
     rcszetta_task = asyncio.create_task(rcszetta_listener_loop(), name="radio-metadata-rcszetta-listeners")
     rivendell_task = asyncio.create_task(rivendell_connection_manager(), name="radio-metadata-rivendell-pad")
+    scottstudio_task = asyncio.create_task(scottstudio_listener_loop(), name="radio-metadata-scottstudio-listeners")
     yield
     schedule_task.cancel()
     with suppress(asyncio.CancelledError):
@@ -2483,6 +2628,14 @@ async def lifespan(_: FastAPI):
     rcszetta_task.cancel()
     with suppress(asyncio.CancelledError):
         await rcszetta_task
+    scottstudio_task.cancel()
+    with suppress(asyncio.CancelledError):
+        await scottstudio_task
+    for server in list(scottstudio_servers.values()):
+        server.close()
+        await server.wait_closed()
+    scottstudio_servers.clear()
+    scottstudio_server_configs.clear()
     rivendell_task.cancel()
     with suppress(asyncio.CancelledError):
         await rivendell_task
