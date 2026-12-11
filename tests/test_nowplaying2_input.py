@@ -50,6 +50,17 @@ class NowPlaying2InputTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):
             InputCreate(name="NowPlaying2", input_type="nowplaying2", file_path="now-playing.json")
 
+    def test_nowplaying2_uses_documented_json_field_defaults(self):
+        item = InputCreate(
+            name="NowPlaying2",
+            input_type="nowplaying2",
+            file_path="/mnt/now-playing/now-playing.json",
+        )
+        payload = input_payload(item)
+        config = json.loads(payload["input_config"])
+        self.assertEqual(config["field_mapping"]["art"], "artworkUrl")
+        self.assertEqual(config["field_mapping"]["duration"], "duration")
+
     def test_nowplaying2_input_is_saved_as_json_file_connector(self):
         item = InputCreate(
             name="NowPlaying2",
