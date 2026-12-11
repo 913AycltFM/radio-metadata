@@ -4718,6 +4718,33 @@ async def _process_breakawaycd_message(source: dict[str, Any], payload: bytes) -
         logger.warning("BreakawayCD MQTT input %s rejected a message: %s", source.get("id"), exc)
 
 
+def _configured_breakawaycd_inputs() -> list[tuple[dict[str, Any], dict[str, Any]]]:
+    """Validate each BreakawayCD MQTT source independently before connecting."""
+    configured: list[tuple[dict[str, Any], dict[str, Any]]] = []
+    for item in list_inputs():
+        if item.get("input_type") != "breakawaycd" or not item.get("enabled"):
+            continue
+        input_id = item.get("id", "unknown")
+        try:
+            config = json.loads(item.get("input_config") or "{}")
+            if not isinstance(config, dict):
+                raise ValueError("configuration must be a JSON object")
+            host = str(config.get("mqtt_host") or "").strip()
+            topic = str(config.get("mqtt_topic") or "").strip()
+            if not host or not topic:
+                raise ValueError("mqtt_host and mqtt_topic are required")
+            port = int(config.get("mqtt_port") or 1883)
+            if not 1 <= port <= 65535:
+                raise ValueError("mqtt_port must be between 1 and 65535")
+            qos = int(config.get("mqtt_qos") or 0)
+            if qos not in {0, 1, 2}:
+                raise ValueError("mqtt_qos must be 0, 1, or 2")
+            configured.append((item, config))
+        except (json.JSONDecodeError, TypeError, ValueError) as exc:
+            logger.warning("BreakawayCD input %s has invalid MQTT configuration and was skipped: %s", input_id, exc)
+    return configured
+
+
 async def breakawaycd_mqtt_manager() -> None:
     """Maintain MQTT subscriptions for configured BreakawayCD inputs."""
     try:
@@ -4729,24 +4756,25 @@ async def breakawaycd_mqtt_manager() -> None:
     clients: dict[str, tuple[Any, str]] = {}
     while True:
         try:
-            configured = [{**item, **(get_input(item["id"]) or {})} for item in list_inputs() if item.get("input_type") == "breakawaycd" and item.get("enabled")]
-            desired = {str(item["id"]): item for item in configured}
+            configured = [
+                ({**item, **(get_input(item["id"]) or {})}, config)
+                for item, config in _configured_breakawaycd_inputs()
+            ]
+            desired = {str(item["id"]): (item, config) for item, config in configured}
             for input_id, (client, signature) in list(clients.items()):
-                source = desired.get(input_id)
+                entry = desired.get(input_id)
+                source = entry[0] if entry else None
                 current = str(source.get("input_config") or "") if source else ""
                 if not source or current != signature:
                     client.disconnect()
                     client.loop_stop()
                     clients.pop(input_id, None)
-            for input_id, source in desired.items():
+            for input_id, (source, config) in desired.items():
                 if input_id in clients:
                     continue
-                config = json.loads(source.get("input_config") or "{}")
                 host = str(config.get("mqtt_host") or "").strip()
                 port = int(config.get("mqtt_port") or 1883)
                 topic = str(config.get("mqtt_topic") or "").strip()
-                if not host or not topic:
-                    continue
                 loop = asyncio.get_running_loop()
                 client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"radio-metadata-{input_id}"[:64])
                 username = str(config.get("mqtt_username") or "")
