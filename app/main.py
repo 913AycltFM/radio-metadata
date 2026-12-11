@@ -1150,6 +1150,27 @@ def _read_json_path(data: Any, path: str) -> Any:
     return value
 
 
+def _validated_xml_field_mapping(
+    config: Any,
+    mapping_key: str,
+    vendor: str,
+    defaults: dict[str, str],
+) -> dict[str, str]:
+    """Validate vendor XML mapping configuration before iterating field paths."""
+    if not isinstance(config, dict):
+        raise ValueError(f"{vendor} input configuration must be a JSON object.")
+    mapping = config.get(mapping_key)
+    if mapping is None or mapping == {}:
+        return defaults
+    if not isinstance(mapping, dict):
+        raise ValueError(f"{vendor} field mapping must be a JSON object.")
+    if not isinstance(mapping.get("title"), str) or not mapping.get("title", "").strip():
+        raise ValueError(f"{vendor} title mapping must be a non-empty XML element path.")
+    if any(not isinstance(field, str) or not isinstance(path, str) or not path.strip() for field, path in mapping.items()):
+        raise ValueError(f"{vendor} field mapping names and paths must be non-empty strings.")
+    return mapping
+
+
 def _read_xml_path(root: ET.Element, path: str) -> str | None:
     """Read a simple, namespace-tolerant XML element path."""
     parts = [part for part in str(path).strip().strip("/").split("/") if part and part != "."]
@@ -3108,7 +3129,9 @@ async def handle_playoutone_client(reader: asyncio.StreamReader, writer: asyncio
         root = ET.fromstring(bytes(raw))
         config = json.loads(source.get("input_config") or "{}")
         mapping_key = "skylla_mapping" if input_type == "skylla" else "playoutone_mapping"
-        mapping = config.get(mapping_key) or {"artist":"artist","title":"title"}
+        mapping = _validated_xml_field_mapping(
+            config, mapping_key, vendor, {"artist": "artist", "title": "title"}
+        )
         values = {field: _read_xml_path(root, path) for field, path in mapping.items()}
         title = str(values.get("title") or "").strip()
         if not title:
@@ -3251,7 +3274,9 @@ async def handle_rcsnexgen_client(reader: asyncio.StreamReader, writer: asyncio.
             raise ValueError("RCS NexGen sent an empty metadata message.")
         root = ET.fromstring(bytes(raw))
         config = json.loads(source.get("input_config") or "{}")
-        mapping = config.get("rcsnexgen_mapping") or {"title":"Title","artist":"Artist"}
+        mapping = _validated_xml_field_mapping(
+            config, "rcsnexgen_mapping", "RCS NexGen", {"title": "Title", "artist": "Artist"}
+        )
         values = {field: _read_xml_path(root, path) for field, path in mapping.items()}
         title = str(values.get("title") or "").strip()
         if not title:
