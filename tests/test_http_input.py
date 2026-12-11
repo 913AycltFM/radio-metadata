@@ -1,26 +1,42 @@
 import json
 import unittest
-from unittest.mock import AsyncMock
 
 from app.main import read_http_input
 
 
 class FakeResponse:
     def __init__(self, payload, content=None):
-        self.payload = payload
         self.content = content if content is not None else json.dumps(payload).encode()
+        self.headers = {}
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, exc_type, exc, traceback):
+        return False
 
     def raise_for_status(self):
         return None
 
-    def json(self):
-        return self.payload
+    async def aiter_bytes(self):
+        for offset in range(0, len(self.content), 4096):
+            yield self.content[offset:offset + 4096]
+
+
+class FakeClient:
+    def __init__(self, response):
+        self.response = response
+        self.calls = []
+
+    def stream(self, method, url, **kwargs):
+        self.calls.append((method, url, kwargs))
+        return self.response
 
 
 class HttpInputTests(unittest.IsolatedAsyncioTestCase):
     async def test_nested_json_mapping_and_bearer_auth(self):
         response = FakeResponse({"now_playing": {"song": {"artist": "Artist", "title": "Track"}}})
-        client = type("Client", (), {"request": AsyncMock(return_value=response)})()
+        client = FakeClient(response)
         source = {
             "id": "http-source", "name": "HTTP Source",
             "base_url": "https://example.com/metadata",
@@ -34,13 +50,13 @@ class HttpInputTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(result["online"])
         self.assertEqual(result["artist"], "Artist")
         self.assertEqual(result["title"], "Track")
-        kwargs = client.request.await_args.kwargs
+        kwargs = client.calls[0][2]
         self.assertEqual(kwargs["headers"]["Authorization"], "Bearer secret-token")
         self.assertEqual(kwargs["headers"]["X-Station"], "main")
 
     async def test_basic_auth_and_post_method(self):
         response = FakeResponse({"title": "Track"})
-        client = type("Client", (), {"request": AsyncMock(return_value=response)})()
+        client = FakeClient(response)
         source = {
             "id": "http-source", "name": "HTTP Source", "base_url": "https://example.com/metadata",
             "input_config": json.dumps({
@@ -52,13 +68,13 @@ class HttpInputTests(unittest.IsolatedAsyncioTestCase):
         result = await read_http_input(client, source, record_history=False)
         self.assertTrue(result["online"])
         self.assertEqual(result["title"], "Track")
-        self.assertEqual(client.request.await_args.args[0], "POST")
-        self.assertEqual(client.request.await_args.kwargs["auth"], ("radio", "password"))
-        self.assertEqual(client.request.await_args.kwargs["json"], {})
+        self.assertEqual(client.calls[0][0], "POST")
+        self.assertEqual(client.calls[0][2]["auth"], ("radio", "password"))
+        self.assertEqual(client.calls[0][2]["json"], {})
 
     async def test_requires_mapped_title(self):
         response = FakeResponse({"artist": "Artist"})
-        client = type("Client", (), {"request": AsyncMock(return_value=response)})()
+        client = FakeClient(response)
         source = {
             "id": "http-source", "name": "HTTP Source", "base_url": "https://example.com/metadata",
             "input_config": json.dumps({"field_mapping": {"title": "track.title"}}),
@@ -78,7 +94,7 @@ class HttpInputTests(unittest.IsolatedAsyncioTestCase):
   </song>
 </nowplaying>"""
         response = FakeResponse({}, content=xml)
-        client = type("Client", (), {"request": AsyncMock(return_value=response)})()
+        client = FakeClient(response)
         source = {
             "id": "http-xml-source", "name": "HTTP XML Source",
             "base_url": "https://example.com/nowplaying.xml",
@@ -98,11 +114,11 @@ class HttpInputTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["title"], "XML Track")
         self.assertEqual(result["album"], "XML Album")
         self.assertEqual(result["duration"], 215)
-        self.assertIn("application/xml", client.request.await_args.kwargs["headers"]["Accept"])
+        self.assertIn("application/xml", client.calls[0][2]["headers"]["Accept"])
 
     async def test_invalid_xml_response_returns_error(self):
         response = FakeResponse({}, content=b"<nowplaying><title>unfinished")
-        client = type("Client", (), {"request": AsyncMock(return_value=response)})()
+        client = FakeClient(response)
         source = {
             "id": "http-xml-source", "name": "HTTP XML Source",
             "base_url": "https://example.com/nowplaying.xml",
@@ -117,7 +133,7 @@ class HttpInputTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_rejects_oversized_response(self):
         response = FakeResponse({"title": "Track"}, content=b"x" * 262145)
-        client = type("Client", (), {"request": AsyncMock(return_value=response)})()
+        client = FakeClient(response)
         source = {
             "id": "http-source", "name": "HTTP Source", "base_url": "https://example.com/metadata",
             "input_config": json.dumps({"field_mapping": {"title": "title"}}),
