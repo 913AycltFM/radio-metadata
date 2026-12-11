@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<SAMBroadcaster>
+    <title><![CDATA[$song.title$]]></title>
+    <artist><![CDATA[$song.artist$]]></artist>
+    <duration>$song.SS$</duration>
+    <startTime>$NOW$</startTime>
+    <assetType>$song.songtype$</assetType>
+    <playoutId><![CDATA[$song.FILEFULL$]]></playoutId>
+</SAMBroadcaster>
