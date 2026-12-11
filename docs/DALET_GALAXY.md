@@ -69,3 +69,31 @@ The developer-guide landing page continues to point to Galaxy five as the GraphQ
 Additional references:
 - [Dalet Galaxy five API reference](https://help.dalet.com/galaxy/api/latest/) — current public schema, including the `PLAYOUT` distinction and JWT authentication.
 - [Dalet developer documentation landing page](https://help.dalet.com/) — identifies the Galaxy five developer guide as the GraphQL API reference.
+
+
+## Follow-up review — 2026-12-11 (official WebService3 guide cross-check)
+
+The current official [Dalet Galaxy five API guide](https://help.dalet.com/galaxy/api/latest/) was opened and checked directly. It confirms the following implementation-relevant facts:
+
+- The API is exposed by the **WebService3** application server, which is deployed from the Galaxy Remote Admin inventory. Its welcome page provides the installation's GraphQL endpoint, GraphiQL client, and user guide. The endpoint and port are installation-configured; Radio Metadata must not assume a universal URL or port.
+- Login is performed with the documented GraphQL `login` mutation. The returned JWT is valid for four hours. Subsequent HTTP GraphQL requests send `Authorization: Bearer <token>`; WebSocket subscriptions send the same authorization value in the `connection_init` payload.
+- The guide warns that operations run in GraphiQL act against the live Dalet site and can retrieve or update real data. Investigation should therefore use read-only operations and a suitably restricted account.
+- The public guide documents the API as an interface to Dalet operations and data, but the operations reviewed still do not establish a radio current-on-air query, item-start event, or current/next metadata subscription.
+
+### Revised integration decision
+
+Radio Metadata's existing **Dalet Galaxy vendor profile** remains a configurable adapter for a station-provided export or a documented endpoint/feed. It is not a native WebService3 connector. A GraphQL connector should not be added merely because WebService3 exists: it needs a documented and installation-confirmed operation that returns the active playout item, plus the relevant schema and event semantics. If Dalet supplies such an operation, the implementation can then handle JWT login/refresh, read-only query or subscription, reconnects, field mapping, and tests without guessing.
+
+### Information required from a Galaxy installation
+
+1. Galaxy product/version and whether radio playout is handled by Galaxy Radio OnAir or another integrated system.
+2. WebService3 welcome-page endpoint and the relevant GraphiQL schema/operation documentation (do not share passwords or live bearer tokens).
+3. A documented read-only query/subscription or official export method for the active on-air item.
+4. A sanitized sample response for a song and a non-music item, including how the event indicates that a new item has actually started.
+
+**No native connector code was added in this pass.** The available public specification still does not define the current-on-air contract required for a reliable adapter. The generic vendor profile remains usable when the station has an actual documented file, HTTP, or TCP source.
+
+Additional official references:
+- [Dalet Galaxy five API — Getting Started](https://help.dalet.com/galaxy/api/latest/) — WebService3 deployment, installation-specific endpoint and GraphiQL entry point.
+- [Dalet Galaxy five API — Authentication](https://help.dalet.com/galaxy/api/latest/) — four-hour JWT and HTTP/WebSocket authorization requirements.
+- [Dalet Resource Center](https://www.dalet.com/resources/) — identifies the Galaxy five Developer Guide as the GraphQL API guide.
