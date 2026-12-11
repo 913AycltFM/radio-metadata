@@ -161,6 +161,85 @@ The API is evolving during alpha. Consult the source and release notes for the c
 
 The current Message Scheduler is an alpha prototype for timed metadata overrides on the HTTP output path. It is not audio playout scheduling and is not yet a complete RDS RadioText/PS or streaming-server scheduling implementation.
 
+## Output compatibility
+
+### Currently implemented output paths
+
+Radio Metadata currently provides these output capabilities:
+
+- **Generic HTTP GET/POST** — configurable URL, method, headers, authentication, and metadata payload templates.
+- **Generic TCP** — sends a UTF-8 metadata payload over a TCP connection.
+- **Generic UDP** — sends a UTF-8 metadata datagram.
+- **Icecast** — mount-specific metadata updates through the Icecast `/admin/metadata` endpoint, subject to server and codec support.
+- **SHOUTcast DNAS** — stream-specific metadata updates through the DNAS admin API.
+- **FM RDS/RBDS via UECP** — initial station-bound PS and dynamic RadioText delivery over TCP, UDP, and serial transports. This is an initial implementation; broader RDS groups, encoder-specific behavior, and physical encoder/firmware verification remain outstanding.
+
+The generic HTTP, TCP, UDP, Icecast, and SHOUTcast destinations can be configured in **Outputs**. Delivery attempts are logged. A successful local socket write or UDP handoff does not prove that a remote receiver processed the metadata. Icecast and SHOUTcast real-server interoperability testing remains part of release verification. UECP protocol tests do not constitute hardware certification.
+
+### MetaRadio output compatibility targets
+
+The following catalogue is preserved as the project's output feature-parity reference. **It is not a claim that every listed destination or device is currently implemented.** Each integration must be researched against a documented interface, implemented, and tested before it is advertised as supported.
+
+**Web, CMS, and metadata services**
+- MetaRadio WordPress Plugin
+- Aiir CMS
+- All In Media
+- CBAA
+- Cirrus
+- DTS AutoStage
+- Futuri
+- Iono
+- NPR Composer
+- Pathfinder
+- Radioplayer
+- SecureNet
+- Spinitron
+- Streamguys
+- Studiio
+- Triton
+- TundraCast
+- TuneIn
+- Xdevel
+
+**RDS/RBDS encoders and broadcast metadata**
+- UECP-compatible RDS encoders
+- 2wcom
+- AEV
+- Audemat
+- Audessence
+- BreakawayOne
+- Deva
+- Ecreso
+- Inovonics
+- Pira
+- Thimeo
+- Nautel
+- Omnia
+- Orban
+- Solidyne
+- Custom ASCII encoder protocols
+- Xperi / iBiquity HD Radio, Artist Experience, and PSD
+- Fraunhofer DAB/DRM
+- ODR-PadEnc / ITEL DAB
+- Paneda DAB
+
+**Streaming, network, and playout-facing outputs**
+- BUTT
+- Custom TCP/UDP
+- Custom text files and FTP
+- DreamEncoder
+- HTTP GET/POST
+- Icecast
+- JSON/FTP
+- Shoutcast
+- SiriusXM
+- StereoTool
+- StreamS
+- Telos
+- Track History
+
+This reference list is a development target, not a vendor certification statement. FM RDS/RBDS, HD Radio, DAB/DRM, streaming-server metadata, and third-party web services use different interfaces and must be implemented and verified separately. Radio Metadata does not transmit audio or RF.
+
 ## Metadata outputs
 
 Open **Outputs** in the dashboard to add a destination. HTTP supports GET or POST; TCP writes one UTF-8 payload per connection; UDP sends one UTF-8 datagram. Icecast uses `/admin/metadata` with `mount`, `mode=updinfo`, and `song`, authenticated with HTTP Basic authentication; Radio Metadata parses the Icecast response and requires a positive metadata-update confirmation rather than treating every HTTP 200 as success. SHOUTcast uses `/admin.cgi?sid=...&mode=updinfo&song=...&pass=...`. Both server outputs retry transient connection failures and HTTP 429/5xx responses up to three attempts, while authentication/client errors are not retried. Keep server URLs and credentials private; SHOUTcast DNAS requires its password in the query string, so prefer HTTPS and review proxy/server access-log policies. Icecast metadata updating is mount-specific and is only supported by Icecast for legacy ICY codecs such as MP3 and AAC; Vorbis/Opus and other codecs may not accept this update method. Enabled destinations receive metadata automatically when the background poller observes a track change. Use **Send test** to send the current online track (or a sample payload if no station is online). TCP delivery confirms that the local socket write completed; UDP delivery confirms that the datagram was handed to the operating system, not that the receiver processed it.
