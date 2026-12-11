@@ -41,3 +41,16 @@ Until then, the generic file, HTTP, or TCP inputs may be used only if an iAutoma
 The [January 2019 MetaRadio release note](https://www.mediarealm.com.au/articles/metaradio-update-january-2019/) still provides the only radio-product-specific technical clue found: it announces iAutomate Radio support but explicitly says the product was new and its website contained little information. The note does not identify a file, API, transport, framing, or payload. Searches for the similarly named IT-automation products are unrelated and have been excluded.
 
 **Decision unchanged:** need the iAutomate Radio vendor's setup instructions or an installation-generated metadata sample. No connector code can be validated from the historical compatibility announcement alone.
+
+
+## Follow-up public-source review — 2026-12-11
+
+The current MetaRadio support catalogue still lists iAutomate as an input, and the January 2019 release note still confirms historical support. The current public support page provides a list of supported input systems but does not expose an iAutomate-specific setup article or a transport/payload specification. No new vendor-published interface details were found in this review.
+
+The generic MetaRadio custom-input documentation describes file XML/JSON/text, TCP XML/JSON/text, and HTTP XML/JSON/text as configurable formats. This confirms that a generic adapter can be used when a playout system is configured to emit one of those formats; it does not prove that iAutomate Radio can emit any particular one.
+
+**Implementation decision remains unchanged:** retain the configurable iAutomate Radio vendor profile for a station-provided, documented export. Do not add a purported native parser/listener until a product-specific setup guide or actual outbound sample establishes the transport, framing, and field schema. No user-owned iAutomate equipment or sample is required for this research-only status decision.
+
+Additional reference reviewed:
+- [MetaRadio Support — Input System Setup](https://www.mediarealm.com.au/metaradio/support/) — lists iAutomate among supported systems, without publishing an iAutomate-specific configuration or payload.
+- [MetaRadio Custom Inputs and Outputs](https://www.mediarealm.com.au/articles/metaradio-custom-inputs-outputs/) — documents generic file, TCP, and HTTP input templates, not an iAutomate-specific protocol.
