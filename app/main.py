@@ -3283,7 +3283,7 @@ async def rcsnexgen_listener_loop() -> None:
     """Keep one TCP listener active for each enabled RCS NexGen input."""
     while True:
         try:
-            configured = [item for item in list_inputs() if item.get("input_type") == "rcsnexgen" and item.get("enabled")]
+            configured = _configured_tcp_listener_inputs("rcsnexgen", "rcsnexgen_port", 3606)
             desired = {str(item["id"]): item for item in configured}
             for input_id, server in list(rcsnexgen_servers.items()):
                 source = desired.get(input_id)
@@ -3333,7 +3333,7 @@ async def rcszetta_listener_loop() -> None:
     """Keep one TCP listener active for each enabled RCS Zetta input."""
     while True:
         try:
-            configured = [item for item in list_inputs() if item.get("input_type") == "rcszetta" and item.get("enabled")]
+            configured = _configured_tcp_listener_inputs("rcszetta", "rcszetta_port", 3602)
             desired = {str(item["id"]): item for item in configured}
             for input_id, server in list(rcszetta_servers.items()):
                 source = desired.get(input_id)
@@ -3539,7 +3539,7 @@ async def myriadocp_tcp_listener_loop() -> None:
     """Maintain one TCP XML listener for each enabled Myriad OCP Pro input."""
     while True:
         try:
-            configured = [item for item in list_inputs() if item.get("input_type") == "myriadocp_tcp" and item.get("enabled")]
+            configured = _configured_tcp_listener_inputs("myriadocp_tcp", "myriadocp_tcp_port", 3604)
             desired = {str(item["id"]): item for item in configured}
             for input_id, server in list(myriadocp_tcp_servers.items()):
                 source = desired.get(input_id)
@@ -3627,7 +3627,7 @@ async def scottstudio_listener_loop() -> None:
     """Keep one TCP listener active for each enabled Scott Studio SS32 input."""
     while True:
         try:
-            configured = [item for item in list_inputs() if item.get("input_type") == "scottstudio" and item.get("enabled")]
+            configured = _configured_tcp_listener_inputs("scottstudio", "scottstudio_port", 5005)
             desired = {str(item["id"]): item for item in configured}
             for input_id, server in list(scottstudio_servers.items()):
                 source = desired.get(input_id)
@@ -3927,6 +3927,26 @@ async def handle_xdevel_client(reader: asyncio.StreamReader, writer: asyncio.Str
         writer.close()
         with suppress(Exception):
             await writer.wait_closed()
+
+
+def _configured_tcp_listener_inputs(input_type: str, port_key: str, default_port: int) -> list[dict[str, Any]]:
+    """Validate TCP listener settings per input so one bad source cannot block peers."""
+    configured: list[dict[str, Any]] = []
+    for item in list_inputs():
+        if item.get("input_type") != input_type or not item.get("enabled"):
+            continue
+        input_id = item.get("id", "unknown")
+        try:
+            config = json.loads(item.get("input_config") or "{}")
+            if not isinstance(config, dict):
+                raise ValueError("configuration must be a JSON object")
+            port = int(config.get(port_key) or default_port)
+            if not 1 <= port <= 65535:
+                raise ValueError(f"{port_key} must be between 1 and 65535")
+            configured.append(item)
+        except (json.JSONDecodeError, TypeError, ValueError) as exc:
+            logger.warning("%s input %s has invalid listener configuration and was skipped: %s", input_type, input_id, exc)
+    return configured
 
 
 def _configured_xdevel_inputs(protocol: str) -> list[dict[str, Any]]:
@@ -4542,7 +4562,7 @@ async def playoutone_listener_loop() -> None:
     """Keep one TCP listener active for each enabled PlayoutONE input."""
     while True:
         try:
-            configured = [item for item in list_inputs() if item.get("input_type") == "playoutone" and item.get("enabled")]
+            configured = _configured_tcp_listener_inputs("playoutone", "playoutone_port", 3601)
             desired = {str(item["id"]): item for item in configured}
             for input_id, server in list(playoutone_servers.items()):
                 source = desired.get(input_id)
@@ -4692,7 +4712,7 @@ async def skylla_listener_loop() -> None:
     """Keep one TCP listener active for each enabled Skylla input."""
     while True:
         try:
-            configured = [item for item in list_inputs() if item.get("input_type") == "skylla" and item.get("enabled")]
+            configured = _configured_tcp_listener_inputs("skylla", "skylla_port", 3605)
             desired = {str(item["id"]): item for item in configured}
             for input_id, server in list(skylla_servers.items()):
                 source = desired.get(input_id)
@@ -6007,7 +6027,7 @@ async def megaseg_listener_loop() -> None:
     """Maintain one TCP JSON listener per enabled MegaSeg input."""
     while True:
         try:
-            configured = [item for item in list_inputs() if item.get("input_type") == "megaseg" and item.get("enabled")]
+            configured = _configured_tcp_listener_inputs("megaseg", "megaseg_tcp_port", 9001)
             desired = {str(item["id"]): item for item in configured}
             for input_id, server in list(megaseg_servers.items()):
                 source = desired.get(input_id)
