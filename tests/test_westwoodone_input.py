@@ -56,7 +56,7 @@ class WestwoodOneParserTests(unittest.TestCase):
 
 
     def test_accepts_utf8_bom_and_null_terminated_dps_packet(self):
-        parsed = parse_westwoodone_datagram(b"\\xef\\xbb\\xbfDPS=Now Playing Rodeo by Garth Brooks\\x00")
+        parsed = parse_westwoodone_datagram(b"\xef\xbb\xbfDPS=Now Playing Rodeo by Garth Brooks\x00")
         self.assertEqual(parsed["title"], "Rodeo")
         self.assertEqual(parsed["artist"], "Garth Brooks")
 
