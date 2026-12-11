@@ -73,7 +73,7 @@ class BreakawayCDInputTests(unittest.IsolatedAsyncioTestCase):
                 mqtt_mapping={"artist": "artist", "title": ""},
             )
 
-    def test_create_persists_mqtt_settings(self):
+    async def test_create_persists_mqtt_settings(self):
         with patch("app.main.list_inputs", return_value=[]), patch(
             "app.main.save_input", side_effect=lambda payload: payload
         ) as save:
