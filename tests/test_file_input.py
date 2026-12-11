@@ -170,6 +170,54 @@ class FileInputTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(result["online"])
         self.assertIn("does not contain a Title", result["error"])
 
+    async def test_virtualdj_reads_latest_m3u_history_entry(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "history.m3u"
+            path.write_text("""#EXTM3U
+#TIME:12:00
+C:/Music/Old Artist - Old Track.mp3
+#TIME:12:04
+C:/Music/New Artist - New Track.mp3
+""")
+            result = await read_file_input({
+                "id": "virtualdj-source", "name": "VirtualDJ", "input_type": "virtualdj",
+                "input_config": json.dumps({"file_path": str(path)}),
+            }, record_history=False)
+        self.assertTrue(result["online"])
+        self.assertEqual(result["artist"], "New Artist")
+        self.assertEqual(result["title"], "New Track")
+        self.assertEqual(result["playout_id"], "C:/Music/New Artist - New Track.mp3")
+
+    async def test_virtualdj_prefers_extinf_track_label(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "history.m3u"
+            path.write_text("""#EXTM3U
+#EXTINF:210,Tag Artist - Tag Title
+C:/Music/opaque-filename.mp3
+""")
+            result = await read_file_input({
+                "id": "virtualdj-source", "name": "VirtualDJ", "input_type": "virtualdj",
+                "input_config": json.dumps({"file_path": str(path)}),
+            }, record_history=False)
+        self.assertTrue(result["online"])
+        self.assertEqual(result["artist"], "Tag Artist")
+        self.assertEqual(result["title"], "Tag Title")
+
+    async def test_virtualdj_rejects_empty_history(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "history.m3u"
+            path.write_text("#EXTM3U\\n# VirtualDJ history\\n")
+            result = await read_file_input({
+                "id": "virtualdj-source", "name": "VirtualDJ", "input_type": "virtualdj",
+                "input_config": json.dumps({"file_path": str(path)}),
+            }, record_history=False)
+        self.assertFalse(result["online"])
+        self.assertIn("no played-track entries", result["error"])
+
+    def test_virtualdj_requires_absolute_history_path(self):
+        with self.assertRaises(ValueError):
+            InputCreate(name="VirtualDJ", input_type="virtualdj", file_path="history.m3u")
+
     def test_aeron_studio_input_is_saved_as_xml_file_connector(self):
         item = InputCreate(
             name="Aeron Studio",
