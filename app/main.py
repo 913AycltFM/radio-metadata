@@ -1178,16 +1178,26 @@ async def read_http_input(client: httpx.AsyncClient, source: dict[str, Any], *, 
     result = {"id": source["id"], "name": source["name"], "shortcode": source["id"], "input_type": "http", "online": False}
     try:
         method = config.get("request_method", "GET")
-        response = await client.request(method, source["base_url"], headers=headers, auth=auth, json={} if method == "POST" else None)
-        response.raise_for_status()
-        if len(response.content) > 262144:
-            raise ValueError("Metadata response exceeds 256 KiB.")
+        response_bytes = bytearray()
+        async with client.stream(
+            method, source["base_url"], headers=headers, auth=auth,
+            json={} if method == "POST" else None,
+        ) as response:
+            response.raise_for_status()
+            content_length = response.headers.get("content-length")
+            if content_length and content_length.isdigit() and int(content_length) > 262144:
+                raise ValueError("Metadata response exceeds 256 KiB.")
+            async for chunk in response.aiter_bytes():
+                if len(response_bytes) + len(chunk) > 262144:
+                    raise ValueError("Metadata response exceeds 256 KiB.")
+                response_bytes.extend(chunk)
+        content = bytes(response_bytes)
         mapping = config.get("field_mapping", {})
         if response_format == "xml":
-            root = ET.fromstring(response.content)
+            root = ET.fromstring(content)
             values = {key: _read_xml_path(root, path) for key, path in mapping.items()}
         else:
-            data = response.json()
+            data = json.loads(content)
             values = {key: _read_json_path(data, path) for key, path in mapping.items()}
         title = str(values.get("title") or "").strip()
         if not title:
