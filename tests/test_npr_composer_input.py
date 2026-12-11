@@ -122,6 +122,68 @@ class NPRComposerInputTests(unittest.TestCase):
         self.assertTrue(response.json()["success"])
         self.assertEqual(response.json()["metadata"]["program_name"], "Test Program")
 
+    def test_supports_snake_case_on_now_and_duration_seconds(self):
+        client = AsyncMock()
+        client.get.return_value = self.response({
+            "on_now": {
+                "song": {"title": "Snake Case Song", "artist": "Snake Case Artist", "duration": 201},
+                "program": {"program_name": "Afternoon Music", "format": "Music"},
+            }
+        })
+        result = asyncio.run(main.read_npr_composer_input(client, self.source, record_history=False))
+        self.assertTrue(result["online"])
+        self.assertEqual(result["title"], "Snake Case Song")
+        self.assertEqual(result["artist"], "Snake Case Artist")
+        self.assertEqual(result["duration"], 201)
+        self.assertEqual(result["program_name"], "Afternoon Music")
+        self.assertEqual(result["program_format"], "Music")
+
+    def test_uses_program_when_song_payload_is_not_an_object(self):
+        client = AsyncMock()
+        client.get.return_value = self.response({
+            "onNow": {"song": [], "program": {"name": "All Things Considered"}}
+        })
+        result = asyncio.run(main.read_npr_composer_input(client, self.source, record_history=False))
+        self.assertTrue(result["online"])
+        self.assertEqual(result["title"], "All Things Considered")
+        self.assertEqual(result["asset_type"], "Program")
+
+    def test_rejects_oversized_response(self):
+        client = AsyncMock()
+        client.get.return_value = httpx.Response(
+            200,
+            content=b" " * 524289,
+            request=httpx.Request(
+                "GET",
+                "https://api.composer.nprstations.org/v1/widget/51892578e1c81d34d1474a5d/now",
+            ),
+        )
+        result = asyncio.run(main.read_npr_composer_input(client, self.source, record_history=False))
+        self.assertFalse(result["online"])
+        self.assertIn("exceeds 512 KiB", result["error"])
+
+    def test_invalid_ucs_does_not_make_http_request(self):
+        client = AsyncMock()
+        source = {**self.source, "station_shortcode": "not-a-valid-ucs"}
+        result = asyncio.run(main.read_npr_composer_input(client, source, record_history=False))
+        self.assertFalse(result["online"])
+        self.assertIn("24 hexadecimal characters", result["error"])
+        client.get.assert_not_awaited()
+
+    def test_reports_invalid_json_response(self):
+        client = AsyncMock()
+        client.get.return_value = httpx.Response(
+            200,
+            content=b"not-json",
+            request=httpx.Request(
+                "GET",
+                "https://api.composer.nprstations.org/v1/widget/51892578e1c81d34d1474a5d/now",
+            ),
+        )
+        result = asyncio.run(main.read_npr_composer_input(client, self.source, record_history=False))
+        self.assertFalse(result["online"])
+        self.assertTrue(result["error"])
+
     def test_rejects_invalid_ucs(self):
         client = TestClient(main.app)
         payload = {
