@@ -12,7 +12,7 @@ from app import main
 class NPRMetaPubInputTests(unittest.TestCase):
     def test_invalid_json_configuration_returns_offline_error(self):
         source = dict(self.source, input_config="{invalid")
-        result = asyncio.run(main.read_npr_metapub_input(AsyncMock(), source, record_history=False))
+        result = self.run_reader(lambda request: self.fail("No request should be made"), source)
         self.assertFalse(result['online'])
         self.assertIn('invalid JSON', result['error'])
 
