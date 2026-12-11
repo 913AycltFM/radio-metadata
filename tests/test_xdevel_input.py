@@ -21,6 +21,34 @@ class XdevelInputTests(unittest.IsolatedAsyncioTestCase):
             }),
         }
 
+    def test_listener_config_filter_skips_malformed_input_without_blocking_valid_peer(self):
+        valid_tcp = self.source()
+        malformed = self.source()
+        malformed["id"] = "xdevel-bad-json"
+        malformed["input_config"] = "{"
+        non_object = self.source()
+        non_object["id"] = "xdevel-non-object"
+        non_object["input_config"] = "[]"
+        udp = self.source()
+        udp["id"] = "xdevel-udp"
+        udp["input_config"] = json.dumps({"xdevel_protocol": "udp"})
+        with patch("app.main.list_inputs", return_value=[malformed, non_object, valid_tcp, udp]):
+            with self.assertLogs("app.main", level="WARNING") as logs:
+                tcp_inputs = main._configured_xdevel_inputs("tcp")
+                udp_inputs = main._configured_xdevel_inputs("udp")
+        self.assertEqual([item["id"] for item in tcp_inputs], ["xdevel-main"])
+        self.assertEqual([item["id"] for item in udp_inputs], ["xdevel-udp"])
+        self.assertTrue(any("xdevel-bad-json" in line for line in logs.output))
+        self.assertTrue(any("xdevel-non-object" in line for line in logs.output))
+
+    def test_listener_config_filter_skips_unknown_protocol(self):
+        invalid = self.source()
+        invalid["input_config"] = json.dumps({"xdevel_protocol": "sctp"})
+        with patch("app.main.list_inputs", return_value=[invalid]):
+            with self.assertLogs("app.main", level="WARNING"):
+                self.assertEqual(main._configured_xdevel_inputs("tcp"), [])
+                self.assertEqual(main._configured_xdevel_inputs("udp"), [])
+
     def test_configuration_requires_station_id(self):
         with self.assertRaises(Exception):
             main.InputCreate(name="Xdevel", input_type="xdevel")
