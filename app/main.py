@@ -5376,7 +5376,7 @@ async def receive_zenon_metadata(input_id: str, request: Request) -> dict[str, A
         raw = xml_text.encode("utf-8")
     elif content_type not in {"application/xml", "text/xml", ""}:
         raise HTTPException(status_code=415, detail="Zenon input requires application/xml, text/xml, or multipart/form-data")
-    if re.search(br"<!\\s*(?:DOCTYPE|ENTITY)\\b", raw, re.IGNORECASE):
+    if re.search(br"<!\s*(?:DOCTYPE|ENTITY)\b", raw, re.IGNORECASE):
         raise HTTPException(status_code=422, detail="Zenon XML document types and entity declarations are not accepted")
     try:
         root = ET.fromstring(raw)
