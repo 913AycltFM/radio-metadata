@@ -11,6 +11,18 @@ from app import main
 
 
 class NPRMetaPubInputTests(unittest.TestCase):
+    def test_invalid_json_configuration_returns_offline_error(self):
+        source = dict(self.source, input_config="{invalid")
+        result = asyncio.run(main.read_npr_metapub_input(AsyncMock(), source, record_history=False))
+        self.assertFalse(result['online'])
+        self.assertIn('invalid JSON', result['error'])
+
+    def test_non_object_configuration_returns_clear_error(self):
+        source = dict(self.source, input_config="[]")
+        result = asyncio.run(main.read_npr_metapub_input(AsyncMock(), source, record_history=False))
+        self.assertFalse(result['online'])
+        self.assertIn('JSON object', result['error'])
+
     def setUp(self):
         self.source = {
             'id': 'npr-metapub-main',
