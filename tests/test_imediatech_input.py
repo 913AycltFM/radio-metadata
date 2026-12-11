@@ -32,6 +32,7 @@ class IMediaTouchInputTests(unittest.TestCase):
         self.assertEqual(result["artist"], "Current Artist")
         self.assertEqual(result["title"], "Current Track")
         self.assertEqual(result["album"], "Current Album")
+        self.assertEqual(result["asset_type"], "MUS")
         self.assertEqual(result["duration"], 58)
         self.assertEqual(result["next_title"], "Next Track")
 
