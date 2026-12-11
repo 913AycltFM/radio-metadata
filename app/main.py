@@ -263,6 +263,19 @@ class InputCreate(BaseModel):
         }
         if self.input_type in vendor_profile_by_type:
             self.vendor_profile = vendor_profile_by_type[self.input_type]
+        if self.input_type == "arrakis_apex":
+            # Arrakis documents its Format 4 NowPlaying XML structure for
+            # automation streaming metadata. Keep this profile on that
+            # documented file format instead of a guessed generic transport.
+            self.vendor_transport = "file"
+            self.file_format = "xml"
+            self.field_mapping = {
+                "artist": "NowPlaying/Current/Artist",
+                "title": "NowPlaying/Current/Title",
+                "album": "NowPlaying/Current/Album",
+                "duration": "NowPlaying/Current/Duration",
+                "asset_type": "NowPlaying/Current/Category",
+            }
         if self.input_type == "vendor_profile" or self.input_type in vendor_profile_by_type:
             if not self.vendor_profile:
                 raise ValueError("Choose the vendor system for this configurable integration.")
