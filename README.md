@@ -100,25 +100,25 @@ Radio Metadata currently includes **31 input connector types**:
 10. **RadioBOSS** — authenticated HTTP metadata notifications.
 11. **Myriad OCP** — Billboard XML file.
 12. **NextKast OnAir** — HTTP metadata receiver.
-30. **MegaSeg** — authenticated HTTP GET/POST and JSON-over-TCP metadata input (MegaSeg 6.3+).
+13. **MegaSeg** — authenticated HTTP GET/POST and JSON-over-TCP metadata input (MegaSeg 6.3+).
 14. **NPR Composer 2** — legacy widget API.
-14. **NPR PRSS MetaPub** — National RadioDNS Program Information XML feed.
-15. **OmniPlayer** — configurable Now Playing XML file.
-16. **OpenWeather** — current weather API.
-17. **OtsAV Radio** — daily CSV/TXT play logs.
-18. **PlayIt Live** — Now Playing text file.
-19. **PlayoutONE Pro** — MetaRadio TCP/XML push.
-20. **PlayoutONE Standard (free)** — Monitor Text File output.
-21. **ProppFrexx OnAir** — event-driven text-file export using EXEC_WRITE_FILE.
-22. **RCS Zetta** — Zetta Lite XML over a dedicated TCP listener.
-23. **Rivendell** — native Program Associated Data (PAD) JSON feed over TCP, with automatic reconnection.
-24. **SAM Broadcaster PRO** — dedicated XML reader for SAM's HTML Output / Now Playing file.
-25. **Scott Studio SS32** — Type-E XML now-playing over a dedicated TCP listener.
-26. **BSI Simian Pro 2.3** — Dynamic HTML `MetaNow` XML file polling.
-27. **ZaraRadio 1.6.2** — `CurrentSong.txt` polling with ID3 or filename-based artist/title parsing.
-28. **Zeno.FM** — live now-playing metadata through Zeno's Server-Sent Events subscription API.
-29. **Zenon Media** — Nowplaying Playlist Export using authenticated XML Web POST with configurable item and field paths.
-30. **WideOrbit Radio Automation** — Start Play XML metadata via file polling or TCP push, with optional Stack Change upcoming-track data.
+15. **NPR PRSS MetaPub** — National RadioDNS Program Information XML feed.
+16. **OmniPlayer** — configurable Now Playing XML file.
+17. **OpenWeather** — current weather API.
+18. **OtsAV Radio** — daily CSV/TXT play logs.
+19. **PlayIt Live** — Now Playing text file.
+20. **PlayoutONE Pro** — MetaRadio TCP/XML push.
+21. **PlayoutONE Standard (free)** — Monitor Text File output.
+22. **ProppFrexx OnAir** — event-driven text-file export using EXEC_WRITE_FILE.
+23. **RCS Zetta** — Zetta Lite XML over a dedicated TCP listener.
+24. **Rivendell** — native Program Associated Data (PAD) JSON feed over TCP, with automatic reconnection.
+25. **SAM Broadcaster PRO** — dedicated XML reader for SAM's HTML Output / Now Playing file.
+26. **Scott Studio SS32** — Type-E XML now-playing over a dedicated TCP listener.
+27. **BSI Simian Pro 2.3** — Dynamic HTML `MetaNow` XML file polling.
+28. **ZaraRadio 1.6.2** — `CurrentSong.txt` polling with ID3 or filename-based artist/title parsing.
+29. **Zeno.FM** — live now-playing metadata through Zeno's Server-Sent Events subscription API.
+30. **Zenon Media** — Nowplaying Playlist Export using authenticated XML Web POST with configurable item and field paths.
+31. **WideOrbit Radio Automation** — Start Play XML metadata via file polling or TCP push, with optional Stack Change upcoming-track data.
 
 Connector availability means the application contains an input implementation; it does **not** imply vendor certification or live interoperability testing. Where live vendor testing has not been performed, automated tests use representative fixtures and the setup guide describes the expected input format. File-based inputs must be readable by the Radio Metadata service account; for Windows playout systems feeding a Linux server, this commonly requires a shared folder mounted on the server.
 
