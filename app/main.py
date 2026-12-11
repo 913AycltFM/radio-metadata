@@ -797,10 +797,11 @@ class DataRulePreview(BaseModel):
 
 class OutputCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    transport: Literal["http", "tcp", "udp", "icecast", "shoutcast"] = "http"
+    transport: Literal["http", "tcp", "udp", "icecast", "shoutcast", "file"] = "http"
     method: Literal["GET", "POST"] = "POST"
     url: str = Field(default="", max_length=2048)
     server_url: str = Field(default="", max_length=2048)
+    file_path: str = Field(default="", max_length=2048)
     host: str = Field(default="", max_length=253)
     port: int | None = Field(default=None, ge=1, le=65535)
     append_newline: bool = True
@@ -814,6 +815,8 @@ class OutputCreate(BaseModel):
 
     @model_validator(mode="after")
     def validate_destination(self) -> "OutputCreate":
+        if self.transport == "file" and (not self.file_path.strip() or not Path(self.file_path.strip()).is_absolute()):
+            raise ValueError("File output requires an absolute metadata file path.")
         if self.transport in {"icecast", "shoutcast"}:
             self.url = self.server_url.strip()
         if self.transport in {"http", "icecast", "shoutcast"}:
@@ -834,6 +837,7 @@ def output_payload(item: OutputCreate, output_id: str | None = None) -> dict[str
     return {
         "id": safe_id, "name": item.name.strip(), "transport": item.transport,
         "method": item.method, "url": item.url.strip(), "host": item.host.strip(),
+        "file_path": item.file_path.strip(),
         "port": item.port, "append_newline": item.append_newline,
         "server_username": item.server_username.strip(), "server_password": item.server_password,
         "mount": item.mount.strip(), "stream_id": item.stream_id,
