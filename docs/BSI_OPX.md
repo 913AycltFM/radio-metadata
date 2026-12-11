@@ -1,43 +1,41 @@
 # BSI OpX integration
 
-Radio Metadata includes a dedicated BSI OpX input for TCP/IP PAD delivery and XML file export.
+Radio Metadata includes a dedicated reader for the XML PAD file exported by BSI OpX.
 
-## TCP/IP PAD push
+## Configure OpX
 
-1. Create an input and choose **BSI OpX (TCP/XML PAD or XML file)**.
-2. Set **Metadata delivery method** to **TCP/IP PAD push**.
-3. Enter the destination station ID and TCP listening port (default `3605`).
-4. Configure the OpX PAD metadata output to send to the Radio Metadata server's LAN IP address and the selected port.
-5. Allow inbound TCP from the OpX machine on that port. Keep it on a trusted network; do not expose it to the public internet.
+1. Open **OpX Audio Server → Settings → Data**.
+2. Enable **PAD Output**.
+3. Select **File Name** and choose the XML export path.
+4. Configure the PAD fields that OpX should include. OpX overwrites the selected XML file whenever PAD data changes. See the [official BSI OpX Installation and Configuration Guide, section 4.3.10 (pages 115–116)](https://www.bsiusa.com/PDF/OpX_Instruction_Manual.pdf#page=115).
 
-The listener accepts one XML document per TCP connection, up to 64 KiB. Each accepted message is parsed and dispatched immediately.
+## Configure Radio Metadata
 
-## XML file export
-
-1. Choose **XML file export**.
-2. Enter the absolute path of the XML file written by OpX.
-3. Ensure the Radio Metadata service account can read the file.
+1. Open **Input Systems** and add **BSI OpX**.
+2. Enter the destination station ID.
+3. Enter the absolute path to the XML file. The file must be readable by the Radio Metadata service account.
 4. Set the polling interval.
+5. Review the XML field mapping and adjust the element paths to match your OpX export.
 
 ## XML field mapping
 
-XML element paths are configurable because station export templates can differ. The default mapping expects simple element names:
+The OpX manual confirms that the export is XML, and lists PAD fields such as TITLE, ARTIST, and LENGTH. It does not publish a complete fixed XML element hierarchy, so mapping is configurable. The default mapping is:
 
 ```json
 {
-  "artist": "artist",
-  "title": "title",
-  "album": "album",
-  "duration": "duration",
-  "art": "art",
-  "asset_type": "type",
-  "dj": "dj",
-  "next_title": "next_title"
+  "artist": "ARTIST",
+  "title": "TITLE",
+  "duration": "LENGTH",
+  "album": "ALBUM"
 }
 ```
 
 Paths are relative to the XML root, support slash-separated nested elements, and ignore XML namespaces. The mapped **title** element is required. Duration accepts seconds, milliseconds, or `HH:MM:SS`.
 
+## Direct IP output status
+
+The OpX manual also documents sending PAD data to an IP address and port. However, the Data settings section does not specify the network transport (TCP or UDP), message framing, or exact network payload format. Radio Metadata therefore does **not** claim support for direct OpX IP push yet. That path can be added once BSI documents the protocol or a real capture confirms it.
+
 ## Verification status
 
-Automated tests use representative XML fixtures and exercise both TCP delivery and file polling. They verify parsing, field mapping, duration normalization, history capture, and dispatch. Live compatibility has not been tested against an OpX installation. Confirm the exact exported XML element paths and TCP message behavior with the station's OpX configuration before production use.
+Automated tests use representative XML fixtures to verify file polling, field mapping, duration normalization, history capture, and metadata dispatch. Live compatibility has not been tested against an OpX installation; confirm the element paths against a station-generated export before production use.
