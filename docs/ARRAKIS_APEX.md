@@ -10,6 +10,11 @@ Arrakis describes APEX as a radio automation system whose on-air software displa
 
 The Arrakis APEX manual (revision 1.0, March 2018) identifies the APEX on-air software's Playlist, Hot Keys, Recent Play Log, Audio Library, and File Info views. The manual does not document a third-party now-playing export interface or a network/file metadata feed. Arrakis's current product page says APEX can send title/artist metadata to supported streaming providers, but it does not identify a third-party receiver protocol.
 
+## Product/version distinction
+
+Arrakis's current product material describes **APEX Cloud**: a browser-based control interface paired with an Arrakis Automation Engine that continues running locally at the station. Arrakis describes the current APEX family as supporting title/artist metadata delivery to supported streaming providers, but the public product description still does not identify a third-party now-playing export protocol, destination configuration, or raw payload.
+
+The publicly available APEX Operations Manual linked in this research is revision 1.0 from March 2018. It describes the earlier APEX on-air application and its playlist/recent-play views. It should not be treated as a technical interface specification for the newer APEX Cloud product. Before implementing a connector, we need to identify the exact APEX generation/version and obtain the corresponding metadata-output settings.
 ## Important product distinction
 
 Arrakis publishes older generic streaming-service data formats for other automation products, including New~Wave, Digilink-Xtreme, and Digilink-HD. Those older systems write fixed-name files under their respective Streaming Services directories, and the documentation provides XML examples such as `NowPlaying/Current/Artist`, `Title`, `Album`, `Duration`, and `Category`.
@@ -40,7 +45,8 @@ Once the interface is confirmed, implement the correct reader/listener, configur
 
 ## References
 
-- [Arrakis APEX product page](https://www.arrakis-systems.com/arrakis---apex.html) — current product description, on-air status, and title/artist metadata to supported streaming providers.
+- [Arrakis APEX product page](https://www.arrakis-systems.com/arrakis---apex.html) — current APEX Cloud / local Automation Engine architecture and title/artist metadata delivery to supported streaming providers.
+- [Arrakis APEX Cloud product page](https://www.arrakis-systems.com/arrakis---apex-cloud.html) — current cloud-access, remote-access, and bundled product details; no third-party now-playing payload specification.
 - [Arrakis APEX Automation Manual](https://www.arrakis-systems.com/pdfs/APEX%20Manual.pdf) — APEX on-air software and playlist/log documentation.
 - [Arrakis Automation Support](https://www.arrakis-systems.com/arrakis---automation-support.html) — official support and APEX documentation entry point.
 - [MetaRadio March 2026 update](https://www.mediarealm.com.au/articles/metaradio-update-260-march-2026/) — confirms Arrakis APEX was added as an input integration, without publishing the protocol.
