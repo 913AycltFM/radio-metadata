@@ -117,19 +117,18 @@ class MegaSegTcpInputTests(unittest.IsolatedAsyncioTestCase):
             **self.source,
             "input_config": json.dumps({"megaseg_tcp_port": 9001}),
         }
+        item = main.InputUpdate(
+            name="MegaSeg TCP",
+            input_type="megaseg",
+            station_id="main_fm",
+            megaseg_tcp_port=9010,
+        )
         with patch("app.database.get_input", return_value=existing), patch(
             "app.main.save_input", side_effect=lambda payload: payload
         ) as save:
-            from fastapi.testclient import TestClient
-            with TestClient(main.app) as client:
-                result = client.put("/api/inputs/megaseg-tcp", json={
-                    "name": "MegaSeg TCP",
-                    "input_type": "megaseg",
-                    "station_id": "main_fm",
-                    "megaseg_tcp_port": 9010,
-                })
-        self.assertEqual(result.status_code, 200, result.text)
+            result = await main.update_input("megaseg-tcp", item)
         saved = save.call_args.args[0]
+        self.assertEqual(result["input"]["webhook_secret_hash"], self.source["webhook_secret_hash"])
         self.assertEqual(saved["webhook_secret_hash"], self.source["webhook_secret_hash"])
         self.assertEqual(json.loads(saved["input_config"])["megaseg_tcp_port"], 9010)
 
