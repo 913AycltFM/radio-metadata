@@ -43,3 +43,24 @@ If NexGen and Radio Metadata run on different computers, place the export in a s
 
 - [RCS NexGen: Now-Playing Song Data Setup](https://www.mediarealm.com.au/articles/metaradio-rcs-nexgen-nowplaying/) — describes the NexGen XML export settings and the file-based fallback.
 - [Exporting Now-Playing Data from RCS NexGen](https://www.mediarealm.com.au/articles/exporting-now-playing-data-rcs-nexgen/) — describes NexGen's XML export configuration.
+
+
+## Additional export modes reviewed — 2026-12-11
+
+The NexGen export dialog supports more than the file route:
+
+- **XML → TCP-IP:** NexGen can send its configured XML export to a destination IP address and port. The published MetaRadio setup describes selecting Songs, exporting one next event, and mapping Title, Artist, Length in Seconds, Song Category, Audio Number, Cut Number, Date, and Time. It also notes that some NexGen installations have difficulty sending TCP data to third-party receivers.
+- **XML → HTTP Export:** a published integration guide describes sending XML to a web server, with the destination URL, CGI script, and query-string variable configured in NexGen. This is a URL-encoded XML delivery workflow, not necessarily a raw XML HTTP POST.
+- **Standard → TCP-IP:** NexGen can also send delimited fields with configured lead text and record separators. This is a separate format and must not be parsed as XML.
+
+### Radio Metadata support boundary
+
+The **Generic File → XML** route above is the supported NexGen workflow today. Radio Metadata does not currently have a dedicated NexGen TCP-IP XML listener, NexGen HTTP Export receiver, or NexGen Standard TCP parser. Do not configure NexGen to send to the RCS Zetta listener or assume its XML structure matches Zetta Lite.
+
+A dedicated TCP receiver can be added safely once a representative NexGen XML export is available or the vendor publishes a complete schema/framing specification. For HTTP Export, implementation must match the actual configured query parameter and encoding. A Standard TCP parser must be a separate mode with configurable field and record separators. No sample payload or undocumented fixed schema has been invented here.
+
+### Updated references
+
+- [Media Realm — RCS NexGen Now-Playing Song Data Setup](https://www.mediarealm.com.au/articles/metaradio-rcs-nexgen-nowplaying/) — documents XML over TCP-IP and the XML file fallback, including the NexGen export field selections.
+- [Media Realm — Exporting Now-Playing Data from RCS NexGen](https://www.mediarealm.com.au/articles/exporting-now-playing-data-rcs-nexgen/) — documents XML HTTP Export and its URL, CGI script, and query-variable configuration.
+- [Futuri — NexGen Now Playing Export](https://futurimedia.freshdesk.com/support/solutions/articles/44001304363-advanced-automation-integration-now-playing-from-nexgen-futuri-streaming-) — documents a NexGen XML TCP-IP export configured for a Futuri destination; its destination ports and credentials are specific to that Futuri integration and must not be reused as Radio Metadata defaults.
