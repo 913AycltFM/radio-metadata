@@ -5518,14 +5518,24 @@ app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 
 
 DASHBOARD_SECTION_PATHS = {
-    "InputSystems", "OutputSystems", "MergeData", "MessageScheduler",
-    "InputScheduling", "DataRules", "ArtworkLibrary", "SongHistory",
-    "LiveOverrides", "RadioText", "RDS", "RDSOutputs", "SystemLogs", "Settings",
+    "Input_Systems", "Output_Systems", "Merge_Data", "Message_Scheduler",
+    "Input_Scheduling", "Data_Rules", "Artwork_Library", "Song_History",
+    "Live_Overrides", "RadioText", "RDS", "RDS_Outputs", "System_Logs", "Settings",
+}
+DASHBOARD_SECTION_REDIRECTS = {
+    "InputSystems": "Input_Systems", "OutputSystems": "Output_Systems",
+    "MergeData": "Merge_Data", "MessageScheduler": "Message_Scheduler",
+    "InputScheduling": "Input_Scheduling", "DataRules": "Data_Rules",
+    "ArtworkLibrary": "Artwork_Library", "SongHistory": "Song_History",
+    "LiveOverrides": "Live_Overrides", "RDSOutputs": "RDS_Outputs",
+    "SystemLogs": "System_Logs",
 }
 
 
 @app.get("/{section_path:path}")
-async def dashboard_section(section_path: str) -> FileResponse:
+async def dashboard_section(section_path: str) -> Response:
+    if section_path in DASHBOARD_SECTION_REDIRECTS:
+        return RedirectResponse(f"/{DASHBOARD_SECTION_REDIRECTS[section_path]}", status_code=308)
     if section_path not in DASHBOARD_SECTION_PATHS:
         raise HTTPException(status_code=404, detail="Page not found.")
     return FileResponse(ROOT / "static" / "index.html")
