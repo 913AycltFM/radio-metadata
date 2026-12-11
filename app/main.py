@@ -803,11 +803,16 @@ class DataRulePreview(BaseModel):
 
 class OutputCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    transport: Literal["http", "tcp", "udp", "icecast", "shoutcast", "file"] = "http"
+    transport: Literal["http", "tcp", "udp", "icecast", "shoutcast", "file", "nprcadence"] = "http"
     method: Literal["GET", "POST"] = "POST"
     url: str = Field(default="", max_length=2048)
     server_url: str = Field(default="", max_length=2048)
     file_path: str = Field(default="", max_length=2048)
+    cadence_base_url: str = Field(default="https://cadence.nprstations.org", max_length=2048)
+    cadence_channel_id: str = Field(default="", max_length=80)
+    cadence_client_id: str = Field(default="", max_length=500)
+    cadence_client_secret: str = Field(default="", max_length=2048)
+    cadence_timezone: str = Field(default="America/Chicago", max_length=80)
     host: str = Field(default="", max_length=253)
     port: int | None = Field(default=None, ge=1, le=65535)
     append_newline: bool = True
@@ -823,6 +828,16 @@ class OutputCreate(BaseModel):
     def validate_destination(self) -> "OutputCreate":
         if self.transport == "file" and (not self.file_path.strip() or not Path(self.file_path.strip()).is_absolute()):
             raise ValueError("File output requires an absolute metadata file path.")
+        if self.transport == "nprcadence":
+            parsed = urlsplit(self.cadence_base_url.strip())
+            if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
+                raise ValueError("NPR Cadence requires a secure HTTPS base URL without credentials, query parameters, or a fragment.")
+            if not re.fullmatch(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", self.cadence_channel_id.strip()):
+                raise ValueError("NPR Cadence requires a valid 36-character Channel ID (UUID).")
+            try:
+                ZoneInfo(self.cadence_timezone.strip())
+            except (ZoneInfoNotFoundError, ValueError):
+                raise ValueError("Enter a valid IANA timezone, such as America/Chicago.")
         if self.transport in {"icecast", "shoutcast"}:
             self.url = self.server_url.strip()
         if self.transport in {"http", "icecast", "shoutcast"}:
@@ -844,6 +859,11 @@ def output_payload(item: OutputCreate, output_id: str | None = None) -> dict[str
         "id": safe_id, "name": item.name.strip(), "transport": item.transport,
         "method": item.method, "url": item.url.strip(), "host": item.host.strip(),
         "file_path": item.file_path.strip(),
+        "cadence_base_url": item.cadence_base_url.strip().rstrip("/"),
+        "cadence_channel_id": item.cadence_channel_id.strip(),
+        "cadence_client_id": item.cadence_client_id.strip(),
+        "cadence_client_secret": item.cadence_client_secret,
+        "cadence_timezone": item.cadence_timezone.strip(),
         "port": item.port, "append_newline": item.append_newline,
         "server_username": item.server_username.strip(), "server_password": item.server_password,
         "mount": item.mount.strip(), "stream_id": item.stream_id,
@@ -5452,6 +5472,8 @@ async def outputs() -> dict[str, Any]:
 async def create_output(item: OutputCreate) -> dict[str, Any]:
     if item.transport in {"icecast", "shoutcast"} and not item.server_password:
         raise HTTPException(status_code=422, detail="A streaming-server password is required.")
+    if item.transport == "nprcadence" and (not item.cadence_client_id.strip() or not item.cadence_client_secret):
+        raise HTTPException(status_code=422, detail="NPR Cadence Client ID and Client Secret are required.")
     payload = output_payload(item)
     if any(existing["id"] == payload["id"] for existing in list_outputs()):
         payload["id"] = f"{payload['id']}-{uuid4().hex[:6]}"
@@ -5471,6 +5493,11 @@ async def update_output(output_id: str, item: OutputCreate) -> dict[str, Any]:
         payload["server_password"] = existing.get("server_password", "")
     if item.transport in {"icecast", "shoutcast"} and not payload.get("server_password"):
         raise HTTPException(status_code=422, detail="A streaming-server password is required.")
+    if item.transport == "nprcadence":
+        payload["cadence_client_id"] = payload.get("cadence_client_id") or existing.get("cadence_client_id", "")
+        payload["cadence_client_secret"] = payload.get("cadence_client_secret") or existing.get("cadence_client_secret", "")
+        if not payload["cadence_client_id"] or not payload["cadence_client_secret"]:
+            raise HTTPException(status_code=422, detail="NPR Cadence Client ID and Client Secret are required.")
     saved = save_output(payload)
     saved.pop("server_password", None)
     saved["password_configured"] = bool(payload.get("server_password"))
