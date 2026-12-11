@@ -93,10 +93,9 @@ class NPRComposerInputTests(unittest.TestCase):
         self.assertEqual(result["program_name"], "Morning Edition")
 
     def test_supports_legacy_track_response_shape(self):
-        client = AsyncMock()
-        client.get.return_value = self.response({
+        client = self.client(self.response({
             "Track": {"name": "Legacy Track", "artistName": "Legacy Artist"}
-        })
+        }))
         result = asyncio.run(main.read_npr_composer_input(client, self.source, record_history=False))
         self.assertTrue(result["online"])
         self.assertEqual(result["title"], "Legacy Track")
@@ -136,13 +135,12 @@ class NPRComposerInputTests(unittest.TestCase):
         self.assertEqual(response.json()["metadata"]["program_name"], "Test Program")
 
     def test_supports_snake_case_on_now_and_duration_seconds(self):
-        client = AsyncMock()
-        client.get.return_value = self.response({
+        client = self.client(self.response({
             "on_now": {
                 "song": {"title": "Snake Case Song", "artist": "Snake Case Artist", "duration": 201},
                 "program": {"program_name": "Afternoon Music", "format": "Music"},
             }
-        })
+        }))
         result = asyncio.run(main.read_npr_composer_input(client, self.source, record_history=False))
         self.assertTrue(result["online"])
         self.assertEqual(result["title"], "Snake Case Song")
@@ -152,10 +150,9 @@ class NPRComposerInputTests(unittest.TestCase):
         self.assertEqual(result["program_format"], "Music")
 
     def test_uses_program_when_song_payload_is_not_an_object(self):
-        client = AsyncMock()
-        client.get.return_value = self.response({
+        client = self.client(self.response({
             "onNow": {"song": [], "program": {"name": "All Things Considered"}}
-        })
+        }))
         result = asyncio.run(main.read_npr_composer_input(client, self.source, record_history=False))
         self.assertTrue(result["online"])
         self.assertEqual(result["title"], "All Things Considered")
