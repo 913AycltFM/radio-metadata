@@ -34,6 +34,37 @@ class FakeClient:
 
 
 class HttpInputTests(unittest.IsolatedAsyncioTestCase):
+    async def test_invalid_json_configuration_returns_offline_error(self):
+        result = await read_http_input(FakeClient(FakeResponse({})), {
+            "id": "http-source", "name": "HTTP Source",
+            "base_url": "https://example.com/metadata",
+            "input_config": "{invalid",
+        }, record_history=False)
+        self.assertFalse(result["online"])
+        self.assertIn("invalid JSON", result["error"])
+
+    async def test_non_object_configuration_returns_clear_error(self):
+        result = await read_http_input(FakeClient(FakeResponse({})), {
+            "id": "http-source", "name": "HTTP Source",
+            "base_url": "https://example.com/metadata",
+            "input_config": "[]",
+        }, record_history=False)
+        self.assertFalse(result["online"])
+        self.assertIn("JSON object", result["error"])
+
+    async def test_rejects_invalid_custom_headers_and_methods(self):
+        for config, expected in [
+            ({"custom_headers": []}, "custom headers"),
+            ({"request_method": "DELETE"}, "GET or POST"),
+        ]:
+            result = await read_http_input(FakeClient(FakeResponse({})), {
+                "id": "http-source", "name": "HTTP Source",
+                "base_url": "https://example.com/metadata",
+                "input_config": json.dumps(config),
+            }, record_history=False)
+            self.assertFalse(result["online"])
+            self.assertIn(expected, result["error"])
+
     async def test_nested_json_mapping_and_bearer_auth(self):
         response = FakeResponse({"now_playing": {"song": {"artist": "Artist", "title": "Track"}}})
         client = FakeClient(response)
