@@ -5479,7 +5479,9 @@ async def create_output(item: OutputCreate) -> dict[str, Any]:
         payload["id"] = f"{payload['id']}-{uuid4().hex[:6]}"
     saved = save_output(payload)
     saved.pop("server_password", None)
+    saved.pop("cadence_client_secret", None)
     saved["password_configured"] = bool(payload.get("server_password"))
+    saved["cadence_secret_configured"] = bool(payload.get("cadence_client_secret"))
     return {"output": saved}
 
 
