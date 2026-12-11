@@ -136,9 +136,7 @@ if [[ "${EUID}" -ne 0 ]]; then
   exit 1
 fi
 
-# Run outside the application service cgroup. Restarting the application from
-# a child process inside its own cgroup would kill the updater before it can
-# write the final update status.
+# Run outside the application service cgroup so the updater survives restarts.
 if [[ "${RADIO_METADATA_UPDATE_WORKER:-0}" != "1" ]]; then
   systemd-run --unit=radio-metadata-update --collect --property=Type=oneshot /usr/bin/env RADIO_METADATA_UPDATE_WORKER=1 /usr/local/sbin/radio-metadata-update
   exit 0
@@ -155,33 +153,56 @@ write_status() {
   chown root:"$APP_USER" "$tmp"
   mv -f "$tmp" "$STATUS"
 }
+
 GIT=(git -c "safe.directory=$APP_DIR" -C "$APP_DIR")
 OLD_COMMIT=""
+APP_PORT="$(awk -F= '$1 == "APP_PORT" {gsub(/[[:space:]]/, "", $2); print $2}' "$APP_DIR/.env" | tail -n1)"
+APP_PORT="${APP_PORT:-8000}"
+
+http_check() {
+  "$APP_DIR/.venv/bin/python" -c 'import sys, urllib.request; r=urllib.request.urlopen(sys.argv[1], timeout=5); sys.exit(0 if r.status == 200 else 1)' "http://127.0.0.1:${APP_PORT}/login"
+}
 
 rollback() {
   local code=$?
   trap - ERR
-  echo "ERROR: updater failed with exit code $code"
+  echo "ERROR: updater failed with exit code $code; attempting rollback."
   if [[ -n "$OLD_COMMIT" ]]; then
     "${GIT[@]}" reset --hard "$OLD_COMMIT" || true
-    "$APP_DIR/.venv/bin/pip" install -r "$APP_DIR/requirements.txt" || true
+    "$APP_DIR/.venv/bin/pip" install --retries 3 --timeout 30 -r "$APP_DIR/requirements.txt" || true
+    "$APP_DIR/.venv/bin/python" -m compileall -q "$APP_DIR/app" || true
+    systemctl restart radio-metadata || true
+    for attempt in $(seq 1 30); do
+      if systemctl is-active --quiet radio-metadata && http_check; then
+        echo "Rollback restored the previous application and the login page is responding."
+        break
+      fi
+      sleep 2
+    done
   fi
-  write_status failed "Update failed. See /var/log/radio-metadata-update.log for details."
-  systemctl restart radio-metadata || true
+  write_status failed "Update failed. Previous version rollback was attempted; see /var/log/radio-metadata-update.log."
   exit "$code"
 }
-trap rollback ERR
 
 if [[ ! -d "$APP_DIR/.git" ]]; then
   echo "ERROR: Git repository not found at $APP_DIR"
-  false
+  exit 1
 fi
 REMOTE="$("${GIT[@]}" remote get-url origin)"
 if [[ "$REMOTE" != "https://github.com/913AycltFM/radio-metadata.git" ]]; then
   echo "ERROR: unexpected Git remote: $REMOTE"
-  false
+  exit 1
 fi
+
+# Never overwrite or reset operator changes. Require a clean checkout first.
+if [[ -n "$("${GIT[@]}" status --porcelain)" ]]; then
+  echo "ERROR: local changes detected in $APP_DIR; refusing to update."
+  write_status failed "Update not started because local repository changes must be reviewed first."
+  exit 1
+fi
+
 OLD_COMMIT="$("${GIT[@]}" rev-parse HEAD)"
+trap rollback ERR
 write_status running "Downloading the latest Radio Metadata update."
 
 FETCH_OK=0
@@ -197,8 +218,10 @@ if [[ "$FETCH_OK" -ne 1 ]]; then
   echo "ERROR: GitHub download failed after 3 attempts."
   false
 fi
+
 "${GIT[@]}" merge --ff-only origin/main
 chown -R "$APP_USER:$APP_USER" "$APP_DIR"
+
 PIP_OK=0
 for attempt in 1 2 3; do
   echo "Dependency installation attempt $attempt of 3"
@@ -212,20 +235,25 @@ if [[ "$PIP_OK" -ne 1 ]]; then
   echo "ERROR: dependency installation failed after 3 attempts."
   false
 fi
+
+echo "Checking Python syntax."
+"$APP_DIR/.venv/bin/python" -m compileall -q "$APP_DIR/app"
+"$APP_DIR/.venv/bin/python" -m pip check
+
+echo "Restarting Radio Metadata."
 systemctl restart radio-metadata
 for attempt in $(seq 1 30); do
-  if systemctl is-active --quiet radio-metadata; then
-    write_status success "Radio Metadata was updated successfully."
+  if systemctl is-active --quiet radio-metadata && http_check; then
+    write_status success "Radio Metadata was updated and the login page passed its HTTP health check."
     trap - ERR
     echo "===== Radio Metadata update completed successfully $(date -u +%Y-%m-%dT%H:%M:%SZ) ====="
     exit 0
   fi
   sleep 2
 done
-echo "ERROR: Radio Metadata did not become active after restart."
+
+echo "ERROR: Radio Metadata did not pass its service and login-page health checks."
 false
-trap - ERR
-echo "===== Radio Metadata update completed successfully $(date -u +%Y-%m-%dT%H:%M:%SZ) ====="
 UPDATER
 chown root:root /usr/local/sbin/radio-metadata-update
 chmod 750 /usr/local/sbin/radio-metadata-update
