@@ -92,6 +92,42 @@ class XdevelInputTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(metadata["title"], "Song")
         dispatch.assert_awaited_once()
 
+    async def test_udp_receiver_processes_datagrams_in_arrival_order(self):
+        receiver = main.XdevelUDPReceiver(self.source(), queue_limit=4)
+        receiver.connection_made(None)
+        try:
+            with patch("app.main.process_xdevel_record", new_callable=AsyncMock) as process:
+                receiver.datagram_received(b"Artist - First", ("127.0.0.1", 4000))
+                receiver.datagram_received(b"Artist - Second", ("127.0.0.1", 4000))
+                await receiver.queue.join()
+                self.assertEqual(process.await_count, 2)
+                self.assertEqual(process.await_args_list[0].args[1], b"Artist - First")
+                self.assertEqual(process.await_args_list[1].args[1], b"Artist - Second")
+        finally:
+            receiver.connection_lost(None)
+            with self.assertRaises(asyncio.CancelledError):
+                await receiver.worker
+
+    async def test_udp_receiver_drops_packets_when_queue_is_full(self):
+        receiver = main.XdevelUDPReceiver(self.source(), queue_limit=1)
+        receiver.datagram_received(b"Artist - First", ("127.0.0.1", 4000))
+        receiver.datagram_received(b"Artist - Second", ("127.0.0.1", 4000))
+        self.assertEqual(receiver.queue.qsize(), 1)
+        receiver.connection_made(None)
+        try:
+            with patch("app.main.process_xdevel_record", new_callable=AsyncMock) as process:
+                await receiver.queue.join()
+                process.assert_awaited_once()
+        finally:
+            receiver.connection_lost(None)
+            with self.assertRaises(asyncio.CancelledError):
+                await receiver.worker
+
+    async def test_udp_receiver_rejects_datagrams_above_udp_payload_limit(self):
+        receiver = main.XdevelUDPReceiver(self.source(), queue_limit=1)
+        receiver.datagram_received(b"x" * 65508, ("127.0.0.1", 4000))
+        self.assertEqual(receiver.queue.qsize(), 0)
+
     async def test_tcp_handler_reads_newline_delimited_records(self):
         import asyncio
 
