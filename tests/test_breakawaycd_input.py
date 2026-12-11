@@ -60,6 +60,21 @@ class BreakawayCDInputTests(unittest.IsolatedAsyncioTestCase):
             await main._process_breakawaycd_message(self.source(), b"not-json")
         record.assert_not_called()
 
+    async def test_invalid_configuration_and_mapping_shapes_are_ignored(self):
+        cases = [
+            ("[]", {"track": {"title": "Song"}}),
+            (json.dumps({"mqtt_mapping": []}), {"track": {"title": "Song"}}),
+            (json.dumps({"mqtt_mapping": {"title": ["track", "title"]}}), {"track": {"title": "Song"}}),
+            (json.dumps({"mqtt_mapping": {"artist": "track.artist"}}), {"track": {"artist": "Artist"}}),
+            (json.dumps({"mqtt_mapping": {"unknown": "track.value", "title": "track.title"}}), {"track": {"title": "Song"}}),
+        ]
+        with patch("app.main.record_now_playing") as record:
+            for input_config, message in cases:
+                source = self.source()
+                source["input_config"] = input_config
+                await main._process_breakawaycd_message(source, json.dumps(message).encode())
+        record.assert_not_called()
+
     def test_create_requires_broker_topic_and_title_mapping(self):
         with self.assertRaises(ValueError):
             main.InputCreate(
