@@ -1,7 +1,6 @@
 import asyncio
 import json
 import unittest
-from unittest.mock import patch
 
 import httpx
 
@@ -17,7 +16,7 @@ class OpenWeatherInputTests(unittest.TestCase):
 
     def test_non_object_configuration_returns_clear_error(self):
         source = dict(self.source, input_config="[]")
-        result = asyncio.run(main.read_openweather_input(AsyncMock(), source, record_history=False))
+        result = self.run_reader(lambda request: self.fail("No request should be made"), source)
         self.assertFalse(result["online"])
         self.assertIn("JSON object", result["error"])
 
