@@ -1419,6 +1419,10 @@ def _parse_zararadio_filename(value: str, mode: str, separator: str) -> tuple[st
     raw = str(value or "").strip().strip('"').strip()
     if not raw:
         raise ValueError("ZaraRadio CurrentSong.txt is empty.")
+    if any(ord(character) < 32 or ord(character) == 127 for character in raw):
+        raise ValueError("ZaraRadio filename contains an unsupported control character.")
+    if not separator or not separator.strip() or any(ord(character) < 32 or ord(character) == 127 for character in separator):
+        raise ValueError("ZaraRadio filename separator must contain printable, non-whitespace text.")
     filename = raw.replace("\\", "/").rsplit("/", 1)[-1]
     stem = Path(filename).stem
     if mode == "title-artist":
