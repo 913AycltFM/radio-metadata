@@ -42,6 +42,23 @@ class WestwoodOneParserTests(unittest.TestCase):
         self.assertEqual(parsed["title"], "Uptown Funk")
         self.assertEqual(parsed["duration"], 213)
 
+    def test_rejects_invalid_delimited_column_mapping_values(self):
+        invalid_mappings = [
+            ({"artist": 1}, "title column"),
+            ({"title": 0}, "artist column"),
+            ({"title": "0", "artist": 1}, "title column"),
+            ({"title": 0, "artist": True}, "artist column"),
+            ({"title": 0, "artist": 1, "duration": -1}, "duration column"),
+            ({"title": 0, "artist": 1, "unknown": 2}, "unsupported field"),
+        ]
+        for mapping, expected_error in invalid_mappings:
+            with self.subTest(mapping=mapping), self.assertRaisesRegex(ValueError, expected_error):
+                parse_westwoodone_datagram(
+                    "Rodeo,Garth Brooks,213",
+                    format_mode="delimited",
+                    mapping=mapping,
+                )
+
     def test_rejects_missing_artist_or_title_and_unknown_format(self):
         with self.assertRaisesRegex(ValueError, "did not match the configured named-group pattern"):
             parse_westwoodone_datagram("DPS=Rodeo", format_mode="dps")
