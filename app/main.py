@@ -434,8 +434,8 @@ class InputCreate(BaseModel):
         elif self.input_type == "zararadio":
             if not self.zararadio_path.strip() or not Path(self.zararadio_path).is_absolute():
                 raise ValueError("ZaraRadio 1.6.2 requires an absolute path to CurrentSong.txt.")
-            if "\\n" in self.zararadio_separator or "\\r" in self.zararadio_separator:
-                raise ValueError("ZaraRadio filename separator cannot contain a line break.")
+            if not self.zararadio_separator.strip() or any(ord(character) < 32 or ord(character) == 127 for character in self.zararadio_separator):
+                raise ValueError("ZaraRadio filename separator must contain printable, non-whitespace text.")
             if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", self.station_id.strip()):
                 raise ValueError("ZaraRadio 1.6.2 requires a destination station ID.")
         elif self.input_type == "playoutone_standard":
@@ -1436,6 +1436,15 @@ def _parse_zararadio_filename(value: str, mode: str, separator: str) -> tuple[st
     return title, artist
 
 
+def _read_zararadio_current_song(path: str) -> bytes:
+    """Read at most one byte beyond the 64 KiB CurrentSong.txt limit."""
+    with Path(path).open("rb") as handle:
+        content = handle.read(65537)
+    if len(content) > 65536:
+        raise ValueError("ZaraRadio CurrentSong.txt exceeds 64 KiB.")
+    return content
+
+
 def _read_zararadio_id3(media_path: str) -> dict[str, str]:
     from mutagen import File as MutagenFile
     path = Path(media_path)
@@ -1478,9 +1487,7 @@ async def read_zararadio_input(source: dict[str, Any], *, record_history: bool =
         current_file = Path(path)
         if not current_file.is_file():
             raise ValueError(f"ZaraRadio CurrentSong.txt was not found: {path}")
-        content = await asyncio.to_thread(current_file.read_bytes)
-        if len(content) > 65536:
-            raise ValueError("ZaraRadio CurrentSong.txt exceeds 64 KiB.")
+        content = await asyncio.to_thread(_read_zararadio_current_song, str(current_file))
         lines = content.decode("utf-8-sig").strip().splitlines()
         if not lines or not lines[0].strip():
             raise ValueError("ZaraRadio CurrentSong.txt is empty or has no current item.")
