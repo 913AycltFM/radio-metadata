@@ -14,22 +14,31 @@ In StationPlaylist Studio, open **Options → Now Playing → File Output** and 
 - `%h` — track start time
 - `%Z` — track type
 
-Use a template similar to this, saving it with an XML extension:
+Use the following template as a starting point, saving it with an XML extension:
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
-<nowplaying>
-  <artist>%a</artist>
-  <title>%t</title>
+<StationPlaylist>
+  <artist><![CDATA[%a]]></artist>
+  <title><![CDATA[%t]]></title>
+  <album><![CDATA[%T]]></album>
   <duration>%S</duration>
-</nowplaying>
+  <starttime><![CDATA[%d %h]]></starttime>
+  <filename><![CDATA[%f]]></filename>
+  <comment><![CDATA[%C]]></comment>
+  <type><![CDATA[%Z]]></type>
+  <category><![CDATA[%c]]></category>
+  <label><![CDATA[%L]]></label>
+  <composer><![CDATA[%D]]></composer>
+  <isrc><![CDATA[%I]]></isrc>
+</StationPlaylist>
 ```
 
-The XML structure is customizable. Keep the element names consistent with the field mapping configured in Radio Metadata.
+The field placeholders are supplied by StationPlaylist Studio. The template includes the current artist, title, album, duration, start date/time text, filename, comment, track type, category, label, composer, and ISRC. If you customize the XML element names or hierarchy, update the XML field mapping in Radio Metadata to match.
 
 ## 2. Make the file readable by Radio Metadata
 
-The file must exist on the Radio Metadata server and be readable by the service account. If StationPlaylist Studio runs on another computer, place the output in a shared location that is mounted on the Radio Metadata server. The file input currently reads a local filesystem path; it does not receive FTP uploads itself.
+The file must exist on the Radio Metadata server and be readable by the service account. If StationPlaylist Studio runs on another computer, place the output in a shared location that is mounted on the Radio Metadata server. Radio Metadata currently reads a local filesystem path; it does not run an FTP server or receive FTP uploads itself.
 
 ## 3. Add the input
 
@@ -41,20 +50,23 @@ In Radio Metadata, open **Inputs → Add metadata input**:
 
    ```json
    {
-     "artist": "nowplaying/artist",
-     "title": "nowplaying/title",
-     "duration": "nowplaying/duration"
+     "artist": "StationPlaylist/artist",
+     "title": "StationPlaylist/title",
+     "album": "StationPlaylist/album",
+     "duration": "StationPlaylist/duration",
+     "asset_type": "StationPlaylist/type",
+     "playout_id": "StationPlaylist/filename"
    }
    ```
 
-   XML paths may include the document root. Namespace prefixes are not required; matching uses the XML element local names.
-5. Choose a polling interval and save.
+   These are the default paths for the template above. XML paths may include the document root. Namespace prefixes are not required; matching uses the XML element local names.
+4. Choose a polling interval (1–300 seconds) and save.
 
-Radio Metadata reads the file at each poll. A title element is required. Duration is converted to an integer when possible.
+Radio Metadata requires a non-empty title. The duration in seconds is converted to an integer; a minutes:seconds value is also accepted. Track-type codes are converted to readable labels. The StationPlaylist start date/time is retained as text; it is not treated as a timezone-aware timestamp.
 
 ## Important limitations
 
-- The StationPlaylist connector reads a local XML file only. It does not provide an FTP server, fetch remote XML URLs, or connect directly to StationPlaylist Studio's proprietary internals.
+- The StationPlaylist connector reads a local XML file only. It does not provide an FTP server, fetch remote XML URLs, or connect directly to StationPlaylist Studio's proprietary internals. StationPlaylist's separate TCP/UDP, serial, and HTTP output options are not implemented by this file connector.
 - If the XML file is stored on a separate Windows computer, you must arrange a secure shared/mounted filesystem path that the Radio Metadata service can read.
 - StationPlaylist Studio's output template and field placeholders are documented by StationPlaylist and may vary by Studio version.
 - A successful file read confirms that the XML was parsed and mapped; it does not certify every StationPlaylist configuration.
