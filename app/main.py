@@ -1075,6 +1075,7 @@ async def read_rss_input(client: httpx.AsyncClient, source: dict[str, Any], *, r
             "online": True, "title": title, "artist": str(values.get("artist") or ""),
             "album": str(values.get("album") or ""), "art": str(values.get("art") or ""),
             "asset_type": str(values.get("asset_type") or ""),
+            "playout_id": str(values.get("playout_id") or ""),
             "duration": _coerce_optional_int(values.get("duration")), "dj": values.get("dj"),
             "listeners": _coerce_optional_int(values.get("listeners")), "next_title": str(values.get("next_title") or ""),
             "received_at": datetime.now(timezone.utc).isoformat(),
@@ -1541,7 +1542,9 @@ async def read_file_input(source: dict[str, Any], *, record_history: bool = True
             values = {"artist": artist, "title": title, "duration": duration}
         elif file_format == "xml":
             root = ET.fromstring(text_content)
-            if source.get("input_type") == "imediatech":
+            if source.get("input_type") == "aeron":
+                values = _read_aeron_xml(root)
+            elif source.get("input_type") == "imediatech":
                 values = _read_imediatech_xml(root)
             elif source.get("input_type") == "jazler":
                 values = _read_jazler_xml(root)
