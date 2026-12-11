@@ -5349,9 +5349,21 @@ async def receive_zenon_metadata(input_id: str, request: Request) -> dict[str, A
     if not supplied or not hmac.compare_digest(actual, expected):
         raise HTTPException(status_code=401, detail="Invalid Zenon Media token")
     content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
-    raw = await request.body()
-    if len(raw) > 65536:
-        raise HTTPException(status_code=413, detail="Zenon XML payload exceeds 64 KiB")
+    content_length = request.headers.get("content-length")
+    if content_length:
+        try:
+            if int(content_length) > 65536:
+                raise HTTPException(status_code=413, detail="Zenon XML payload exceeds 64 KiB")
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="Invalid Content-Length header") from exc
+    body = bytearray()
+    async for chunk in request.stream():
+        body.extend(chunk)
+        if len(body) > 65536:
+            raise HTTPException(status_code=413, detail="Zenon XML payload exceeds 64 KiB")
+    raw = bytes(body)
+    # Starlette's form parser can now consume the already-bounded multipart body.
+    request._body = raw
     if content_type == "multipart/form-data":
         try:
             form = await request.form()
