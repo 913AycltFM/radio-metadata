@@ -134,12 +134,11 @@ Dedicated setup guides:
 - [Scott Studio SS32](docs/SCOTT_STUDIO_SS32.md) — Type-E XML now-playing over TCP; SS32 connects to Radio Metadata.
 - [BSI Simian Pro 2.3](docs/SIMIAN_PRO_23.md) — Dynamic HTML `MetaNow` XML file polling.
 - [ZaraRadio 1.6.2](docs/ZARARADIO_1_6_2.md) — `CurrentSong.txt` file input, ID3 tags, and filename formats.
-- [BSI Simian Pro 2.3](docs/SIMIAN_PRO_23.md) — Dynamic HTML `MetaNow` XML file polling.
 - [StationPlaylist Studio](docs/STATIONPLAYLIST_STUDIO.md)
 
 Generic HTTP, file, TCP, RSS/Atom, and Icecast inputs are configured directly in the dashboard.
 
-**Radio.Cloud compatibility research:** MetaRadio lists Radio.Cloud as an input, but the publicly accessible vendor material located so far does not document a supported metadata export format, endpoint, authentication method, or push protocol for a third-party receiver. Radio.Cloud is therefore still a compatibility target, not one of the 25 implemented connectors. We will add a dedicated connector only after the vendor interface or a real sample feed is available; we will not guess at a private API.
+**Radio.Cloud compatibility research:** MetaRadio lists Radio.Cloud as an input, but the publicly accessible vendor material located so far does not document a supported metadata export format, endpoint, authentication method, or push protocol for a third-party receiver. Radio.Cloud is therefore still a compatibility target, not one of the 27 implemented connectors. We will add a dedicated connector only after the vendor interface or a real sample feed is available; we will not guess at a private API.
 
 The input list is a subset of the broader MetaRadio compatibility catalogue supplied as the project's feature-parity reference. Other automation systems and syndication sources remain on the roadmap until their protocols are researched, implemented, and tested. Radio Metadata does not transmit RF or playout audio; metadata input compatibility is separate from encoder and streaming-output compatibility.
 
