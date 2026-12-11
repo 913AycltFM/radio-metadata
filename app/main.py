@@ -3100,7 +3100,7 @@ async def _audiovault_feed_worker(source: dict[str, Any]) -> None:
     port = int(config.get("audiovault_port") or 4321)
     version = str(config.get("audiovault_version") or "10+")
     start_marker = "+CurrentEvent:" if version == "9.2" else "+CurrentEvent="
-    end_marker = "-\\n\\r" if version == "9.2" else "-\\r\\n"
+    end_marker = "-\n\r" if version == "9.2" else "-\r\n"
     while True:
         writer = None
         try:
