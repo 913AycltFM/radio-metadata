@@ -46,3 +46,9 @@ Once supplied, the connector can be implemented with the appropriate authenticat
 - [Dalet Galaxy five API documentation](https://help.dalet.com/galaxy/api/latest/) — WebService3 deployment, GraphQL endpoint, authentication, documented operations, playout station/studio configuration queries, and metadata subscriptions.
 - [Dalet API product page](https://www.dalet.com/tools/api/) — general third-party integration/API positioning; not a Galaxy now-playing protocol specification.
 - [Dalet 5.1e now-playing XML setup](https://www.mediarealm.com.au/articles/metaradio-dalet51-now-playing/) — documents a separate 5.1e file-export workflow and should not be applied to Galaxy without confirmation.
+
+## Follow-up review — 2026-12-11
+
+The current [Dalet Galaxy five API reference](https://help.dalet.com/galaxy/api/latest/) remains the authoritative public technical source located. It documents WebService3 GraphQL deployment, login/JWT bearer authentication, metadata operations, and subscriptions. It does not document a radio current-on-air query or playout-change subscription. Dalet's [developer documentation landing page](https://help.dalet.com/) links to this same Galaxy five developer guide; no separate public now-playing endpoint was identified.
+
+**Decision unchanged:** do not guess GraphQL operation names or fields. A Galaxy installation's GraphiQL schema and a real playout event sample are needed before coding a reader.
