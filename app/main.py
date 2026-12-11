@@ -185,6 +185,7 @@ class InputCreate(BaseModel):
     westwoodone_delimiter: Literal[",", ";", "\\t", "|"] = ","
     westwoodone_mapping: dict[str, int] = Field(default_factory=lambda: {"title": 0, "artist": 1, "duration": 2})
     westwoodone_dps_pattern: str = Field(default=r"DPS=\s*(?P<title>.*?)\s+by\s+(?P<artist>.+)", max_length=1000)
+    xdevel_protocol: Literal["tcp", "udp"] = "tcp"
     xdevel_port: int = Field(default=3603, ge=1024, le=65535)
     xdevel_separator: str = Field(default=" - ", min_length=1, max_length=30)
     xdevel_framing: Literal["newline", "null", "connection_close"] = "newline"
@@ -431,6 +432,8 @@ class InputCreate(BaseModel):
                 raise ValueError("Xdevel X-Automation requires a destination station ID.")
             if "\n" in self.xdevel_separator or "\r" in self.xdevel_separator or "\0" in self.xdevel_separator:
                 raise ValueError("Xdevel artist/title separator cannot contain framing characters.")
+            if self.xdevel_protocol not in {"tcp", "udp"}:
+                raise ValueError("Choose TCP or UDP for the Xdevel listener protocol.")
         elif self.input_type == "wideorbit":
             if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", self.station_id.strip()):
                 raise ValueError("WideOrbit requires a destination station ID.")
@@ -955,11 +958,11 @@ def input_payload(
         "id": safe_id,
         "name": item.name.strip(),
         "input_type": item.input_type,
-        "base_url": (f"udp://0.0.0.0:{item.westwoodone_port}" if item.input_type == "westwoodone" else f"tcp://0.0.0.0:{item.scottstudio_port}" if item.input_type == "scottstudio" else f"tcp://{item.audiovault_host.strip()}:{item.audiovault_port}" if item.input_type == "audiovault" else f"tcp://{item.tcp_host.strip()}:{item.tcp_port}" if item.input_type == "tcp" else item.sambroadcaster_path.strip() if item.input_type == "sambroadcaster" else f"tcp://0.0.0.0:{item.myriadocp_tcp_port}" if item.input_type == "myriadocp_tcp" else item.file_path.strip() if item.input_type in {"file", "stationplaylist", "aeron", "radiodj", "myriadocp", "omniplayer", "axeltech", "dalet51e", "encodad", "djb", "imediatech", "jazler", "virtualdj", "nowplaying2"} else item.playitlive_path.strip() if item.input_type == "playitlive" else item.playoutone_standard_path.strip() if item.input_type == "playoutone_standard" else item.proppfrexx_path.strip() if item.input_type == "proppfrexx" else item.bsiopx_path.strip() if item.input_type == "bsiopx" else f"tcp://0.0.0.0:{item.playoutone_port}" if item.input_type == "playoutone" else f"tcp://0.0.0.0:{item.skylla_port}" if item.input_type == "skylla" else f"tcp://{item.rivendell_host.strip()}:{item.rivendell_port}" if item.input_type == "rivendell" else f"tcp://0.0.0.0:{item.rcszetta_port}" if item.input_type == "rcszetta" else item.zararadio_path.strip() if item.input_type == "zararadio" else item.wideorbit_nowplaying_path.strip() if item.input_type == "wideorbit" and item.wideorbit_mode == "file" else f"tcp://0.0.0.0:{item.wideorbit_nowplaying_port}" if item.input_type == "wideorbit" else f"https://api.zeno.fm/mounts/metadata/subscribe/{item.zenofm_mount_point.strip()}" if item.input_type == "zenofm" else f"tcp://0.0.0.0:{item.xdevel_port}" if item.input_type == "xdevel" else f"/api/zenon/{safe_id}" if item.input_type == "zenon" else item.simian_path.strip() if item.input_type == "simian" else item.otsav_path.strip() if item.input_type == "otsav" else str(item.audio_url).rstrip("/") if item.input_type == "acrcloud" and item.audio_url else str(item.base_url).rstrip("/") if item.base_url else "https://contentdepot.prss.org" if item.input_type == "nprmetapub" else "https://spinitron.com/api" if item.input_type == "spinitron" else "https://api.openweathermap.org/data/2.5/weather" if item.input_type == "openweather" else f"mqtt://{item.mqtt_host.strip()}:{item.mqtt_port}/{item.mqtt_topic.strip()}" if item.input_type == "breakawaycd" else ""),
+        "base_url": (f"udp://0.0.0.0:{item.westwoodone_port}" if item.input_type == "westwoodone" else f"tcp://0.0.0.0:{item.scottstudio_port}" if item.input_type == "scottstudio" else f"tcp://{item.audiovault_host.strip()}:{item.audiovault_port}" if item.input_type == "audiovault" else f"tcp://{item.tcp_host.strip()}:{item.tcp_port}" if item.input_type == "tcp" else item.sambroadcaster_path.strip() if item.input_type == "sambroadcaster" else f"tcp://0.0.0.0:{item.myriadocp_tcp_port}" if item.input_type == "myriadocp_tcp" else item.file_path.strip() if item.input_type in {"file", "stationplaylist", "aeron", "radiodj", "myriadocp", "omniplayer", "axeltech", "dalet51e", "encodad", "djb", "imediatech", "jazler", "virtualdj", "nowplaying2"} else item.playitlive_path.strip() if item.input_type == "playitlive" else item.playoutone_standard_path.strip() if item.input_type == "playoutone_standard" else item.proppfrexx_path.strip() if item.input_type == "proppfrexx" else item.bsiopx_path.strip() if item.input_type == "bsiopx" else f"tcp://0.0.0.0:{item.playoutone_port}" if item.input_type == "playoutone" else f"tcp://0.0.0.0:{item.skylla_port}" if item.input_type == "skylla" else f"tcp://{item.rivendell_host.strip()}:{item.rivendell_port}" if item.input_type == "rivendell" else f"tcp://0.0.0.0:{item.rcszetta_port}" if item.input_type == "rcszetta" else item.zararadio_path.strip() if item.input_type == "zararadio" else item.wideorbit_nowplaying_path.strip() if item.input_type == "wideorbit" and item.wideorbit_mode == "file" else f"tcp://0.0.0.0:{item.wideorbit_nowplaying_port}" if item.input_type == "wideorbit" else f"https://api.zeno.fm/mounts/metadata/subscribe/{item.zenofm_mount_point.strip()}" if item.input_type == "zenofm" else f"{item.xdevel_protocol}://0.0.0.0:{item.xdevel_port}" if item.input_type == "xdevel" else f"/api/zenon/{safe_id}" if item.input_type == "zenon" else item.simian_path.strip() if item.input_type == "simian" else item.otsav_path.strip() if item.input_type == "otsav" else str(item.audio_url).rstrip("/") if item.input_type == "acrcloud" and item.audio_url else str(item.base_url).rstrip("/") if item.base_url else "https://contentdepot.prss.org" if item.input_type == "nprmetapub" else "https://spinitron.com/api" if item.input_type == "spinitron" else "https://api.openweathermap.org/data/2.5/weather" if item.input_type == "openweather" else f"mqtt://{item.mqtt_host.strip()}:{item.mqtt_port}/{item.mqtt_topic.strip()}" if item.input_type == "breakawaycd" else ""),
         "station_shortcode": item.zenofm_mount_point.strip() if item.input_type == "zenofm" else item.station_shortcode.strip(),
         "station_id": item.station_id.strip(),
         "webhook_secret_hash": webhook_secret_hash,
-        "input_config": json.dumps({"request_method":item.request_method,"response_format":item.response_format,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"audiovault_host":item.audiovault_host.strip(),"audiovault_port":item.audiovault_port,"audiovault_version":item.audiovault_version,"icecast_mountpoint":item.icecast_mountpoint.strip(),"radiodj_separator":item.radiodj_separator,"playitlive_path":item.playitlive_path.strip(),"playitlive_separator":item.playitlive_separator,"playoutone_standard_path":item.playoutone_standard_path.strip(),"playoutone_standard_separator":item.playoutone_standard_separator,"proppfrexx_path":item.proppfrexx_path.strip(),"proppfrexx_separator":item.proppfrexx_separator,"file_path":item.file_path,"sambroadcaster_path":item.sambroadcaster_path.strip(),"simian_path":item.simian_path.strip(),"zararadio_path":item.zararadio_path.strip(),"zararadio_format":item.zararadio_format,"zararadio_separator":item.zararadio_separator,"zenon_item_path":item.zenon_item_path.strip(),"zenofm_mount_point":item.zenofm_mount_point.strip(),"wideorbit_mode":item.wideorbit_mode,"wideorbit_nowplaying_path":item.wideorbit_nowplaying_path.strip(),"wideorbit_upcoming_path":item.wideorbit_upcoming_path.strip(),"wideorbit_nowplaying_port":item.wideorbit_nowplaying_port,"wideorbit_upcoming_port":item.wideorbit_upcoming_port,"xdevel_port":item.xdevel_port,"xdevel_separator":item.xdevel_separator,"xdevel_framing":item.xdevel_framing,"djb_format":item.djb_format,"file_format":("xml" if item.input_type in {"stationplaylist", "aeron", "myriadocp", "omniplayer", "axeltech", "dalet51e", "encodad", "imediatech"} else item.file_format),"field_mapping":item.field_mapping,"acrcloud_host":item.acrcloud_host.strip(),"acrcloud_access_key":item.acrcloud_access_key.strip(),"acrcloud_access_secret":item.acrcloud_access_secret,"acrcloud_sample_seconds":item.acrcloud_sample_seconds,"metapub_service_id":item.metapub_service_id.strip(),"metapub_api_key":item.metapub_api_key.strip(),"spinitron_api_key":item.spinitron_api_key.strip(),"metapub_timezone":item.metapub_timezone.strip(),"weather_api_key":item.weather_api_key.strip(),"weather_location":item.weather_location.strip(),"weather_latitude":item.weather_latitude,"weather_longitude":item.weather_longitude,"weather_units":item.weather_units,"weather_language":item.weather_language.strip(),"otsav_path":item.otsav_path.strip(),"otsav_format":item.otsav_format,"otsav_csv_has_header":item.otsav_csv_has_header,"otsav_csv_delimiter":item.otsav_csv_delimiter,"otsav_csv_mapping":item.otsav_csv_mapping,"otsav_text_pattern":item.otsav_text_pattern.strip(),"otsav_timezone":item.otsav_timezone.strip(),"playoutone_port":item.playoutone_port,"playoutone_mapping":item.playoutone_mapping,"skylla_port":item.skylla_port,"skylla_mapping":item.skylla_mapping,"mqtt_host":item.mqtt_host.strip(),"mqtt_port":item.mqtt_port,"mqtt_topic":item.mqtt_topic.strip(),"mqtt_username":item.mqtt_username.strip(),"mqtt_password":item.mqtt_password,"mqtt_tls":item.mqtt_tls,"mqtt_qos":item.mqtt_qos,"mqtt_mapping":item.mqtt_mapping,"bsiopx_path":item.bsiopx_path.strip(),"bsiopx_mapping":item.bsiopx_mapping,"rcszetta_port":item.rcszetta_port,"rivendell_host":item.rivendell_host.strip(),"rivendell_port":item.rivendell_port,"rivendell_extended":item.rivendell_extended,"scottstudio_port":item.scottstudio_port,"westwoodone_port":item.westwoodone_port,"westwoodone_format":item.westwoodone_format,"westwoodone_delimiter":item.westwoodone_delimiter,"westwoodone_mapping":item.westwoodone_mapping,"westwoodone_dps_pattern":item.westwoodone_dps_pattern,"megaseg_tcp_port":item.megaseg_tcp_port,"myriadocp_tcp_port":item.myriadocp_tcp_port}),
+        "input_config": json.dumps({"request_method":item.request_method,"response_format":item.response_format,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"audiovault_host":item.audiovault_host.strip(),"audiovault_port":item.audiovault_port,"audiovault_version":item.audiovault_version,"icecast_mountpoint":item.icecast_mountpoint.strip(),"radiodj_separator":item.radiodj_separator,"playitlive_path":item.playitlive_path.strip(),"playitlive_separator":item.playitlive_separator,"playoutone_standard_path":item.playoutone_standard_path.strip(),"playoutone_standard_separator":item.playoutone_standard_separator,"proppfrexx_path":item.proppfrexx_path.strip(),"proppfrexx_separator":item.proppfrexx_separator,"file_path":item.file_path,"sambroadcaster_path":item.sambroadcaster_path.strip(),"simian_path":item.simian_path.strip(),"zararadio_path":item.zararadio_path.strip(),"zararadio_format":item.zararadio_format,"zararadio_separator":item.zararadio_separator,"zenon_item_path":item.zenon_item_path.strip(),"zenofm_mount_point":item.zenofm_mount_point.strip(),"wideorbit_mode":item.wideorbit_mode,"wideorbit_nowplaying_path":item.wideorbit_nowplaying_path.strip(),"wideorbit_upcoming_path":item.wideorbit_upcoming_path.strip(),"wideorbit_nowplaying_port":item.wideorbit_nowplaying_port,"wideorbit_upcoming_port":item.wideorbit_upcoming_port,"xdevel_protocol":item.xdevel_protocol,"xdevel_port":item.xdevel_port,"xdevel_separator":item.xdevel_separator,"xdevel_framing":item.xdevel_framing,"djb_format":item.djb_format,"file_format":("xml" if item.input_type in {"stationplaylist", "aeron", "myriadocp", "omniplayer", "axeltech", "dalet51e", "encodad", "imediatech"} else item.file_format),"field_mapping":item.field_mapping,"acrcloud_host":item.acrcloud_host.strip(),"acrcloud_access_key":item.acrcloud_access_key.strip(),"acrcloud_access_secret":item.acrcloud_access_secret,"acrcloud_sample_seconds":item.acrcloud_sample_seconds,"metapub_service_id":item.metapub_service_id.strip(),"metapub_api_key":item.metapub_api_key.strip(),"spinitron_api_key":item.spinitron_api_key.strip(),"metapub_timezone":item.metapub_timezone.strip(),"weather_api_key":item.weather_api_key.strip(),"weather_location":item.weather_location.strip(),"weather_latitude":item.weather_latitude,"weather_longitude":item.weather_longitude,"weather_units":item.weather_units,"weather_language":item.weather_language.strip(),"otsav_path":item.otsav_path.strip(),"otsav_format":item.otsav_format,"otsav_csv_has_header":item.otsav_csv_has_header,"otsav_csv_delimiter":item.otsav_csv_delimiter,"otsav_csv_mapping":item.otsav_csv_mapping,"otsav_text_pattern":item.otsav_text_pattern.strip(),"otsav_timezone":item.otsav_timezone.strip(),"playoutone_port":item.playoutone_port,"playoutone_mapping":item.playoutone_mapping,"skylla_port":item.skylla_port,"skylla_mapping":item.skylla_mapping,"mqtt_host":item.mqtt_host.strip(),"mqtt_port":item.mqtt_port,"mqtt_topic":item.mqtt_topic.strip(),"mqtt_username":item.mqtt_username.strip(),"mqtt_password":item.mqtt_password,"mqtt_tls":item.mqtt_tls,"mqtt_qos":item.mqtt_qos,"mqtt_mapping":item.mqtt_mapping,"bsiopx_path":item.bsiopx_path.strip(),"bsiopx_mapping":item.bsiopx_mapping,"rcszetta_port":item.rcszetta_port,"rivendell_host":item.rivendell_host.strip(),"rivendell_port":item.rivendell_port,"rivendell_extended":item.rivendell_extended,"scottstudio_port":item.scottstudio_port,"westwoodone_port":item.westwoodone_port,"westwoodone_format":item.westwoodone_format,"westwoodone_delimiter":item.westwoodone_delimiter,"westwoodone_mapping":item.westwoodone_mapping,"westwoodone_dps_pattern":item.westwoodone_dps_pattern,"megaseg_tcp_port":item.megaseg_tcp_port,"myriadocp_tcp_port":item.myriadocp_tcp_port}),
         "enabled": item.enabled,
         "poll_interval_seconds": item.poll_interval_seconds,
     }
@@ -2621,6 +2624,8 @@ async def poll_once() -> list[dict[str, Any]]:
 wideorbit_servers: dict[str, asyncio.AbstractServer] = {}
 xdevel_servers: dict[str, asyncio.AbstractServer] = {}
 xdevel_server_configs: dict[str, str] = {}
+xdevel_udp_transports: dict[str, asyncio.DatagramTransport] = {}
+xdevel_udp_configs: dict[str, str] = {}
 wideorbit_server_configs: dict[str, str] = {}
 rivendell_tasks: dict[str, asyncio.Task] = {}
 rivendell_task_configs: dict[str, str] = {}
@@ -3389,7 +3394,8 @@ async def xdevel_listener_loop() -> None:
     """Maintain TCP listeners for configured Xdevel X-Automation inputs."""
     while True:
         try:
-            configured = [item for item in list_inputs() if item.get("input_type") == "xdevel" and item.get("enabled")]
+            configured = [item for item in list_inputs() if item.get("input_type") == "xdevel" and item.get("enabled")
+                          and json.loads(item.get("input_config") or "{}").get("xdevel_protocol", "tcp") == "tcp"]
             desired = {item["id"]: item for item in configured}
             for input_id, server in list(xdevel_servers.items()):
                 source = desired.get(input_id)
@@ -3427,6 +3433,63 @@ async def xdevel_listener_loop() -> None:
             raise
         except Exception:
             logger.exception("Xdevel TCP listener manager failed")
+        await asyncio.sleep(5)
+
+
+async def xdevel_udp_listener_loop() -> None:
+    """Maintain UDP listeners for Xdevel/Xuploader configurations selecting UDP."""
+    loop = asyncio.get_running_loop()
+    class Receiver(asyncio.DatagramProtocol):
+        def __init__(self, source: dict[str, Any]):
+            self.source = source
+        def datagram_received(self, data: bytes, addr: tuple[str, int]) -> None:
+            if len(data) > 65536:
+                logger.warning("Xdevel input %s dropped oversized UDP datagram from %s", self.source.get("id"), addr[0])
+                return
+            asyncio.create_task(self.process(data, addr))
+        async def process(self, data: bytes, addr: tuple[str, int]) -> None:
+            try:
+                await process_xdevel_record(self.source, data)
+            except (UnicodeDecodeError, ValueError, TypeError) as exc:
+                logger.warning("Xdevel input %s rejected UDP datagram from %s: %s", self.source.get("id"), addr[0], exc)
+        def error_received(self, exc: Exception) -> None:
+            logger.warning("Xdevel UDP input %s socket error: %s", self.source.get("id"), exc)
+    while True:
+        try:
+            configured = [item for item in list_inputs() if item.get("input_type") == "xdevel" and item.get("enabled")
+                          and json.loads(item.get("input_config") or "{}").get("xdevel_protocol", "tcp") == "udp"]
+            desired = {str(item["id"]): item for item in configured}
+            for input_id, transport in list(xdevel_udp_transports.items()):
+                source = desired.get(input_id)
+                signature = json.dumps({"input_config": source.get("input_config"), "station_id": source.get("station_id")}, sort_keys=True) if source else ""
+                if not source or xdevel_udp_configs.get(input_id) != signature:
+                    transport.close()
+                    xdevel_udp_transports.pop(input_id, None)
+                    xdevel_udp_configs.pop(input_id, None)
+            occupied = {sock[1] for transport in xdevel_udp_transports.values()
+                        if (sock := transport.get_extra_info("sockname"))}
+            for input_id, source in desired.items():
+                if input_id in xdevel_udp_transports:
+                    continue
+                config = json.loads(source.get("input_config") or "{}")
+                port = int(config.get("xdevel_port") or 3603)
+                if port in occupied:
+                    logger.error("Xdevel UDP input %s cannot bind port %s because it is already in use.", input_id, port)
+                    continue
+                try:
+                    transport, _ = await loop.create_datagram_endpoint(
+                        lambda current=source: Receiver(current),
+                        local_addr=(os.getenv("RADIO_METADATA_BIND_HOST", "0.0.0.0"), port))
+                    xdevel_udp_transports[input_id] = transport
+                    xdevel_udp_configs[input_id] = json.dumps({"input_config": source.get("input_config"), "station_id": source.get("station_id")}, sort_keys=True)
+                    occupied.add(port)
+                    logger.info("Xdevel X-Automation input %s listening on UDP port %s.", input_id, port)
+                except OSError as exc:
+                    logger.error("Unable to bind Xdevel UDP input %s to port %s: %s", input_id, port, exc)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("Xdevel UDP listener manager failed")
         await asyncio.sleep(5)
 
 
@@ -4271,7 +4334,8 @@ async def lifespan(_: FastAPI):
     rivendell_task = asyncio.create_task(rivendell_connection_manager(), name="radio-metadata-rivendell-pad")
     scottstudio_task = asyncio.create_task(scottstudio_listener_loop(), name="radio-metadata-scottstudio-listeners")
     wideorbit_task = asyncio.create_task(wideorbit_listener_loop(), name="radio-metadata-wideorbit-listeners")
-    xdevel_task = asyncio.create_task(xdevel_listener_loop(), name="radio-metadata-xdevel-listeners")
+    xdevel_task = asyncio.create_task(xdevel_listener_loop(), name="radio-metadata-xdevel-tcp-listeners")
+    xdevel_udp_task = asyncio.create_task(xdevel_udp_listener_loop(), name="radio-metadata-xdevel-udp-listeners")
     zenofm_task = asyncio.create_task(zenofm_connection_manager(), name="radio-metadata-zenofm-sse")
     audiovault_task = asyncio.create_task(audiovault_connection_manager(), name="radio-metadata-audiovault-tcp")
     megaseg_task = asyncio.create_task(megaseg_listener_loop(), name="radio-metadata-megaseg-tcp-json")
@@ -4340,6 +4404,13 @@ async def lifespan(_: FastAPI):
     xdevel_task.cancel()
     with suppress(asyncio.CancelledError):
         await xdevel_task
+    xdevel_udp_task.cancel()
+    with suppress(asyncio.CancelledError):
+        await xdevel_udp_task
+    for transport in list(xdevel_udp_transports.values()):
+        transport.close()
+    xdevel_udp_transports.clear()
+    xdevel_udp_configs.clear()
     for server in list(xdevel_servers.values()):
         server.close()
         await server.wait_closed()
