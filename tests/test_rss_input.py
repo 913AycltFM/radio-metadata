@@ -1,6 +1,5 @@
 import json
 import unittest
-from unittest.mock import AsyncMock
 
 from app.main import read_rss_input
 
@@ -8,7 +7,7 @@ from app.main import read_rss_input
 class FakeResponse:
     def __init__(self, content):
         self.content = content
-        self.headers = {"content-length": str(len(content))}
+        self.headers = {}
 
     async def __aenter__(self):
         return self
