@@ -183,6 +183,8 @@ Dedicated setup guides:
 
 Generic HTTP, file, TCP, RSS/Atom, and Icecast inputs are configured directly in the dashboard.
 
+**Genesys compatibility research:** Genesys appears in the MetaRadio and legacy CSRDS compatibility lists, but no Genesys radio-automation export specification or payload has been located. Do not confuse it with Genesys contact-center products. See [Genesys research](docs/GENESYS.md); a vendor setup guide or captured metadata sample is required before adding a native connector.
+
 **Arrakis APEX compatibility research:** MetaRadio lists APEX as a supported input, but neither its March 2026 release note nor Arrakis's public APEX manual describes the external now-playing transport or payload. Arrakis's documented legacy XML/text formats apply to New~Wave, Digilink-Xtreme, and Digilink-HD; they must not be assumed to work with APEX. See [Arrakis APEX research](docs/ARRAKIS_APEX.md). APEX-specific instructions or a real output sample are required before adding a native connector.
 
 **Radio.Cloud compatibility research:** MetaRadio lists Radio.Cloud as an input, but the publicly accessible vendor material located so far does not document a supported metadata export format, endpoint, authentication method, or push protocol for a third-party receiver. Radio.Cloud is therefore still a compatibility target and is not included among the 48 input connector choices. We will add a dedicated connector only after the vendor interface or a real sample feed is available; we will not guess at a private API.
