@@ -239,6 +239,40 @@ class RivendellInputTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(dispatch.await_count, 2)
 
 
+    async def test_rejects_complete_oversized_json_document_before_processing(self):
+        source = self.source()
+        payload = json.dumps({
+            "padUpdate": {"now": {"title": "Oversized", "artist": "Artist"}},
+            "padding": "x" * 70000,
+        }).encode("utf-8")
+        sent = asyncio.Event()
+
+        async def client(reader, writer):
+            writer.write(payload)
+            await writer.drain()
+            sent.set()
+            writer.close()
+            await writer.wait_closed()
+
+        server = await asyncio.start_server(client, "127.0.0.1", 0)
+        port = server.sockets[0].getsockname()[1]
+        source["input_config"] = json.dumps({
+            "rivendell_host": "127.0.0.1", "rivendell_port": port, "rivendell_extended": False
+        })
+        with patch("app.main.process_rivendell_pad", new_callable=AsyncMock) as process:
+            worker = asyncio.create_task(main._rivendell_feed_worker(source))
+            try:
+                await asyncio.wait_for(sent.wait(), timeout=2)
+                await asyncio.sleep(0.05)
+            finally:
+                worker.cancel()
+                with self.assertRaises(asyncio.CancelledError):
+                    await worker
+                server.close()
+                await server.wait_closed()
+        process.assert_not_awaited()
+
+
 
 if __name__ == "__main__":
     unittest.main()
