@@ -1109,6 +1109,17 @@ def _sam_timestamp(value: Any, fallback: str) -> str:
 
 
 
+def _simian_duration(value: Any) -> int | None:
+    raw = str(value or "").strip()
+    if not raw:
+        return None
+    if re.fullmatch(r"\\d{1,2}:\\d{2}", raw):
+        minutes, seconds = (int(part) for part in raw.split(":"))
+        total = minutes * 60 + seconds
+        return total if seconds < 60 and total <= 86400 else None
+    return _playoutone_duration(raw)
+
+
 async def read_simian_input(source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
     """Read BSI Simian Pro 2.3's documented Dynamic HTML XML export."""
     config = json.loads(source.get("input_config") or "{}")
@@ -1139,7 +1150,7 @@ async def read_simian_input(source: dict[str, Any], *, record_history: bool = Tr
             **result, "online": True,
             "title": title, "artist": str(values.get("Artist") or "").strip(),
             "album": str(values.get("Album") or "").strip(),
-            "duration": _playoutone_duration(values.get("Duration")),
+            "duration": _simian_duration(values.get("Duration")),
             "asset_type": str(values.get("Type") or "").strip() or "Music",
             "filename": str(values.get("Filename") or "").strip(),
             "played_at_text": str(values.get("StartTimestamp") or "").strip(),
