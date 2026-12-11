@@ -17,7 +17,7 @@ The Radio Metadata server initiates the connection to Rivendell. Allow the serve
 
 ## Configure Rivendell
 
-Rivendell emits PAD JSON over TCP port `34289`. The optional extended interface is available on port `34290`; Rivendell documents enabling it with the `ExtendedNextPadEvents=` directive in the `[Tuning]` section of `rd.conf`.
+Rivendell emits PAD JSON over TCP port `34289`. The optional extended interface is available on port `34290`; it provides additional upcoming `next` events and is enabled with the `ExtendedNextPadEvents=` directive in the `[Tuning]` section of `rd.conf`.
 
 1. Confirm the Rivendell host is running a version with the JSON PAD interface.
 2. Confirm the Rivendell PAD service is listening on TCP port `34289`.
@@ -40,7 +40,7 @@ The connector consumes each JSON document's `padUpdate` object.
 | `padUpdate.now.cartType` / `groupName` | Asset type |
 | `padUpdate.now.startDateTime` (fallback: `padUpdate.dateTime`) | Playback timestamp |
 | `padUpdate.next.title` | Next title |
-| `padUpdate.onAirFlag` | On-air state |
+| `padUpdate.onairFlag` (also accepts `onAirFlag`) | On-air state |
 | `padUpdate.now.cartNumber` / `cutNumber` | Cart and cut identifiers |
 | `padUpdate.now.userDefined` | DJ / user-defined metadata |
 
@@ -49,8 +49,8 @@ Timestamps with timezone offsets are normalized to UTC. If the source omits a ti
 ## Scope and verification
 
 - This is a native PAD JSON TCP client, not the Rivendell Web API, RML control protocol, or audio transport.
-- The extended feed is a selectable port setting; the current connector maps the documented current and next objects.
-- Automated tests cover field mapping, duration/timestamp conversion, split UTF-8 TCP payloads, and connection delivery using a representative PAD fixture.
+- The extended feed is a selectable port setting. Radio Metadata currently maps the current item and primary next title; it does not yet expose the additional upcoming-event queue from the extended feed.
+- Automated tests cover the official `onairFlag` spelling, the legacy `onAirFlag` alias, field mapping, duration/timestamp conversion, split UTF-8 TCP payloads, multiple consecutive JSON documents, and connection delivery using a representative PAD fixture.
 - A live Rivendell installation has not yet been used for end-to-end verification.
 
 ## References
