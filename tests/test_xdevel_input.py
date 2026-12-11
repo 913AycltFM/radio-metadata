@@ -176,6 +176,20 @@ class XdevelInputTests(unittest.IsolatedAsyncioTestCase):
         receiver.datagram_received(b"x" * 65508, ("127.0.0.1", 4000))
         self.assertEqual(receiver.queue.qsize(), 0)
 
+    async def test_record_processor_rejects_invalid_configuration(self):
+        source = {
+            "id": "xdevel-main", "name": "Xdevel Main", "station_id": "main_fm",
+            "input_type": "xdevel", "input_config": "{not-json",
+        }
+        with self.assertRaisesRegex(ValueError, "invalid JSON"):
+            await main.process_xdevel_record(source, b"Artist - Title")
+        source["input_config"] = "[]"
+        with self.assertRaisesRegex(ValueError, "JSON object"):
+            await main.process_xdevel_record(source, b"Artist - Title")
+        source["input_config"] = json.dumps({"xdevel_separator": [" - "]})
+        with self.assertRaisesRegex(ValueError, "separator must be text"):
+            await main.process_xdevel_record(source, b"Artist - Title")
+
     async def test_tcp_handler_rejects_malformed_configuration_and_closes_writer(self):
         class FakeWriter:
             def __init__(self):
