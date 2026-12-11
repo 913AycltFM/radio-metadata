@@ -251,6 +251,10 @@ class InputCreate(BaseModel):
         elif self.input_type == "nowplaying2":
             if not self.file_path.strip() or not Path(self.file_path).is_absolute():
                 raise ValueError("NowPlaying2 requires an absolute path to its now-playing JSON file.")
+            if self.file_format != "json":
+                raise ValueError("NowPlaying2 requires the JSON File Output format.")
+            if self.field_mapping == {"artist":"artist","title":"title","album":"album","art":"artwork_url"}:
+                self.field_mapping = {"artist":"artist","title":"title","album":"album","art":"artworkUrl","duration":"duration"}
         elif self.input_type == "spinitron":
             if not self.spinitron_api_key.strip():
                 raise ValueError("Spinitron requires the station API key from Admin → Automation & API.")
