@@ -28,7 +28,7 @@ Playout and automation systems can provide metadata to either workflow. FM encod
 - Automatic SQLite song-history capture when an observed track changes.
 - Input enable/disable, edit, and delete controls.
 - Test an AzuraCast connection from the input form before saving; the test does not create an input or add a song-history entry.
-- Configurable HTTP GET/POST, TCP socket, UDP datagram, Icecast, and SHOUTcast DNAS output destinations, persisted in SQLite.
+- Configurable HTTP GET/POST, TCP socket, UDP datagram, Icecast, SHOUTcast DNAS, Live365 text-file, and NPR Cadence Add to Playlist output destinations, persisted in SQLite.
 - Icecast metadata updates through `/admin/metadata` with HTTP authentication and a selected mountpoint.
 - SHOUTcast metadata updates through `admin.cgi` with a selected stream ID; the DNAS API requires the admin password as a query parameter.
 - Automatic output delivery on observed track changes and manual test sends.
@@ -128,7 +128,7 @@ Connector availability means the application contains an input implementation; i
 Dedicated setup guides:
 
 - [ACRCloud](docs/ACRCLOUD.md)
-- [NPR Composer 2](docs/NPR_COMPOSER_2.md)
+- [NPR Composer 2](docs/NPR_COMPOSER_2.md) — retired legacy input, retained for existing widgets only.\n- [NPR Cadence](docs/NPR_CADENCE.md) — initial Add to Playlist output; read-side input remains pending protocol verification.
 - [MegaSeg](docs/MEGASEG.md) — authenticated HTTP and JSON-over-TCP input.
 - [Myriad OCP](docs/MYRIAD_OCP.md) — OCP Pro TCP/IP XML template and Myriad Playout Billboard file input.
 - [NPR PRSS MetaPub](docs/NPR_PRSS_METAPUB.md)
