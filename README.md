@@ -130,7 +130,8 @@ Dedicated setup guides:
 - [PlayoutONE Standard](docs/PLAYOUTONE_STANDARD.md)
 - [ProppFrexx OnAir](docs/PROPPFREXX_ONAIR.md)
 - [RCS NexGen](docs/RCS_NEXGEN.md) — Generic File XML integration using NexGen's documented XML export.
-- [RCS Zetta](docs/RCS_ZETTA.md) — dedicated Zetta Lite XML TCP push\n- [Zeno.FM](docs/ZENO_FM.md) — live now-playing metadata through the Zeno.FM Server-Sent Events endpoint.
+- [RCS Zetta](docs/RCS_ZETTA.md) — dedicated Zetta Lite XML TCP push
+- [Zeno.FM](docs/ZENO_FM.md) — live now-playing metadata through the Zeno.FM Server-Sent Events endpoint.
 - [Zenon Media](docs/ZENON_MEDIA.md) — Nowplaying Playlist Export XML over authenticated Web POST receiver.
 - [Rivendell](docs/RIVENDELL.md) — native PAD JSON TCP feed, including standard and extended feed ports.
 - [SAM Broadcaster PRO](docs/SAM_BROADCASTER.md) — SAM HTML Output XML template and file-based now-playing reader.
