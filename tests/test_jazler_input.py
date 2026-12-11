@@ -1,4 +1,5 @@
 import asyncio
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -16,7 +17,7 @@ class JazlerInputTests(unittest.TestCase):
                 "name": "Jazler test",
                 "input_type": "jazler",
                 "base_url": str(path),
-                "input_config": __import__("json").dumps({"file_path": str(path), "file_format": "xml"}),
+                "input_config": json.dumps({"file_path": str(path), "file_format": "xml"}),
             }
             return asyncio.run(read_file_input(source, record_history=False))
 
