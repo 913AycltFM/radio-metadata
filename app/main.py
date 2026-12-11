@@ -5502,7 +5502,9 @@ async def update_output(output_id: str, item: OutputCreate) -> dict[str, Any]:
             raise HTTPException(status_code=422, detail="NPR Cadence Client ID and Client Secret are required.")
     saved = save_output(payload)
     saved.pop("server_password", None)
+    saved.pop("cadence_client_secret", None)
     saved["password_configured"] = bool(payload.get("server_password"))
+    saved["cadence_secret_configured"] = bool(payload.get("cadence_client_secret"))
     return {"output": saved}
 
 
