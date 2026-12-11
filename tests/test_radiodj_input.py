@@ -18,6 +18,20 @@ class RadioDJInputTests(unittest.IsolatedAsyncioTestCase):
             }),
         }
 
+    async def test_invalid_json_configuration_returns_offline_error(self):
+        source = self.make_source(Path("/tmp/unused"))
+        source["input_config"] = "{invalid"
+        result = await read_radiodj_input(source, record_history=False)
+        self.assertFalse(result["online"])
+        self.assertIn("invalid JSON", result["error"])
+
+    async def test_non_object_configuration_returns_clear_error(self):
+        source = self.make_source(Path("/tmp/unused"))
+        source["input_config"] = "[]"
+        result = await read_radiodj_input(source, record_history=False)
+        self.assertFalse(result["online"])
+        self.assertIn("JSON object", result["error"])
+
     async def test_reads_artist_and_title_from_plugin_export(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "nowplaying.txt"
