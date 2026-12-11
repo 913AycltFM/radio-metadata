@@ -191,7 +191,7 @@ async function saveArtwork(e){
   const payload={name:String(f.get("name")||"").trim(),station_id:String(f.get("station_id")||"*").trim(),artist_match:String(f.get("artist_match")||"").trim(),album_match:String(f.get("album_match")||"").trim(),match_type:f.get("match_type"),artwork_url:artworkUrl,priority:Number(f.get("priority")||100),replace_existing:f.has("replace_existing"),enabled:f.has("enabled")};
   await api(editingArtwork?"/api/artwork/"+encodeURIComponent(editingArtwork):"/api/artwork",{method:editingArtwork?"PUT":"POST",body:JSON.stringify(payload)});
   closeArtworkForm();await loadArtwork();
- }catch(err){error.textContent=err.message}
+ }catch(err){error.textContent=userError(err)}
 }
 async function deleteArtwork(id){
  const item=artworkEntries.find(x=>x.id===id);if(!item||!confirm('Remove artwork entry "'+item.name+'"?'))return;
@@ -256,7 +256,7 @@ function messageForm(id=null){
    const payload={name:String(f.get("name")).trim(),station_id:f.get("station_id"),artist:String(f.get("artist")||"").trim(),title:String(f.get("title")).trim(),album:String(f.get("album")||"").trim(),artwork_url:String(f.get("artwork_url")||"").trim(),starts_at:starts.toISOString(),ends_at:ends.toISOString(),recurrence_days:f.getAll("recurrence_days").map(Number),recurrence_timezone:String(f.get("recurrence_timezone")||"UTC").trim(),enabled:f.has("enabled")};
    await api(item?"/api/messages/"+encodeURIComponent(id):"/api/messages",{method:item?"PUT":"POST",body:JSON.stringify(payload)});
    wrap.classList.add("hidden");await loadMessages();
-  }catch(err){document.getElementById("message-error").textContent=err.message}
+  }catch(err){document.getElementById("message-error").textContent=userError(err)}
  };
 }
 async function deleteMessage(id){const item=scheduledMessages.find(x=>x.id===id);if(!item||!confirm('Delete scheduled message "'+item.name+'"?'))return;try{await api("/api/messages/"+encodeURIComponent(id),{method:"DELETE"});await loadMessages()}catch(e){alert("Unable to delete message: "+userError(e))}}
@@ -292,7 +292,7 @@ function liveOverrideForm(){
    const payload={name:String(f.get("name")||"").trim(),station_id:f.get("station_id"),artist:String(f.get("artist")||"").trim(),title:String(f.get("title")||"").trim(),album:String(f.get("album")||"").trim(),artwork_url:String(f.get("artwork_url")||"").trim(),expires_at:expiry?expiry.toISOString():null,enabled:true};
    await api("/api/live-overrides",{method:"POST",body:JSON.stringify(payload)});
    close();await loadLiveOverrides();
-  }catch(err){document.getElementById("override-error").textContent=err.message}
+  }catch(err){document.getElementById("override-error").textContent=userError(err)}
  };
 }
 async function clearLiveOverride(id){
@@ -329,13 +329,13 @@ async function loadSettings(){
    stationArtworkForm.elements.fallback_url.value=settings.fallback_url||"";
    stationArtworkForm.elements.provider_order.value=(settings.provider_order||null)?.join(",")||"default";
   }
-  stationArtworkSelect.onchange=()=>loadStationArtworkSettings().catch(err=>{document.getElementById("station-artwork-error").textContent=err.message});
+  stationArtworkSelect.onchange=()=>loadStationArtworkSettings().catch(err=>{document.getElementById("station-artwork-error").textContent=userError(err)});
   stationArtworkForm.onsubmit=async e=>{
    e.preventDefault();const form=new FormData(e.target),stationId=stationArtworkSelect.value,value=String(form.get("fallback_url")||"").trim(),priority=String(form.get("provider_order")||"default"),message=document.getElementById("station-artwork-message"),error=document.getElementById("station-artwork-error");
    if(!stationId){error.textContent="Choose a station first.";return}
    if(value){let url;try{url=new URL(value)}catch(_){error.textContent="Enter a valid HTTPS image URL or leave it blank.";message.textContent="";return}if(url.protocol!=="https:"||url.username||url.password){error.textContent="Fallback artwork must use HTTPS and cannot contain embedded credentials.";message.textContent="";return}}
    try{await api("/api/artwork/settings/"+encodeURIComponent(stationId),{method:"PUT",body:JSON.stringify({fallback_url:value,provider_order:priority==="default"?null:priority.split(",")})});message.textContent="Station artwork settings saved successfully.";error.textContent=""}
-   catch(err){error.textContent=err.message;message.textContent=""}
+   catch(err){error.textContent=userError(err);message.textContent=""}
   };
   const currentHost=window.location.hostname;
   const suggestedDomain=/^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i.test(currentHost)?currentHost:"";
@@ -370,7 +370,7 @@ async function loadSettings(){
      if(afterSave)afterSave();
      if(message)message.textContent="Saved successfully.";
      if(error)error.textContent="";
-    }catch(err){if(error)error.textContent=err.message;if(message)message.textContent=""}
+    }catch(err){if(error)error.textContent=userError(err);if(message)message.textContent=""}
    };
   };
   bindSave({formId:"station-connection-settings-form",field:"default_poll_interval_seconds",messageId:"station-settings-message",errorId:"station-settings-error",validate:value=>{const v=Number(value);if(!Number.isInteger(v)||v<1||v>300)throw new Error("Default poll interval must be between 1 and 300 seconds.");return {default_poll_interval_seconds:v}}});
@@ -379,7 +379,7 @@ async function loadSettings(){
     e.preventDefault();const form=new FormData(e.target),value=String(form.get("artwork_fallback_url")||"").trim(),message=document.getElementById("artwork-fallback-message"),error=document.getElementById("artwork-fallback-error");
     if(value){let url;try{url=new URL(value)}catch(_){error.textContent="Enter a valid HTTPS image URL or leave it blank.";message.textContent="";return}if(url.protocol!=="https:"||url.username||url.password){error.textContent="Fallback artwork must use HTTPS and cannot contain embedded credentials.";message.textContent="";return}}
     try{const providerOrder=String(form.get("artwork_provider_order")||"itunes,deezer").split(",");const saved=await api("/api/settings",{method:"PUT",body:JSON.stringify({artwork_fallback_url:value,artwork_provider_order:providerOrder})});appSettings={...appSettings,...saved.settings};message.textContent="Global artwork settings saved successfully.";error.textContent=""}
-    catch(err){error.textContent=err.message;message.textContent=""}
+    catch(err){error.textContent=userError(err);message.textContent=""}
    };
  }catch(e){root.innerHTML='<div class="empty">Unable to load settings: '+esc(userError(e))+'</div>'}
 }
@@ -464,7 +464,7 @@ function mergeForm(stationId=null){
    for(const field of mergeFields){const ids=String(f.get("priority_"+field)||"").split(",").map(x=>x.trim()).filter(Boolean);if(ids.length)priorities[field]=ids;const value=String(f.get("fallback_"+field)||"").trim();if(value)fallback[field]=value}
    await api("/api/merge/"+encodeURIComponent(id),{method:"PUT",body:JSON.stringify({station_id:id,source_ids,priorities,fallback})});
    wrap.classList.add("hidden");await loadMergeProfiles();
-  }catch(err){document.getElementById("merge-error").textContent=err.message}
+  }catch(err){document.getElementById("merge-error").textContent=userError(err)}
  };
 }
 async function previewMerge(id){
@@ -495,7 +495,7 @@ function ruleForm(id=null){
  document.getElementById("rule-close").onclick=()=>wrap.classList.add("hidden");document.getElementById("rule-cancel").onclick=()=>wrap.classList.add("hidden");
  document.getElementById("data-rule-form").onsubmit=async e=>{
   e.preventDefault();const f=new FormData(e.target);const payload={name:String(f.get("name")).trim(),station_id:String(f.get("station_id")).trim(),field:f.get("field"),action:f.get("action"),find_text:String(f.get("find_text")||""),replace_text:String(f.get("replace_text")||""),value:String(f.get("value")||""),max_length:Number(f.get("max_length")||0),priority:Number(f.get("priority")||100),enabled:f.has("enabled")};
-  try{await api(item?"/api/rules/"+encodeURIComponent(item.id):"/api/rules",{method:item?"PUT":"POST",body:JSON.stringify(payload)});wrap.classList.add("hidden");await loadRules()}catch(err){document.getElementById("rule-error").textContent=err.message}
+  try{await api(item?"/api/rules/"+encodeURIComponent(item.id):"/api/rules",{method:item?"PUT":"POST",body:JSON.stringify(payload)});wrap.classList.add("hidden");await loadRules()}catch(err){document.getElementById("rule-error").textContent=userError(err)}
  };
 }
 async function previewDataRule(id){
@@ -546,7 +546,7 @@ function rdsForm(id=null){
    const payload={station_name:f.get("station_name").trim(),region:f.get("region"),pi_code:f.get("pi_code").trim(),ps_name:f.get("ps_name").trim(),pty_code:Number(f.get("pty_code")),radio_text:f.get("radio_text"),af_frequencies:af,rt_plus_enabled:f.has("rt_plus_enabled"),tp:f.has("tp"),ta:f.has("ta"),ms:f.has("ms"),enabled:f.has("enabled")};
    await api("/api/rds/"+encodeURIComponent(stationId),{method:"PUT",body:JSON.stringify(payload)});
    if(currentPage==="radiotext")await loadRadioTextPlus();else await loadRds();
-  }catch(err){document.getElementById("rds-error").textContent=err.message}
+  }catch(err){document.getElementById("rds-error").textContent=userError(err)}
  };
 }
 async function showRdsPreview(id){try{const d=await api("/api/rds/"+encodeURIComponent(id)+"/preview");alert("RDS / RBDS PREVIEW\\nRegion: "+d.preview.region+"\\nPI: "+d.preview.pi+"\\nPS: "+d.preview.ps+"\\nPTY: "+d.preview.pty+"\\nRadioText: "+d.preview.radio_text+"\\n\\n"+d.preview.transmission)}catch(e){alert(userError(e))}}
@@ -595,13 +595,13 @@ async function saveRdsOutput(e){
  const transport=connection_type==="ethernet"?"tcp":connection_type==="serial_rs232"||connection_type==="usb"?"serial":String(f.get("builtin_transport")),network=transport!=="serial";
  const payload={name:String(f.get("name")||"").trim(),station_id:String(f.get("station_id")||"*"),protocol:"uecp",site_address:Number(f.get("site_address")||0),encoder_address:Number(f.get("encoder_address")||0),connection_type,transport,host:network?String(f.get("host")||"").trim():"",port:network?Number(f.get("port")):null,serial_port:network?"":String(f.get("serial_port")||"").trim(),baud_rate:Number(f.get("baud_rate")||9600),enabled:f.has("enabled")};
  try{await api(editingRdsOutput?"/api/rds/outputs/"+encodeURIComponent(editingRdsOutput):"/api/rds/outputs",{method:editingRdsOutput?"PUT":"POST",body:JSON.stringify(payload)});closeRdsOutputForm();await loadRdsOutputs()}
- catch(err){document.getElementById("rds-output-error").textContent=err.message}
+ catch(err){document.getElementById("rds-output-error").textContent=userError(err)}
 }
 async function deleteRdsOutput(id){const item=rdsOutputs.find(x=>x.id===id);if(!item||!confirm('Remove RDS output "'+item.name+'"?'))return;try{await api("/api/rds/outputs/"+encodeURIComponent(id),{method:"DELETE"});await loadRdsOutputs()}catch(e){alert("Unable to remove RDS output: "+userError(e))}}
 async function testRdsOutput(id){
  const button=document.querySelector('[data-rds-output-test="'+CSS.escape(id)+'"]');const result=document.getElementById("rds-output-test-"+id);if(!button||!result)return;
  button.disabled=true;button.textContent="Testing…";result.textContent="Testing transport only; no encoder data will be sent.";result.style.color="var(--muted)";
- try{const data=await api("/api/rds/outputs/"+encodeURIComponent(id)+"/test",{method:"POST"});result.textContent=(data.success?"Test result: ":"Test failed: ")+data.message;result.style.color=data.success?"var(--green)":"var(--red)"}
+ try{const data=await api("/api/rds/outputs/"+encodeURIComponent(id)+"/test",{method:"POST"});result.textContent=(data.success?"Test result: ":"Test failed: ")+userError(data.message,"The server did not provide a test result.");result.style.color=data.success?"var(--green)":"var(--red)"}
  catch(e){result.textContent="Test failed: "+userError(e);result.style.color="var(--red)"}
  finally{button.disabled=false;button.textContent="Test connection"}
 }
@@ -623,7 +623,7 @@ function inputScheduleForm(id=null){
  if(!inputs.length){wrap.innerHTML='<div class="empty">Add at least one metadata input before creating a schedule.</div>';return}
  wrap.innerHTML='<form id="input-schedule-form" class="config-form"><div class="form-heading"><div><h2>'+(existing?"Edit input schedule":"Create input schedule")+'</h2><p>Overnight windows are assigned to the day on which they start. Times follow the selected IANA time zone.</p></div><button type="button" class="icon-close" id="schedule-close">×</button></div><label>Destination station ID<input name="station_id" required maxlength="120" pattern="[A-Za-z0-9._-]+" value="'+esc(s.station_id)+'" placeholder="e.g. main_fm"></label><label>Metadata input<select name="input_id" required>'+inputs.map(x=>'<option value="'+esc(x.id)+'" '+(x.id===s.input_id?"selected":"")+'>'+esc(x.name)+' ('+esc(x.id)+')</option>').join("")+'</select></label><label>Days of week</label><div class="input-meta">'+weekdayNames.map((day,i)=>'<label class="check-label"><input type="checkbox" name="days" value="'+i+'" '+(s.days.includes(i)?"checked":"")+'> '+day+'</label>').join("")+'</div><div class="form-grid"><label>Start time<input type="time" name="start_time" required value="'+esc(s.start_time)+'"></label><label>End time<input type="time" name="end_time" required value="'+esc(s.end_time)+'"></label></div><label>Extra active dates (comma-separated YYYY-MM-DD)<input name="included_dates" maxlength="4000" value="'+esc((s.included_dates||[]).join(", "))+'" placeholder="2026-12-25, 2027-01-01"></label><label>Skip dates / holidays (comma-separated YYYY-MM-DD)<input name="excluded_dates" maxlength="4000" value="'+esc((s.excluded_dates||[]).join(", "))+'" placeholder="2026-12-24, 2026-12-31"></label><p class="sub">Extra active dates run this input even when the weekday is not selected. Skip dates always win if a date appears in both lists. Overnight schedules use the date on which the time window starts.</p><label>Time zone (IANA)<input name="timezone" required maxlength="100" value="'+esc(s.timezone)+'" placeholder="America/Chicago"></label><label>Priority <span class="sub">(lower number is preferred)</span><input name="priority" type="number" min="0" max="10000" value="'+esc(s.priority)+'" required></label><label class="check-label"><input name="enabled" type="checkbox" '+(s.enabled?"checked":"")+'> Enable schedule</label><div class="form-actions"><button type="button" class="secondary" id="schedule-cancel">Cancel</button><button type="submit" class="primary">Save schedule</button></div><div id="schedule-error" class="form-error"></div></form>';
  const close=()=>wrap.classList.add("hidden");document.getElementById("schedule-close").onclick=close;document.getElementById("schedule-cancel").onclick=close;
- document.getElementById("input-schedule-form").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);const payload={station_id:String(f.get("station_id")).trim(),input_id:f.get("input_id"),days:f.getAll("days").map(Number),included_dates:String(f.get("included_dates")||"").split(",").map(x=>x.trim()).filter(Boolean),excluded_dates:String(f.get("excluded_dates")||"").split(",").map(x=>x.trim()).filter(Boolean),start_time:f.get("start_time"),end_time:f.get("end_time"),timezone:String(f.get("timezone")).trim(),priority:Number(f.get("priority")),enabled:f.has("enabled")};try{if(!payload.days.length)throw new Error("Select at least one day.");await api(existing?"/api/input-schedules/"+encodeURIComponent(id):"/api/input-schedules",{method:existing?"PUT":"POST",body:JSON.stringify(payload)});close();await loadInputSchedules()}catch(err){document.getElementById("schedule-error").textContent=err.message}};
+ document.getElementById("input-schedule-form").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);const payload={station_id:String(f.get("station_id")).trim(),input_id:f.get("input_id"),days:f.getAll("days").map(Number),included_dates:String(f.get("included_dates")||"").split(",").map(x=>x.trim()).filter(Boolean),excluded_dates:String(f.get("excluded_dates")||"").split(",").map(x=>x.trim()).filter(Boolean),start_time:f.get("start_time"),end_time:f.get("end_time"),timezone:String(f.get("timezone")).trim(),priority:Number(f.get("priority")),enabled:f.has("enabled")};try{if(!payload.days.length)throw new Error("Select at least one day.");await api(existing?"/api/input-schedules/"+encodeURIComponent(id):"/api/input-schedules",{method:existing?"PUT":"POST",body:JSON.stringify(payload)});close();await loadInputSchedules()}catch(err){document.getElementById("schedule-error").textContent=userError(err)}};
 }
 async function deleteInputSchedule(id){if(!confirm("Delete this input schedule?"))return;try{await api("/api/input-schedules/"+encodeURIComponent(id),{method:"DELETE"});await loadInputSchedules()}catch(e){alert(userError(e))}}
 async function previewInputSchedule(stationId){try{const data=await api("/api/input-schedules/resolve/"+encodeURIComponent(stationId));const r=data.resolution;alert("INPUT SCHEDULE: "+stationId+"\\nSelected input: "+(r.selected_input_id||"None available")+(r.selected_schedule_id?"\\nSchedule: "+r.selected_schedule_id:"")+"\\nCandidates: "+r.candidates.map(x=>x.input_id+" ("+(x.online?"online":"offline")+")").join(", "))}catch(e){alert(userError(e))}}
