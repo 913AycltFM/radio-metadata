@@ -16,7 +16,7 @@ class JazlerInputTests(unittest.TestCase):
                 "name": "Jazler test",
                 "input_type": "jazler",
                 "base_url": str(path),
-                "input_config": "{}",
+                "input_config": __import__("json").dumps({"file_path": str(path), "file_format": "xml"}),
             }
             return asyncio.run(read_file_input(source, record_history=False))
 
