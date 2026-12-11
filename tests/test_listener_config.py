@@ -242,5 +242,31 @@ class BreakawayMQTTConfigurationTests(unittest.TestCase):
             self.assertEqual(main._configured_breakawaycd_inputs(), [])
 
 
+class ZenoFMConfigurationTests(unittest.TestCase):
+    def test_zeno_filter_keeps_valid_peer_and_skips_invalid_configs(self):
+        valid = {
+            "id": "zeno-good", "input_type": "zenofm", "enabled": True,
+            "input_config": json.dumps({"zenofm_mount_point": "yn65fsaurfhvv"}),
+        }
+        invalid = [
+            {"id": "bad-json", "input_type": "zenofm", "enabled": True, "input_config": "{"},
+            {"id": "bad-shape", "input_type": "zenofm", "enabled": True, "input_config": "[]"},
+            {"id": "no-mount", "input_type": "zenofm", "enabled": True, "input_config": "{}"},
+            {"id": "bad-mount", "input_type": "zenofm", "enabled": True, "input_config": json.dumps({"zenofm_mount_point": "https://example.com/mount"})},
+        ]
+        with patch.object(main, "list_inputs", return_value=[*invalid, valid]):
+            configured = main._configured_zenofm_inputs()
+        self.assertEqual([item["id"] for item, _ in configured], ["zeno-good"])
+        self.assertEqual(configured[0][1], "yn65fsaurfhvv")
+
+    def test_zeno_filter_ignores_disabled_and_other_input_types(self):
+        items = [
+            {"id": "disabled", "input_type": "zenofm", "enabled": False, "input_config": "{"},
+            {"id": "other", "input_type": "http", "enabled": True, "input_config": "{"},
+        ]
+        with patch.object(main, "list_inputs", return_value=items):
+            self.assertEqual(main._configured_zenofm_inputs(), [])
+
+
 if __name__ == "__main__":
     unittest.main()
