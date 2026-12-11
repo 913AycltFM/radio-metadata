@@ -2222,7 +2222,7 @@ async def read_station(client: httpx.AsyncClient, source: dict[str, Any], *, rec
         return await read_tcp_input(source, record_history=record_history)
     if source.get("input_type") == "sambroadcaster":
         return await read_sambroadcaster_input(source, record_history=record_history)
-    if source.get("input_type") in {"file", "stationplaylist", "aeron", "myriadocp", "omniplayer", "axeltech", "dalet51e", "encodad", "djb", "imediatech"}:
+    if source.get("input_type") in {"file", "stationplaylist", "aeron", "myriadocp", "omniplayer", "axeltech", "dalet51e", "encodad", "djb", "imediatech", "jazler"}:
         return await read_file_input(source, record_history=record_history)
     endpoint = f"{source['base_url'].rstrip('/')}/api/nowplaying/{source['station_shortcode']}"
     result: dict[str, Any] = {
