@@ -3872,8 +3872,16 @@ def parse_xdevel_line(payload: bytes | str, separator: str = " - ") -> dict[str,
 
 
 async def process_xdevel_record(source: dict[str, Any], payload: bytes | str) -> bool:
-    config = json.loads(source.get("input_config") or "{}")
-    parsed = parse_xdevel_line(payload, str(config.get("xdevel_separator") or " - "))
+    try:
+        config = json.loads(source.get("input_config") or "{}")
+    except (TypeError, json.JSONDecodeError) as exc:
+        raise ValueError("Xdevel input configuration is invalid JSON.") from exc
+    if not isinstance(config, dict):
+        raise ValueError("Xdevel input configuration must be a JSON object.")
+    separator_value = config.get("xdevel_separator") or " - "
+    if not isinstance(separator_value, str):
+        raise ValueError("Xdevel artist/title separator must be text.")
+    parsed = parse_xdevel_line(payload, separator_value)
     station_id = str(source.get("station_id") or source["id"])
     received_at = datetime.now(timezone.utc).isoformat()
     metadata = {
