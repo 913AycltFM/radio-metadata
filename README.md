@@ -20,8 +20,9 @@ Playout and automation systems can provide metadata to either workflow. FM encod
 ## Current capabilities
 
 - FastAPI dashboard and JSON API.
-- 32 implemented input connector types, with connector-specific setup and parsing documented below; configurations are stored persistently in SQLite.
+- 33 implemented input connector types, with connector-specific setup and parsing documented below; configurations are stored persistently in SQLite.
 - Dedicated PlayoutONE Pro MetaRadio TCP/XML push listener with configurable port and XML field mapping; see [PlayoutONE Pro integration](docs/PLAYOUTONE_PRO.md).
+- Dedicated Spinitron v2 API polling input for recent spins using station-scoped Bearer authentication; see [Spinitron integration](docs/SPINITRON.md).
 - Dedicated MegaSeg JSON-over-TCP metadata listener for MegaSeg 6.3+ with a configurable port and authenticated payloads; see [MegaSeg integration](docs/MEGASEG.md).
 - Dedicated Myriad OCP Pro TCP/IP XML receiver using the MetaRadioNow OCP template, alongside Myriad Playout Billboard XML file polling; see [Myriad OCP integration](docs/MYRIAD_OCP.md).
 - Background polling, current now-playing metadata, DJ status, listener count, and next track.
