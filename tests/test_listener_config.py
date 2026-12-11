@@ -215,5 +215,32 @@ class ReadStationConfigurationTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn("configuration must be a JSON object", result["error"])
 
 
+class BreakawayMQTTConfigurationTests(unittest.TestCase):
+    def test_breakaway_filter_keeps_valid_peer_and_skips_invalid_sources(self):
+        valid = {
+            "id": "mqtt-good", "input_type": "breakawaycd", "enabled": True,
+            "input_config": json.dumps({"mqtt_host": "broker.example", "mqtt_topic": "station/now", "mqtt_port": 1883, "mqtt_qos": 1}),
+        }
+        invalid_sources = [
+            {"id": "mqtt-json", "input_type": "breakawaycd", "enabled": True, "input_config": "{"},
+            {"id": "mqtt-array", "input_type": "breakawaycd", "enabled": True, "input_config": "[]"},
+            {"id": "mqtt-no-host", "input_type": "breakawaycd", "enabled": True, "input_config": json.dumps({"mqtt_topic": "station/now"})},
+            {"id": "mqtt-bad-port", "input_type": "breakawaycd", "enabled": True, "input_config": json.dumps({"mqtt_host": "broker", "mqtt_topic": "station/now", "mqtt_port": 70000})},
+            {"id": "mqtt-bad-qos", "input_type": "breakawaycd", "enabled": True, "input_config": json.dumps({"mqtt_host": "broker", "mqtt_topic": "station/now", "mqtt_qos": 3})},
+        ]
+        with patch.object(main, "list_inputs", return_value=[*invalid_sources, valid]):
+            configured = main._configured_breakawaycd_inputs()
+        self.assertEqual([item["id"] for item, _ in configured], ["mqtt-good"])
+        self.assertEqual(configured[0][1]["mqtt_qos"], 1)
+
+    def test_breakaway_filter_ignores_disabled_and_other_input_types(self):
+        items = [
+            {"id": "disabled", "input_type": "breakawaycd", "enabled": False, "input_config": "{"},
+            {"id": "other", "input_type": "http", "enabled": True, "input_config": "{"},
+        ]
+        with patch.object(main, "list_inputs", return_value=items):
+            self.assertEqual(main._configured_breakawaycd_inputs(), [])
+
+
 if __name__ == "__main__":
     unittest.main()
