@@ -150,7 +150,7 @@ class LetsEncryptRequest(BaseModel):
 
 class InputCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "acrcloud", "icecast", "radiodj", "radioboss", "mairlist", "megaseg", "myriadocp", "nextkast", "nprcomposer", "nprmetapub", "omniplayer", "openweather", "otsav", "playitlive", "playoutone", "playoutone_standard", "proppfrexx"] = "azuracast"
+    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "acrcloud", "icecast", "radiodj", "radioboss", "mairlist", "megaseg", "myriadocp", "nextkast", "nprcomposer", "nprmetapub", "omniplayer", "openweather", "otsav", "playitlive", "playoutone", "playoutone_standard", "proppfrexx", "rcszetta"] = "azuracast"
     base_url: HttpUrl | None = None
     request_method: Literal["GET", "POST"] = "GET"
     response_format: Literal["json", "xml"] = "json"
@@ -174,6 +174,7 @@ class InputCreate(BaseModel):
     playitlive_path: str = Field(default="", max_length=2048)
     playitlive_separator: str = Field(default="|||", min_length=1, max_length=30)
     playoutone_port: int = Field(default=3601, ge=1024, le=65535)
+    rcszetta_port: int = Field(default=3602, ge=1024, le=65535)
     playoutone_mapping: dict[str, str] = Field(default_factory=lambda: {"artist":"artist","title":"title","album":"album","duration":"duration","art":"art","asset_type":"type","dj":"dj","next_title":"next_title"})
     playoutone_standard_path: str = Field(default="", max_length=2048)
     playoutone_standard_separator: str = Field(default="|||", min_length=1, max_length=30)
@@ -278,6 +279,9 @@ class InputCreate(BaseModel):
             allowed = {"artist","title","album","art","duration","asset_type","dj","next_title"}
             if set(self.playoutone_mapping)-allowed or not self.playoutone_mapping.get("title"):
                 raise ValueError("Map the PlayoutONE XML title element; only supported metadata fields can be mapped.")
+        elif self.input_type == "rcszetta":
+            if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", self.station_id.strip()):
+                raise ValueError("RCS Zetta requires a destination station ID.")
         elif self.input_type == "playoutone_standard":
             if not self.playoutone_standard_path.strip() or not Path(self.playoutone_standard_path).is_absolute():
                 raise ValueError("PlayoutONE Standard requires an absolute path to the Monitor Text File output.")
@@ -767,11 +771,11 @@ def input_payload(
         "id": safe_id,
         "name": item.name.strip(),
         "input_type": item.input_type,
-        "base_url": (f"tcp://{item.tcp_host.strip()}:{item.tcp_port}" if item.input_type == "tcp" else item.file_path.strip() if item.input_type in {"file", "stationplaylist", "radiodj", "myriadocp", "omniplayer"} else item.playitlive_path.strip() if item.input_type == "playitlive" else item.playoutone_standard_path.strip() if item.input_type == "playoutone_standard" else item.proppfrexx_path.strip() if item.input_type == "proppfrexx" else f"tcp://0.0.0.0:{item.playoutone_port}" if item.input_type == "playoutone" else item.otsav_path.strip() if item.input_type == "otsav" else str(item.audio_url).rstrip("/") if item.input_type == "acrcloud" and item.audio_url else str(item.base_url).rstrip("/") if item.base_url else "https://contentdepot.prss.org" if item.input_type == "nprmetapub" else "https://api.openweathermap.org/data/2.5/weather" if item.input_type == "openweather" else ""),
+        "base_url": (f"tcp://{item.tcp_host.strip()}:{item.tcp_port}" if item.input_type == "tcp" else item.file_path.strip() if item.input_type in {"file", "stationplaylist", "radiodj", "myriadocp", "omniplayer"} else item.playitlive_path.strip() if item.input_type == "playitlive" else item.playoutone_standard_path.strip() if item.input_type == "playoutone_standard" else item.proppfrexx_path.strip() if item.input_type == "proppfrexx" else f"tcp://0.0.0.0:{item.playoutone_port}" if item.input_type == "playoutone" else f"tcp://0.0.0.0:{item.rcszetta_port}" if item.input_type == "rcszetta" else item.otsav_path.strip() if item.input_type == "otsav" else str(item.audio_url).rstrip("/") if item.input_type == "acrcloud" and item.audio_url else str(item.base_url).rstrip("/") if item.base_url else "https://contentdepot.prss.org" if item.input_type == "nprmetapub" else "https://api.openweathermap.org/data/2.5/weather" if item.input_type == "openweather" else ""),
         "station_shortcode": item.station_shortcode.strip(),
         "station_id": item.station_id.strip(),
         "webhook_secret_hash": webhook_secret_hash,
-        "input_config": json.dumps({"request_method":item.request_method,"response_format":item.response_format,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"icecast_mountpoint":item.icecast_mountpoint.strip(),"radiodj_separator":item.radiodj_separator,"playitlive_path":item.playitlive_path.strip(),"playitlive_separator":item.playitlive_separator,"playoutone_standard_path":item.playoutone_standard_path.strip(),"playoutone_standard_separator":item.playoutone_standard_separator,"proppfrexx_path":item.proppfrexx_path.strip(),"proppfrexx_separator":item.proppfrexx_separator,"file_path":item.file_path,"file_format":("xml" if item.input_type in {"stationplaylist", "myriadocp", "omniplayer"} else item.file_format),"field_mapping":item.field_mapping,"acrcloud_host":item.acrcloud_host.strip(),"acrcloud_access_key":item.acrcloud_access_key.strip(),"acrcloud_access_secret":item.acrcloud_access_secret,"acrcloud_sample_seconds":item.acrcloud_sample_seconds,"metapub_service_id":item.metapub_service_id.strip(),"metapub_api_key":item.metapub_api_key.strip(),"metapub_timezone":item.metapub_timezone.strip(),"weather_api_key":item.weather_api_key.strip(),"weather_location":item.weather_location.strip(),"weather_latitude":item.weather_latitude,"weather_longitude":item.weather_longitude,"weather_units":item.weather_units,"weather_language":item.weather_language.strip(),"otsav_path":item.otsav_path.strip(),"otsav_format":item.otsav_format,"otsav_csv_has_header":item.otsav_csv_has_header,"otsav_csv_delimiter":item.otsav_csv_delimiter,"otsav_csv_mapping":item.otsav_csv_mapping,"otsav_text_pattern":item.otsav_text_pattern.strip(),"otsav_timezone":item.otsav_timezone.strip(),"playoutone_port":item.playoutone_port,"playoutone_mapping":item.playoutone_mapping}),
+        "input_config": json.dumps({"request_method":item.request_method,"response_format":item.response_format,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"icecast_mountpoint":item.icecast_mountpoint.strip(),"radiodj_separator":item.radiodj_separator,"playitlive_path":item.playitlive_path.strip(),"playitlive_separator":item.playitlive_separator,"playoutone_standard_path":item.playoutone_standard_path.strip(),"playoutone_standard_separator":item.playoutone_standard_separator,"proppfrexx_path":item.proppfrexx_path.strip(),"proppfrexx_separator":item.proppfrexx_separator,"file_path":item.file_path,"file_format":("xml" if item.input_type in {"stationplaylist", "myriadocp", "omniplayer"} else item.file_format),"field_mapping":item.field_mapping,"acrcloud_host":item.acrcloud_host.strip(),"acrcloud_access_key":item.acrcloud_access_key.strip(),"acrcloud_access_secret":item.acrcloud_access_secret,"acrcloud_sample_seconds":item.acrcloud_sample_seconds,"metapub_service_id":item.metapub_service_id.strip(),"metapub_api_key":item.metapub_api_key.strip(),"metapub_timezone":item.metapub_timezone.strip(),"weather_api_key":item.weather_api_key.strip(),"weather_location":item.weather_location.strip(),"weather_latitude":item.weather_latitude,"weather_longitude":item.weather_longitude,"weather_units":item.weather_units,"weather_language":item.weather_language.strip(),"otsav_path":item.otsav_path.strip(),"otsav_format":item.otsav_format,"otsav_csv_has_header":item.otsav_csv_has_header,"otsav_csv_delimiter":item.otsav_csv_delimiter,"otsav_csv_mapping":item.otsav_csv_mapping,"otsav_text_pattern":item.otsav_text_pattern.strip(),"otsav_timezone":item.otsav_timezone.strip(),"playoutone_port":item.playoutone_port,"playoutone_mapping":item.playoutone_mapping,"rcszetta_port":item.rcszetta_port}),
         "enabled": item.enabled,
         "poll_interval_seconds": item.poll_interval_seconds,
     }
@@ -1753,6 +1757,8 @@ async def read_station(client: httpx.AsyncClient, source: dict[str, Any], *, rec
         return await read_proppfrexx_input(source, record_history=record_history)
     if source.get("input_type") == "playoutone":
         return {"id": source["id"], "name": source["name"], "input_type": "playoutone", "online": False, "error": "PlayoutONE Pro is a TCP push input. Send a metadata update from PlayoutONE Monitor to verify it."}
+    if source.get("input_type") == "rcszetta":
+        return {"id": source["id"], "name": source["name"], "input_type": "rcszetta", "online": False, "error": "RCS Zetta is a TCP push input. Send a Zetta Lite Now Playing Export message to verify it."}
     if source.get("input_type") == "openweather":
         return await read_openweather_input(client, source, record_history=record_history)
     if source.get("input_type") == "nprmetapub":
@@ -1878,6 +1884,8 @@ async def poll_once() -> list[dict[str, Any]]:
 
 playoutone_servers: dict[str, asyncio.AbstractServer] = {}
 playoutone_server_configs: dict[str, str] = {}
+rcszetta_servers: dict[str, asyncio.AbstractServer] = {}
+rcszetta_server_configs: dict[str, str] = {}
 
 def _playoutone_duration(value: Any) -> int | None:
     raw = str(value or "").strip()
@@ -1946,6 +1954,146 @@ async def handle_playoutone_client(reader: asyncio.StreamReader, writer: asyncio
         writer.close()
         with suppress(Exception):
             await writer.wait_closed()
+
+
+def _zetta_timestamp(value: Any, fallback: str) -> str:
+    raw = str(value or "").strip()
+    if not raw:
+        return fallback
+    try:
+        stamp = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        if stamp.tzinfo is None or stamp.utcoffset() is None:
+            return fallback
+        return stamp.astimezone(timezone.utc).isoformat()
+    except ValueError:
+        return fallback
+
+
+def _zetta_duration(value: Any) -> int | None:
+    raw = str(value or "").strip()
+    if re.fullmatch(r"\d{1,2}:\d{2}", raw):
+        minutes, seconds = (int(part) for part in raw.split(":"))
+        total = minutes * 60 + seconds
+        return total if seconds < 60 and total <= 86400 else None
+    return _playoutone_duration(raw)
+
+
+def _zetta_current_event(root: ET.Element) -> ET.Element:
+    events = [node for node in root.iter() if node.tag.rsplit("}", 1)[-1] == "LogEvent"]
+    current = next((node for node in events if (node.get("Status") or "").upper() == "CURRENT"), None)
+    if current is None:
+        raise ValueError('RCS Zetta XML contains no LogEvent marked Status="CURRENT".')
+    return current
+
+
+async def handle_rcszetta_client(reader: asyncio.StreamReader, writer: asyncio.StreamWriter, source: dict[str, Any]) -> None:
+    """Receive one RCS Zetta Lite XML Now Playing export over TCP."""
+    raw = bytearray()
+    try:
+        while len(raw) <= 65536:
+            try:
+                chunk = await asyncio.wait_for(reader.read(4096), timeout=5.0)
+            except asyncio.TimeoutError:
+                if raw:
+                    break
+                raise ValueError("No XML data received before the RCS Zetta TCP timeout.")
+            if not chunk:
+                break
+            raw.extend(chunk)
+            if len(raw) > 65536:
+                raise ValueError("RCS Zetta XML message exceeds 64 KiB.")
+        if not raw:
+            raise ValueError("RCS Zetta sent an empty metadata message.")
+        root = ET.fromstring(bytes(raw))
+        event = _zetta_current_event(root)
+        asset = next((node for node in event.iter() if node.tag.rsplit("}", 1)[-1] == "Asset"), None)
+        if asset is None:
+            raise ValueError("The current RCS Zetta LogEvent has no Asset element.")
+        title = str(asset.get("Title") or "").strip()
+        if not title:
+            raise ValueError("The current RCS Zetta Asset does not contain a Title.")
+        artist_items = sorted(
+            ((int(key[6:]), str(value).strip()) for key, value in asset.attrib.items()
+             if re.fullmatch(r"Artist\d+", key) and str(value).strip()),
+            key=lambda item: item[0],
+        )
+        album_items = sorted(
+            ((int(key[5:]), str(value).strip()) for key, value in asset.attrib.items()
+             if re.fullmatch(r"Album\d+", key) and str(value).strip()),
+            key=lambda item: item[0],
+        )
+        fallback = datetime.now(timezone.utc).isoformat()
+        received_at = _zetta_timestamp(event.get("StartTime") or event.get("ScheduledTime"), fallback)
+        duration = _zetta_duration(asset.get("TotalLength") or event.get("Duration"))
+        station_id = str(source.get("station_id") or source["id"])
+        metadata = {
+            "id": source["id"], "name": source["name"], "shortcode": station_id,
+            "station_id": station_id, "input_type": "rcszetta", "online": True,
+            "artist": " & ".join(value for _, value in artist_items), "title": title,
+            "album": " & ".join(value for _, value in album_items), "duration": duration,
+            "asset_type": str(asset.get("AssetTypeName") or asset.get("Type") or "Music").strip(),
+            "received_at": received_at,
+        }
+        metadata["metadata_changed"] = record_now_playing(metadata, received_at)
+        latest_stations[:] = [item for item in latest_stations if item.get("id") != source["id"]]
+        latest_stations.append(metadata)
+        if metadata["metadata_changed"]:
+            await dispatch_metadata(metadata)
+    except (OSError, UnicodeDecodeError, ValueError, TypeError, ET.ParseError, json.JSONDecodeError) as exc:
+        logger.warning("RCS Zetta input %s rejected a metadata message: %s", source.get("id"), exc)
+    finally:
+        writer.close()
+        with suppress(Exception):
+            await writer.wait_closed()
+
+
+async def rcszetta_listener_loop() -> None:
+    """Keep one TCP listener active for each enabled RCS Zetta input."""
+    while True:
+        try:
+            configured = [item for item in list_inputs() if item.get("input_type") == "rcszetta" and item.get("enabled")]
+            desired = {str(item["id"]): item for item in configured}
+            for input_id, server in list(rcszetta_servers.items()):
+                source = desired.get(input_id)
+                config = json.loads(source.get("input_config") or "{}") if source else {}
+                port = int(config.get("rcszetta_port") or 3602) if source else None
+                signature = json.dumps(source.get("input_config") or "{}", sort_keys=True) if source else ""
+                if not source or rcszetta_server_configs.get(input_id) != signature or (server.sockets and server.sockets[0].getsockname()[1] != port):
+                    server.close()
+                    await server.wait_closed()
+                    rcszetta_servers.pop(input_id, None)
+                    rcszetta_server_configs.pop(input_id, None)
+            occupied = {
+                sock.getsockname()[1]
+                for server in [*playoutone_servers.values(), *rcszetta_servers.values()]
+                for sock in (server.sockets or [])
+            }
+            for input_id, source in desired.items():
+                if input_id in rcszetta_servers:
+                    continue
+                config = json.loads(source.get("input_config") or "{}")
+                port = int(config.get("rcszetta_port") or 3602)
+                if port in occupied:
+                    logger.error("RCS Zetta input %s cannot bind TCP port %s because it is already in use by another configured input.", input_id, port)
+                    continue
+                try:
+                    server = await asyncio.start_server(
+                        lambda reader, writer, current=source: handle_rcszetta_client(reader, writer, current),
+                        host=os.getenv("RADIO_METADATA_BIND_HOST", "0.0.0.0"),
+                        port=port,
+                        limit=65536,
+                    )
+                    rcszetta_servers[input_id] = server
+                    rcszetta_server_configs[input_id] = json.dumps(source.get("input_config") or "{}", sort_keys=True)
+                    occupied.add(port)
+                    logger.info("RCS Zetta input %s listening on TCP port %s.", input_id, port)
+                except OSError as exc:
+                    logger.error("Unable to start RCS Zetta input %s on TCP port %s: %s", input_id, port, exc)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("RCS Zetta TCP listener manager failed")
+        await asyncio.sleep(5)
 
 
 async def playoutone_listener_loop() -> None:
@@ -2089,6 +2237,7 @@ async def lifespan(_: FastAPI):
     schedule_task = asyncio.create_task(scheduled_message_loop(), name="radio-metadata-scheduler")
     input_schedule_task = asyncio.create_task(input_schedule_loop(), name="radio-metadata-input-scheduler")
     playoutone_task = asyncio.create_task(playoutone_listener_loop(), name="radio-metadata-playoutone-listeners")
+    rcszetta_task = asyncio.create_task(rcszetta_listener_loop(), name="radio-metadata-rcszetta-listeners")
     yield
     schedule_task.cancel()
     with suppress(asyncio.CancelledError):
@@ -2099,11 +2248,19 @@ async def lifespan(_: FastAPI):
     playoutone_task.cancel()
     with suppress(asyncio.CancelledError):
         await playoutone_task
+    rcszetta_task.cancel()
+    with suppress(asyncio.CancelledError):
+        await rcszetta_task
     for server in list(playoutone_servers.values()):
         server.close()
         await server.wait_closed()
     playoutone_servers.clear()
     playoutone_server_configs.clear()
+    for server in list(rcszetta_servers.values()):
+        server.close()
+        await server.wait_closed()
+    rcszetta_servers.clear()
+    rcszetta_server_configs.clear()
     if poll_task:
         poll_task.cancel()
         with suppress(asyncio.CancelledError):
