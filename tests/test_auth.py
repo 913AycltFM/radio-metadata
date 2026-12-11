@@ -50,15 +50,34 @@ class AuthenticationTests(unittest.TestCase):
         frontend = self.client.get("/static/app.js")
         self.assertEqual(frontend.status_code, 200)
         self.assertIn("function navigate", frontend.text)
-        for path in (
+        legacy_paths = (
             "/InputSystems", "/OutputSystems", "/MergeData", "/MessageScheduler",
             "/InputScheduling", "/DataRules", "/ArtworkLibrary", "/SongHistory",
             "/LiveOverrides", "/RadioText", "/RDS", "/RDSOutputs",
             "/SystemLogs", "/Settings",
-        ):
+        )
+        for path in legacy_paths:
             page = self.client.get(path)
             self.assertEqual(page.status_code, 200, path)
             self.assertIn("Radio Metadata", page.text)
+
+        dashboard_paths = (
+            "/dashboard", "/Input_Systems", "/Output_Systems", "/Merge_Data",
+            "/Message_Scheduler", "/Input_Scheduling", "/Data_Rules",
+            "/Artwork_Library", "/Song_History", "/Live_Overrides",
+            "/RadioText", "/RDS", "/RDS_Outputs", "/System_Logs", "/Settings",
+        )
+        access_hosts = (
+            "203.0.113.25",
+            "192.168.86.68",
+            "metadata.example.com",
+        )
+        for host in access_hosts:
+            for path in dashboard_paths:
+                with self.subTest(host=host, path=path):
+                    page = self.client.get(path, headers={"host": host}, follow_redirects=False)
+                    self.assertEqual(page.status_code, 200, f"{host}{path}: {page.text}")
+                    self.assertIn("Radio Metadata", page.text)
         unknown = self.client.get("/NotARealPage")
         self.assertEqual(unknown.status_code, 404)
 
