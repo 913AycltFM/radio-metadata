@@ -1,48 +1,40 @@
-# Xdevel X-Automation
+# Xdevel X-Automation / Xuploader input connector research
 
-## Research status
+## Result
 
-**In development — waiting for a representative Xuploader TCP capture or vendor protocol specification.** This is not yet counted as an implemented input connector.
+**Status: partial protocol confirmation; transport and framing still unverified.** Radio Metadata has an existing Xdevel TCP input path, but the public Xdevel documentation located here does not prove that Xautomation uses TCP for its Xuploader connection or establish the exact message framing.
 
-Xdevel's official Xautomation documentation confirms an integration point for Xuploader:
+## What the vendor confirms
 
-- Open Xautomation's communication settings.
-- The **Xuploader** setting contains the IP address and TCP port used to communicate with Xuploader.
-- Xdevel states that this connection sends the currently playing item's metadata as **Artist - Title**.
+Xdevel's Xautomation communication settings documentation states that the Xuploader entry configures the Xuploader IP address and port, and that Xautomation sends the current track metadata (Artist - Title) to Xuploader.
 
-Xdevel's Xuploader product description separately says it can acquire metadata from files, HTTP commands, TCP, UDP, or an online URL, with a customizable input format. These facts establish the intended product-to-product workflow, but they do not publish the actual Xautomation-to-Xuploader TCP wire format.
+Xdevel's Xuploader product documentation says Xuploader can acquire data from files, HTTP commands, TCP, UDP, or an online URL, with a customizable input format. It then processes/enriches the data and distributes metadata to other destinations.
 
-## What is confirmed
+These documents confirm the intended Xautomation-to-Xuploader metadata path and that Xuploader supports several input transports. They do not identify which one is used by the Xautomation communication setting.
 
-- Direction: Xautomation sends metadata to the configured Xuploader IP address and port.
-- Transport: the integration is configured as an IP address and port; Xdevel describes Xuploader TCP acquisition as supported.
-- Documented content: artist and title, presented as `Artist - Title`.
+## What is not established
 
-## What is not yet documented
+- Whether Xautomation's Xuploader connection uses TCP, UDP, or another method in the relevant version.
+- Whether the connection is push or pull and which side opens the socket.
+- The default port and any required Xuploader listener configuration.
+- Exact payload syntax, encoding, delimiters, message terminator, and framing.
+- Whether additional fields beyond Artist and Title are transmitted.
 
-The public Xdevel material located for this review does not specify:
+## Existing Radio Metadata behavior
 
-- Whether the TCP payload is newline-delimited, null-terminated, length-prefixed, or kept open as a persistent connection.
-- Character encoding, line endings, or any additional framing bytes.
-- Whether artist and title are always separated by the literal ` - ` sequence.
-- Whether album, duration, cart, category, or upcoming-track fields are sent.
-- Whether the same protocol applies across Xautomation editions and versions.
+Radio Metadata already has an Xdevel TCP push listener with a configurable port, artist/title separator, and newline, NUL, or connection-close framing. This is a candidate implementation based on the earlier integration assumptions; until a real Xautomation capture or vendor setup guide confirms the transport and framing, it must not be described as verified Xautomation compatibility.
 
-Radio Metadata will not assume these details or label a guessed parser as Xdevel-compatible.
+## What is needed to finish verification
 
-## Information needed to finish the connector
+1. Exact Xautomation and Xuploader versions.
+2. Xuploader's input configuration showing the selected transport, listen address/port, and input template.
+3. One captured message sent by Xautomation when the current track changes, including the raw bytes/line ending if TCP or UDP is selected.
+4. Confirmation of character encoding and whether the sender sends one datagram per track or a persistent TCP stream.
 
-Please provide one of the following from an Xautomation installation:
-
-1. A raw TCP capture of the bytes Xautomation sends to Xuploader when a track starts (best option; include at least two consecutive track changes), or
-2. A vendor-provided Xuploader/Xautomation interface specification describing TCP framing and payload format.
-
-A capture should be saved as raw bytes or exported from Wireshark as packet bytes; do not retype or reformat the payload. Remove any private station information before sharing.
-
-Once the actual payload is available, Radio Metadata can implement and test the correct TCP receiver, field parser, reconnect behavior, and dashboard configuration. Until then, the existing Generic TCP input remains available for documented newline-delimited JSON, but it is not a substitute for verified Xdevel protocol support.
+After that evidence is available, compare it with the current TCP listener and either validate it with fixtures or implement the correct transport/framing and tests. Do not assume TCP solely because Xautomation asks for an IP address and port; UDP also uses those settings.
 
 ## References
 
-- [Xdevel — Xautomation communication settings](https://helpdesk.xdevel.com/apps/xautomationxl/docs/impostazioni-comunicazione.html) — documents the Xuploader IP/port setting and Artist - Title metadata transfer.
-- [Xdevel — Metadata automation / Xuploader](https://www.xdevel.com/en/metadata-automation-en/) — describes Xuploader's supported acquisition sources and customizable input format.
-- [MetaRadio support list](https://www.mediarealm.com.au/metaradio/support/) — lists Xdevel X-Automation as a supported input in MetaRadio; it does not disclose the underlying wire protocol.
+- [Xdevel Xautomation communication settings](https://helpdesk.xdevel.com/apps/xautomationxl/docs/impostazioni-comunicazione.html) — states that the Xuploader settings specify an IP address and port and send current Artist–Title metadata.
+- [Xdevel metadata automation / Xuploader](https://www.xdevel.com/en/metadata-automation-en/) — lists file, HTTP, TCP, UDP, and URL as Xuploader input options, with customizable input formats.
+- [MetaRadio supported systems](https://www.mediarealm.com.au/metaradio/) — lists Xdevel X-Automation as a supported input; does not publish the protocol details.
