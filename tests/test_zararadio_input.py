@@ -28,6 +28,20 @@ class ZaraRadioInputTests(unittest.IsolatedAsyncioTestCase):
             }),
         }
 
+    async def test_invalid_json_configuration_returns_offline_error(self):
+        source = self.source()
+        source["input_config"] = "{invalid"
+        result = await main.read_zararadio_input(source, record_history=False)
+        self.assertFalse(result["online"])
+        self.assertIn("invalid JSON", result["error"])
+
+    async def test_non_object_configuration_returns_clear_error(self):
+        source = self.source()
+        source["input_config"] = "[]"
+        result = await main.read_zararadio_input(source, record_history=False)
+        self.assertFalse(result["online"])
+        self.assertIn("JSON object", result["error"])
+
     def test_filename_parser_supports_both_orders_and_windows_paths(self):
         self.assertEqual(
             main._parse_zararadio_filename(r"C:\\Music\\Billy Joel\\Allentown - Billy Joel.mp3", "title-artist", " - "),
