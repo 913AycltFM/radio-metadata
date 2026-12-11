@@ -84,6 +84,24 @@ class ZaraRadioInputTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(result["online"])
         self.assertIn("64 KiB", result["error"])
 
+    async def test_current_song_reader_stops_at_size_limit(self):
+        self.path.write_bytes(b"A" * 65537)
+        with self.assertRaisesRegex(ValueError, "64 KiB"):
+            main._read_zararadio_current_song(str(self.path))
+
+    async def test_rejects_blank_or_control_character_separator(self):
+        for separator in ("   ", "\\t", " -\\x00 "):
+            with self.subTest(separator=separator), self.assertRaises(Exception):
+                main.InputCreate(
+                    name="Zara", input_type="zararadio", station_id="main_fm",
+                    zararadio_path=str(self.path), zararadio_separator=separator,
+                )
+
+    async def test_rejects_control_characters_in_filename_fields(self):
+        for value in ("Allentown - Billy\\x01Joel.mp3", " - Billy Joel.mp3"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                main._parse_zararadio_filename(value, "title-artist", " - ")
+
     def test_create_requires_station_and_absolute_current_song_path(self):
         with self.assertRaises(Exception):
             main.InputCreate(name="Zara", input_type="zararadio", zararadio_path=str(self.path))
