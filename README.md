@@ -122,6 +122,7 @@ Dedicated setup guides:
 - [PlayoutONE Standard](docs/PLAYOUTONE_STANDARD.md)
 - [ProppFrexx OnAir](docs/PROPPFREXX_ONAIR.md)
 - [RCS NexGen](docs/RCS_NEXGEN.md) — Generic File XML integration using NexGen's documented XML export.
+- [RCS Zetta](docs/RCS_ZETTA.md) — dedicated Zetta Lite XML TCP push receiver.
 - [StationPlaylist Studio](docs/STATIONPLAYLIST_STUDIO.md)
 
 Generic HTTP, file, TCP, RSS/Atom, and Icecast inputs are configured directly in the dashboard.
