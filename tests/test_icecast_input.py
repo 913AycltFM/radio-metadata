@@ -106,5 +106,35 @@ class IcecastInputTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(config["icecast_mountpoint"], "/main.mp3")
 
 
+    async def test_ignores_non_object_source_entries_and_matches_mount_field(self):
+        response = FakeResponse({"icestats": {"source": [
+            None,
+            "not-a-source-object",
+            {"mount": "/main.mp3", "title": "Artist - Track"},
+        ]}})
+        client = type("Client", (), {"get": AsyncMock(return_value=response)})()
+        result = await read_icecast_input(client, self.make_source(), record_history=False)
+        self.assertTrue(result["online"])
+        self.assertEqual(result["artist"], "Artist")
+        self.assertEqual(result["title"], "Track")
+
+    async def test_missing_listener_count_does_not_mark_valid_metadata_offline(self):
+        response = FakeResponse({"icestats": {"source": {
+            "listenurl": "http://radio.example.com:8000/main.mp3",
+            "title": "Artist - Track",
+        }}})
+        client = type("Client", (), {"get": AsyncMock(return_value=response)})()
+        result = await read_icecast_input(client, self.make_source(), record_history=False)
+        self.assertTrue(result["online"])
+        self.assertIsNone(result["listeners"])
+
+    async def test_non_object_status_payload_returns_inactive_result(self):
+        response = FakeResponse(["unexpected", "array"])
+        client = type("Client", (), {"get": AsyncMock(return_value=response)})()
+        result = await read_icecast_input(client, self.make_source(), record_history=False)
+        self.assertFalse(result["online"])
+        self.assertIn("/main.mp3", result["error"])
+
+
 if __name__ == "__main__":
     unittest.main()
