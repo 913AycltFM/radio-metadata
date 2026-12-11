@@ -83,7 +83,7 @@ class XdevelInputTests(unittest.IsolatedAsyncioTestCase):
                 return None
 
         reader = asyncio.StreamReader()
-        reader.feed_data(b"Artist One - Song One\\nArtist Two - Song Two\\n")
+        reader.feed_data(b"Artist One - Song One\nArtist Two - Song Two\n")
         reader.feed_eof()
         writer = FakeWriter()
         with patch("app.main.process_xdevel_record", new_callable=AsyncMock) as process:
