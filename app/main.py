@@ -5727,14 +5727,24 @@ async def receive_zenon_metadata(input_id: str, request: Request) -> dict[str, A
         raise HTTPException(status_code=422, detail="Zenon input configuration is invalid; review the XML item path and field mapping") from exc
     if not isinstance(config, dict):
         raise HTTPException(status_code=422, detail="Zenon input configuration must be a JSON object")
-    item_path = str(config.get("zenon_item_path") or ".").strip()
+    raw_item_path = config.get("zenon_item_path") or "."
+    if not isinstance(raw_item_path, str) or not raw_item_path.strip():
+        raise HTTPException(status_code=422, detail="Zenon XML item path must be a non-empty string")
+    item_path = raw_item_path.strip()
     try:
         item = root if item_path == "." else root.find(item_path)
     except SyntaxError as exc:
         raise HTTPException(status_code=422, detail="Invalid Zenon XML item path") from exc
     if item is None:
         raise HTTPException(status_code=422, detail="Zenon XML item path did not match an element")
-    mapping = config.get("field_mapping") or {"artist":"./Artist","title":"./Title"}
+    mapping = config.get("field_mapping")
+    if mapping is not None and not isinstance(mapping, dict):
+        raise HTTPException(status_code=422, detail="Zenon field mapping must be a JSON object")
+    mapping = mapping or {"artist":"./Artist","title":"./Title"}
+    if not isinstance(mapping.get("title"), str) or not mapping.get("title", "").strip():
+        raise HTTPException(status_code=422, detail="Zenon title mapping must be a non-empty XML element path")
+    if any(not isinstance(path, str) for path in mapping.values()):
+        raise HTTPException(status_code=422, detail="Zenon field mapping paths must be strings")
     def mapped(field: str) -> str:
         path = mapping.get(field)
         if not path:
