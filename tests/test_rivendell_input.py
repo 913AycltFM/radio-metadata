@@ -137,7 +137,6 @@ class RivendellInputTests(unittest.IsolatedAsyncioTestCase):
                 input_type="rivendell",
                 station_id="main_fm",
                 rivendell_host="rd.example.lan",
-                rivendell_port=34290,
                 rivendell_extended=True,
             )
             response = await main.create_input(item)
