@@ -1641,7 +1641,12 @@ async def read_sambroadcaster_input(source: dict[str, Any], *, record_history: b
     """Read SAM Broadcaster PRO's documented SAMBroadcaster XML HTML Output file."""
     result = {"id": source["id"], "name": source["name"], "shortcode": source.get("station_shortcode") or source["id"], "input_type": "sambroadcaster", "online": False}
     try:
-        config = json.loads(source.get("input_config") or "{}")
+        try:
+            config = json.loads(source.get("input_config") or "{}")
+        except json.JSONDecodeError as exc:
+            raise ValueError("SAM Broadcaster input configuration is invalid JSON.") from exc
+        if not isinstance(config, dict):
+            raise ValueError("SAM Broadcaster input configuration must be a JSON object.")
         path = str(config.get("sambroadcaster_path") or source.get("base_url") or "")
         if not path or not Path(path).is_absolute():
             raise ValueError("An absolute SAM Broadcaster Now Playing XML path is required.")
