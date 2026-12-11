@@ -151,7 +151,7 @@ class LetsEncryptRequest(BaseModel):
 
 class InputCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "acrcloud", "icecast", "radiodj", "radioboss", "mairlist", "megaseg", "myriadocp", "nextkast", "nprcomposer", "nprmetapub", "omniplayer", "openweather", "otsav", "playitlive", "playoutone", "playoutone_standard", "proppfrexx", "rcszetta", "rivendell", "sambroadcaster", "scottstudio", "simian", "zararadio", "zenon", "zenofm"] = "azuracast"
+    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "acrcloud", "icecast", "radiodj", "radioboss", "mairlist", "megaseg", "myriadocp", "nextkast", "nprcomposer", "nprmetapub", "omniplayer", "openweather", "otsav", "playitlive", "playoutone", "playoutone_standard", "proppfrexx", "rcszetta", "rivendell", "sambroadcaster", "scottstudio", "simian", "zararadio", "zenon", "zenofm", "wideorbit"] = "azuracast"
     base_url: HttpUrl | None = None
     request_method: Literal["GET", "POST"] = "GET"
     response_format: Literal["json", "xml"] = "json"
@@ -170,6 +170,11 @@ class InputCreate(BaseModel):
     zararadio_separator: str = Field(default=" - ", min_length=1, max_length=30)
     zenon_item_path: str = Field(default=".", min_length=1, max_length=500)
     zenofm_mount_point: str = Field(default="", max_length=120)
+    wideorbit_mode: Literal["file", "tcp"] = "file"
+    wideorbit_nowplaying_path: str = Field(default="", max_length=2048)
+    wideorbit_upcoming_path: str = Field(default="", max_length=2048)
+    wideorbit_nowplaying_port: int = Field(default=12345, ge=1024, le=65535)
+    wideorbit_upcoming_port: int | None = Field(default=12346, ge=1024, le=65535)
     scottstudio_port: int = Field(default=5005, ge=1024, le=65535)
     file_format: Literal["json", "xml"] = "json"
     field_mapping: dict[str, str] = Field(default_factory=lambda: {"artist":"artist","title":"title","album":"album","art":"artwork_url"})
@@ -334,6 +339,17 @@ class InputCreate(BaseModel):
             mount = self.icecast_mountpoint.strip()
             if not mount.startswith("/") or len(mount) > 255 or "?" in mount or "#" in mount:
                 raise ValueError("Icecast inputs require a mountpoint beginning with / and without a query or fragment.")
+        elif self.input_type == "wideorbit":
+            if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", self.station_id.strip()):
+                raise ValueError("WideOrbit requires a destination station ID.")
+            if self.wideorbit_mode == "file":
+                if not self.wideorbit_nowplaying_path.strip() or not Path(self.wideorbit_nowplaying_path).is_absolute():
+                    raise ValueError("WideOrbit file mode requires an absolute Now Playing XML file path.")
+                if self.wideorbit_upcoming_path.strip() and not Path(self.wideorbit_upcoming_path).is_absolute():
+                    raise ValueError("WideOrbit upcoming XML path must be absolute.")
+            else:
+                if self.wideorbit_nowplaying_port == self.wideorbit_upcoming_port:
+                    raise ValueError("WideOrbit Now Playing and Stack Change TCP ports must be different.")
         elif self.input_type == "zenofm":
             if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", self.station_id.strip()):
                 raise ValueError("Zeno.FM requires a destination station ID.")
@@ -819,11 +835,11 @@ def input_payload(
         "id": safe_id,
         "name": item.name.strip(),
         "input_type": item.input_type,
-        "base_url": (f"tcp://0.0.0.0:{item.scottstudio_port}" if item.input_type == "scottstudio" else f"tcp://{item.tcp_host.strip()}:{item.tcp_port}" if item.input_type == "tcp" else item.sambroadcaster_path.strip() if item.input_type == "sambroadcaster" else item.file_path.strip() if item.input_type in {"file", "stationplaylist", "radiodj", "myriadocp", "omniplayer"} else item.playitlive_path.strip() if item.input_type == "playitlive" else item.playoutone_standard_path.strip() if item.input_type == "playoutone_standard" else item.proppfrexx_path.strip() if item.input_type == "proppfrexx" else f"tcp://0.0.0.0:{item.playoutone_port}" if item.input_type == "playoutone" else f"tcp://{item.rivendell_host.strip()}:{item.rivendell_port}" if item.input_type == "rivendell" else f"tcp://0.0.0.0:{item.rcszetta_port}" if item.input_type == "rcszetta" else item.zararadio_path.strip() if item.input_type == "zararadio" else f"https://api.zeno.fm/mounts/metadata/subscribe/{item.zenofm_mount_point.strip()}" if item.input_type == "zenofm" else f"/api/zenon/{safe_id}" if item.input_type == "zenon" else item.simian_path.strip() if item.input_type == "simian" else item.otsav_path.strip() if item.input_type == "otsav" else str(item.audio_url).rstrip("/") if item.input_type == "acrcloud" and item.audio_url else str(item.base_url).rstrip("/") if item.base_url else "https://contentdepot.prss.org" if item.input_type == "nprmetapub" else "https://api.openweathermap.org/data/2.5/weather" if item.input_type == "openweather" else ""),
+        "base_url": (f"tcp://0.0.0.0:{item.scottstudio_port}" if item.input_type == "scottstudio" else f"tcp://{item.tcp_host.strip()}:{item.tcp_port}" if item.input_type == "tcp" else item.sambroadcaster_path.strip() if item.input_type == "sambroadcaster" else item.file_path.strip() if item.input_type in {"file", "stationplaylist", "radiodj", "myriadocp", "omniplayer"} else item.playitlive_path.strip() if item.input_type == "playitlive" else item.playoutone_standard_path.strip() if item.input_type == "playoutone_standard" else item.proppfrexx_path.strip() if item.input_type == "proppfrexx" else f"tcp://0.0.0.0:{item.playoutone_port}" if item.input_type == "playoutone" else f"tcp://{item.rivendell_host.strip()}:{item.rivendell_port}" if item.input_type == "rivendell" else f"tcp://0.0.0.0:{item.rcszetta_port}" if item.input_type == "rcszetta" else item.zararadio_path.strip() if item.input_type == "zararadio" else item.wideorbit_nowplaying_path.strip() if item.input_type == "wideorbit" and item.wideorbit_mode == "file" else f"tcp://0.0.0.0:{item.wideorbit_nowplaying_port}" if item.input_type == "wideorbit" else f"https://api.zeno.fm/mounts/metadata/subscribe/{item.zenofm_mount_point.strip()}" if item.input_type == "zenofm" else f"/api/zenon/{safe_id}" if item.input_type == "zenon" else item.simian_path.strip() if item.input_type == "simian" else item.otsav_path.strip() if item.input_type == "otsav" else str(item.audio_url).rstrip("/") if item.input_type == "acrcloud" and item.audio_url else str(item.base_url).rstrip("/") if item.base_url else "https://contentdepot.prss.org" if item.input_type == "nprmetapub" else "https://api.openweathermap.org/data/2.5/weather" if item.input_type == "openweather" else ""),
         "station_shortcode": item.zenofm_mount_point.strip() if item.input_type == "zenofm" else item.station_shortcode.strip(),
         "station_id": item.station_id.strip(),
         "webhook_secret_hash": webhook_secret_hash,
-        "input_config": json.dumps({"request_method":item.request_method,"response_format":item.response_format,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"icecast_mountpoint":item.icecast_mountpoint.strip(),"radiodj_separator":item.radiodj_separator,"playitlive_path":item.playitlive_path.strip(),"playitlive_separator":item.playitlive_separator,"playoutone_standard_path":item.playoutone_standard_path.strip(),"playoutone_standard_separator":item.playoutone_standard_separator,"proppfrexx_path":item.proppfrexx_path.strip(),"proppfrexx_separator":item.proppfrexx_separator,"file_path":item.file_path,"sambroadcaster_path":item.sambroadcaster_path.strip(),"simian_path":item.simian_path.strip(),"zararadio_path":item.zararadio_path.strip(),"zararadio_format":item.zararadio_format,"zararadio_separator":item.zararadio_separator,"zenon_item_path":item.zenon_item_path.strip(),"zenofm_mount_point":item.zenofm_mount_point.strip(),"file_format":("xml" if item.input_type in {"stationplaylist", "myriadocp", "omniplayer"} else item.file_format),"field_mapping":item.field_mapping,"acrcloud_host":item.acrcloud_host.strip(),"acrcloud_access_key":item.acrcloud_access_key.strip(),"acrcloud_access_secret":item.acrcloud_access_secret,"acrcloud_sample_seconds":item.acrcloud_sample_seconds,"metapub_service_id":item.metapub_service_id.strip(),"metapub_api_key":item.metapub_api_key.strip(),"metapub_timezone":item.metapub_timezone.strip(),"weather_api_key":item.weather_api_key.strip(),"weather_location":item.weather_location.strip(),"weather_latitude":item.weather_latitude,"weather_longitude":item.weather_longitude,"weather_units":item.weather_units,"weather_language":item.weather_language.strip(),"otsav_path":item.otsav_path.strip(),"otsav_format":item.otsav_format,"otsav_csv_has_header":item.otsav_csv_has_header,"otsav_csv_delimiter":item.otsav_csv_delimiter,"otsav_csv_mapping":item.otsav_csv_mapping,"otsav_text_pattern":item.otsav_text_pattern.strip(),"otsav_timezone":item.otsav_timezone.strip(),"playoutone_port":item.playoutone_port,"playoutone_mapping":item.playoutone_mapping,"rcszetta_port":item.rcszetta_port,"rivendell_host":item.rivendell_host.strip(),"rivendell_port":item.rivendell_port,"rivendell_extended":item.rivendell_extended,"scottstudio_port":item.scottstudio_port}),
+        "input_config": json.dumps({"request_method":item.request_method,"response_format":item.response_format,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"icecast_mountpoint":item.icecast_mountpoint.strip(),"radiodj_separator":item.radiodj_separator,"playitlive_path":item.playitlive_path.strip(),"playitlive_separator":item.playitlive_separator,"playoutone_standard_path":item.playoutone_standard_path.strip(),"playoutone_standard_separator":item.playoutone_standard_separator,"proppfrexx_path":item.proppfrexx_path.strip(),"proppfrexx_separator":item.proppfrexx_separator,"file_path":item.file_path,"sambroadcaster_path":item.sambroadcaster_path.strip(),"simian_path":item.simian_path.strip(),"zararadio_path":item.zararadio_path.strip(),"zararadio_format":item.zararadio_format,"zararadio_separator":item.zararadio_separator,"zenon_item_path":item.zenon_item_path.strip(),"zenofm_mount_point":item.zenofm_mount_point.strip(),"wideorbit_mode":item.wideorbit_mode,"wideorbit_nowplaying_path":item.wideorbit_nowplaying_path.strip(),"wideorbit_upcoming_path":item.wideorbit_upcoming_path.strip(),"wideorbit_nowplaying_port":item.wideorbit_nowplaying_port,"wideorbit_upcoming_port":item.wideorbit_upcoming_port,"file_format":("xml" if item.input_type in {"stationplaylist", "myriadocp", "omniplayer"} else item.file_format),"field_mapping":item.field_mapping,"acrcloud_host":item.acrcloud_host.strip(),"acrcloud_access_key":item.acrcloud_access_key.strip(),"acrcloud_access_secret":item.acrcloud_access_secret,"acrcloud_sample_seconds":item.acrcloud_sample_seconds,"metapub_service_id":item.metapub_service_id.strip(),"metapub_api_key":item.metapub_api_key.strip(),"metapub_timezone":item.metapub_timezone.strip(),"weather_api_key":item.weather_api_key.strip(),"weather_location":item.weather_location.strip(),"weather_latitude":item.weather_latitude,"weather_longitude":item.weather_longitude,"weather_units":item.weather_units,"weather_language":item.weather_language.strip(),"otsav_path":item.otsav_path.strip(),"otsav_format":item.otsav_format,"otsav_csv_has_header":item.otsav_csv_has_header,"otsav_csv_delimiter":item.otsav_csv_delimiter,"otsav_csv_mapping":item.otsav_csv_mapping,"otsav_text_pattern":item.otsav_text_pattern.strip(),"otsav_timezone":item.otsav_timezone.strip(),"playoutone_port":item.playoutone_port,"playoutone_mapping":item.playoutone_mapping,"rcszetta_port":item.rcszetta_port,"rivendell_host":item.rivendell_host.strip(),"rivendell_port":item.rivendell_port,"rivendell_extended":item.rivendell_extended,"scottstudio_port":item.scottstudio_port}),
         "enabled": item.enabled,
         "poll_interval_seconds": item.poll_interval_seconds,
     }
@@ -2024,6 +2040,11 @@ async def read_otsav_input(source: dict[str, Any], *, record_history: bool = Tru
 
 
 async def read_station(client: httpx.AsyncClient, source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
+    if source.get("input_type") == "wideorbit":
+        config = json.loads(source.get("input_config") or "{}")
+        if config.get("wideorbit_mode", "file") == "tcp":
+            return {"id": source["id"], "name": source["name"], "station_id": source.get("station_id") or source["id"], "input_type": "wideorbit", "online": False, "error": "WideOrbit is configured for TCP/XML push. Send a Start Play event to the configured Now Playing port."}
+        return await read_wideorbit_file_input(source, record_history=record_history)
     if source.get("input_type") == "zenofm":
         return {"id": source["id"], "name": source["name"], "station_id": source.get("station_id") or source["id"], "shortcode": source.get("station_shortcode") or "", "input_type": "zenofm", "online": False, "error": "Zeno.FM uses a persistent Server-Sent Events metadata subscription; the live worker manages this connection."}
     if source.get("input_type") == "zararadio":
@@ -2109,7 +2130,7 @@ async def poll_sources(due_only: bool = False) -> list[dict[str, Any]]:
     global latest_stations, last_polled
     async with poll_lock:
         all_enabled_inputs = [item for item in list_inputs() if item["enabled"]]
-        sources = [item for item in all_enabled_inputs if item["input_type"] in {"azuracast", "http", "rss", "tcp", "file", "stationplaylist", "myriadocp", "omniplayer", "sambroadcaster", "icecast", "radiodj", "nprcomposer", "nprmetapub", "openweather", "otsav", "playitlive", "playoutone_standard", "proppfrexx", "simian"}]
+        sources = [item for item in all_enabled_inputs if item["input_type"] in {"azuracast", "http", "rss", "tcp", "file", "stationplaylist", "myriadocp", "omniplayer", "sambroadcaster", "icecast", "radiodj", "nprcomposer", "nprmetapub", "openweather", "otsav", "playitlive", "playoutone_standard", "proppfrexx", "simian"} or (item["input_type"] == "wideorbit" and item.get("wideorbit_mode", "file") == "file")]
         active_ids = {item["id"] for item in all_enabled_inputs}
         latest_by_id = {item["id"]: item for item in latest_stations if item["id"] in active_ids}
         now = asyncio.get_running_loop().time()
@@ -2171,6 +2192,8 @@ async def poll_once() -> list[dict[str, Any]]:
     return await poll_sources(due_only=False)
 
 
+wideorbit_servers: dict[str, asyncio.AbstractServer] = {}
+wideorbit_server_configs: dict[str, str] = {}
 rivendell_tasks: dict[str, asyncio.Task] = {}
 rivendell_task_configs: dict[str, str] = {}
 zenofm_tasks: dict[str, asyncio.Task] = {}
@@ -2528,6 +2551,219 @@ async def scottstudio_listener_loop() -> None:
         except Exception:
             logger.exception("Scott Studio SS32 TCP listener manager failed")
         await asyncio.sleep(5)
+
+
+
+def _wideorbit_duration(value: Any) -> int | None:
+    raw = str(value or "").strip()
+    if not raw:
+        return None
+    try:
+        milliseconds = int(float(raw))
+        if milliseconds < 0 or milliseconds > 86_400_000:
+            return None
+        return round(milliseconds / 1000)
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def parse_wideorbit_xml(document: bytes | str) -> dict[str, Any]:
+    """Parse WideOrbit's documented <nowplaying> XML event."""
+    root = ET.fromstring(document)
+    if root.tag.rsplit("}", 1)[-1].lower() != "nowplaying":
+        raise ValueError('WideOrbit XML root must be "nowplaying".')
+    values: dict[str, str] = {}
+    for child in root:
+        key = child.tag.rsplit("}", 1)[-1].lower()
+        values[key] = (child.text or "").strip()
+    title = values.get("title", "")
+    if not title:
+        raise ValueError("WideOrbit nowplaying XML does not contain a title.")
+    return {
+        "title": title[:500], "artist": values.get("artist", "")[:300],
+        "duration": _wideorbit_duration(values.get("duration")),
+        "asset_type": values.get("media_type") or values.get("category", ""),
+        "category": values.get("category", ""), "cart": values.get("cart", ""),
+        "station": values.get("station", ""), "sched_time": values.get("sched_time", ""),
+        "air_time": values.get("air_time", ""), "intro": values.get("intro", ""),
+        "trivia": values.get("trivia", ""), "milliseconds_left": values.get("milliseconds_left", ""),
+    }
+
+
+async def process_wideorbit_xml(source: dict[str, Any], document: bytes | str, event_kind: str = "nowplaying") -> bool:
+    """Process one WideOrbit Start Play or Stack Change XML event."""
+    parsed = parse_wideorbit_xml(document)
+    if event_kind == "upcoming":
+        current = next((item for item in latest_stations if item.get("id") == source["id"]), None)
+        if not current:
+            return False
+        if current.get("next_title") == parsed["title"]:
+            return True
+        updated = dict(current)
+        updated["next_title"] = parsed["title"]
+        updated["received_at"] = datetime.now(timezone.utc).isoformat()
+        latest_stations[:] = [item for item in latest_stations if item.get("id") != source["id"]]
+        latest_stations.append(updated)
+        await dispatch_metadata(updated)
+        return True
+    if event_kind != "nowplaying":
+        raise ValueError("WideOrbit event kind must be nowplaying or upcoming.")
+    station_id = str(source.get("station_id") or source["id"])
+    received_at = datetime.now(timezone.utc).isoformat()
+    metadata = {
+        "id": source["id"], "name": source["name"], "shortcode": station_id,
+        "station_id": station_id, "input_type": "wideorbit", "online": True,
+        "artist": parsed["artist"], "title": parsed["title"], "album": "", "art": "",
+        "duration": parsed["duration"], "asset_type": parsed["asset_type"],
+        "category": parsed["category"], "cart": parsed["cart"], "dj": None,
+        "listeners": None, "next_title": "", "received_at": received_at,
+    }
+    metadata["metadata_changed"] = record_now_playing(metadata, received_at)
+    existing = next((item for item in latest_stations if item.get("id") == source["id"]), None)
+    if existing and existing.get("next_title"):
+        metadata["next_title"] = existing["next_title"]
+    latest_stations[:] = [item for item in latest_stations if item.get("id") != source["id"]]
+    latest_stations.append(metadata)
+    if metadata["metadata_changed"]:
+        await dispatch_metadata(metadata)
+    return True
+
+
+async def read_wideorbit_file_input(source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
+    config = json.loads(source.get("input_config") or "{}")
+    path = str(config.get("wideorbit_nowplaying_path") or source.get("base_url") or "").strip()
+    station_id = str(source.get("station_id") or source["id"])
+    result: dict[str, Any] = {
+        "id": source["id"], "name": source["name"], "shortcode": station_id,
+        "station_id": station_id, "input_type": "wideorbit", "online": False,
+    }
+    try:
+        if not path or not Path(path).is_absolute():
+            raise ValueError("An absolute WideOrbit Now Playing XML file path is required.")
+        content = await asyncio.to_thread(Path(path).read_bytes)
+        if len(content) > 65536:
+            raise ValueError("WideOrbit Now Playing XML file exceeds 64 KiB.")
+        parsed = parse_wideorbit_xml(content)
+        next_title = ""
+        upcoming_path = str(config.get("wideorbit_upcoming_path") or "").strip()
+        if upcoming_path:
+            try:
+                upcoming_content = await asyncio.to_thread(Path(upcoming_path).read_bytes)
+                if len(upcoming_content) > 65536:
+                    raise ValueError("WideOrbit Stack Change XML file exceeds 64 KiB.")
+                next_title = parse_wideorbit_xml(upcoming_content)["title"]
+            except FileNotFoundError:
+                next_title = ""
+        received_at = datetime.now(timezone.utc).isoformat()
+        result.update({
+            "online": True, "artist": parsed["artist"], "title": parsed["title"],
+            "album": "", "art": "", "duration": parsed["duration"],
+            "asset_type": parsed["asset_type"], "category": parsed["category"],
+            "cart": parsed["cart"], "next_title": next_title, "received_at": received_at,
+        })
+        if record_history:
+            result["metadata_changed"] = record_now_playing(result, received_at)
+    except (OSError, UnicodeDecodeError, ValueError, TypeError, ET.ParseError) as exc:
+        result["error"] = str(exc)
+    return result
+
+
+async def handle_wideorbit_client(reader: asyncio.StreamReader, writer: asyncio.StreamWriter, source: dict[str, Any], event_kind: str) -> None:
+    """Receive bounded, potentially repeated WideOrbit nowplaying XML messages over TCP."""
+    buffer = bytearray()
+    marker = b"</nowplaying>"
+    try:
+        while True:
+            try:
+                chunk = await asyncio.wait_for(reader.read(4096), timeout=90.0)
+            except asyncio.TimeoutError:
+                if not buffer:
+                    break
+                raise ValueError("WideOrbit XML message timed out before its closing nowplaying element.")
+            if not chunk:
+                break
+            buffer.extend(chunk)
+            if len(buffer) > 262144:
+                raise ValueError("WideOrbit TCP buffer exceeded 256 KiB.")
+            while True:
+                end = bytes(buffer).lower().find(marker)
+                if end < 0:
+                    if len(buffer) > 65536:
+                        raise ValueError("WideOrbit XML document exceeds 64 KiB.")
+                    break
+                end += len(marker)
+                document = bytes(buffer[:end]).strip()
+                del buffer[:end]
+                if len(document) > 65536:
+                    raise ValueError("WideOrbit XML document exceeds 64 KiB.")
+                await process_wideorbit_xml(source, document, event_kind)
+    except asyncio.CancelledError:
+        raise
+    except (OSError, UnicodeDecodeError, ValueError, TypeError, ET.ParseError) as exc:
+        logger.warning("WideOrbit input %s (%s) rejected a TCP message: %s", source.get("id"), event_kind, exc)
+    finally:
+        writer.close()
+        with suppress(Exception):
+            await writer.wait_closed()
+
+
+async def wideorbit_listener_loop() -> None:
+    """Maintain current and optional upcoming TCP listeners for WideOrbit inputs."""
+    while True:
+        try:
+            configured = [
+                item for item in list_inputs()
+                if item.get("input_type") == "wideorbit" and item.get("enabled")
+                and item.get("wideorbit_mode") == "tcp"
+            ]
+            desired: dict[str, tuple[dict[str, Any], str, int]] = {}
+            for source in configured:
+                desired[f'{source["id"]}:now'] = (source, "nowplaying", int(source.get("wideorbit_nowplaying_port") or 12345))
+                upcoming_port = source.get("wideorbit_upcoming_port")
+                if upcoming_port:
+                    desired[f'{source["id"]}:upcoming'] = (source, "upcoming", int(upcoming_port))
+            for key, server in list(wideorbit_servers.items()):
+                entry = desired.get(key)
+                signature = json.dumps({
+                    "input_config": entry[0].get("input_config"), "station_id": entry[0].get("station_id"),
+                    "event_kind": entry[1], "port": entry[2],
+                }, sort_keys=True) if entry else ""
+                if not entry or wideorbit_server_configs.get(key) != signature:
+                    server.close()
+                    await server.wait_closed()
+                    wideorbit_servers.pop(key, None)
+                    wideorbit_server_configs.pop(key, None)
+            occupied = {
+                sock.getsockname()[1]
+                for server in [*playoutone_servers.values(), *rcszetta_servers.values(), *scottstudio_servers.values(), *wideorbit_servers.values()]
+                for sock in (server.sockets or [])
+            }
+            for key, (source, event_kind, port) in desired.items():
+                if key in wideorbit_servers:
+                    continue
+                if port in occupied:
+                    logger.error("WideOrbit input %s cannot bind TCP port %s because it is already in use.", source["id"], port)
+                    continue
+                try:
+                    server = await asyncio.start_server(
+                        lambda reader, writer, current=source, kind=event_kind: handle_wideorbit_client(reader, writer, current, kind),
+                        host=os.getenv("RADIO_METADATA_BIND_HOST", "0.0.0.0"), port=port, limit=65536,
+                    )
+                    wideorbit_servers[key] = server
+                    wideorbit_server_configs[key] = json.dumps({
+                        "input_config": source.get("input_config"), "station_id": source.get("station_id"),
+                        "event_kind": event_kind, "port": port,
+                    }, sort_keys=True)
+                    occupied.add(port)
+                    logger.info("WideOrbit input %s listening for %s XML on TCP port %s.", source["id"], event_kind, port)
+                except OSError as exc:
+                    logger.error("Unable to start WideOrbit input %s on TCP port %s: %s", source["id"], port, exc)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("WideOrbit TCP listener manager failed")
+        await asyncio.sleep(5)
+
 
 
 def _rivendell_duration(value: Any) -> int | None:
@@ -2946,6 +3182,7 @@ async def lifespan(_: FastAPI):
     rcszetta_task = asyncio.create_task(rcszetta_listener_loop(), name="radio-metadata-rcszetta-listeners")
     rivendell_task = asyncio.create_task(rivendell_connection_manager(), name="radio-metadata-rivendell-pad")
     scottstudio_task = asyncio.create_task(scottstudio_listener_loop(), name="radio-metadata-scottstudio-listeners")
+    wideorbit_task = asyncio.create_task(wideorbit_listener_loop(), name="radio-metadata-wideorbit-listeners")
     zenofm_task = asyncio.create_task(zenofm_connection_manager(), name="radio-metadata-zenofm-sse")
     yield
     schedule_task.cancel()
@@ -2969,6 +3206,14 @@ async def lifespan(_: FastAPI):
             await task
     zenofm_tasks.clear()
     zenofm_task_configs.clear()
+    wideorbit_task.cancel()
+    with suppress(asyncio.CancelledError):
+        await wideorbit_task
+    for server in list(wideorbit_servers.values()):
+        server.close()
+        await server.wait_closed()
+    wideorbit_servers.clear()
+    wideorbit_server_configs.clear()
     scottstudio_task.cancel()
     with suppress(asyncio.CancelledError):
         await scottstudio_task
