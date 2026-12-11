@@ -1422,10 +1422,14 @@ async def read_file_input(source: dict[str, Any], *, record_history: bool = True
                     raise ValueError("DJB titlegyor.txt must use the format Artist - Title (M:SS).")
                 artist, track = (part.strip() for part in line.split(" - ", 1))
                 duration = None
-                match = re.match(r"^(.*?)\\s+\\((\\d{1,2}):(\\d{2})\\)$", track)
-                if match:
-                    track = match.group(1).strip()
-                    duration = int(match.group(2)) * 60 + int(match.group(3))
+                if track.endswith(")") and " (" in track:
+                    possible_title, possible_time = track.rsplit(" (", 1)
+                    clock = possible_time[:-1]
+                    if ":" in clock:
+                        minutes, seconds = clock.split(":", 1)
+                        if minutes.isdigit() and seconds.isdigit() and 0 <= int(seconds) < 60:
+                            track = possible_title.strip()
+                            duration = int(minutes) * 60 + int(seconds)
                 title = track
             else:
                 raise ValueError("DJB format must be titlegyor or nowplay.")
