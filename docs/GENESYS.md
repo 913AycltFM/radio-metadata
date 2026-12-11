@@ -42,3 +42,25 @@ Until then, Genesys remains a research-pending compatibility target, not an impl
 A fresh search again found the radio-specific evidence limited to historical CSRDS compatibility. Arctic Palm's legacy [supported automation list](https://arcticpalmapps.com/csl-capturing-automation-satellite-metadata/) includes Genesys, and a [Nautel/CSRDS configuration example](https://support.nautel.com/content/user_files/sites/2/2018/07/Tips-N-Tricks-Jeff-Welton-NUG2018.pdf#page=23) shows a selectable Genesys input format. Neither publishes the corresponding bytes, framing, field layout, or vendor setup instructions. Current Genesys documentation search results continue to point to unrelated contact-center software, which is not a valid substitute.
 
 **Decision unchanged:** the exact radio product/version and one real Genesys export or packet capture are required. No safe native parser can be written from the format label alone.
+
+
+## Product identification follow-up — 2026-12-11
+
+The likely radio product is **Genesys radio playout/automation associated with Broadcast Bionics**, rather than Genesys contact-centre software. Broadcast Bionics is identified as a distributor of the Genesys playout system, and Empirical describes stations using Genesys Radio Automation.
+
+Additional references clarify one possible metadata mechanism but do not yet establish a live input:
+
+- A third-party playout/tagging reference documents Genesys use of CartChunk metadata and a direct "Send to" workflow. The described direction is **asset import into Genesys**: WAV files containing embedded CartChunk data are placed in a monitored import folder for the Genesys Engine. This is not proof of an outbound live now-playing feed.
+- CartChunk is a shared embedded audio-file metadata format used by multiple playout products. Reading tags from a library WAV file cannot by itself establish which item is currently on air.
+- Futuri's automation integration overview lists Genesys as compatible with Futuri Mobile, but directs customers to coordinate integration setup with Futuri support; it does not publish the Genesys metadata packet specification.
+
+The public references located still do not establish a supported Genesys-to-third-party current-track interface, including a live export path, network endpoint, message framing, or event schema. Do not implement a listener based only on CartChunk WAV tags or invent a port, packet format, or API.
+
+Useful references:
+- [Futuri automation integration overview](https://futurimedia.freshdesk.com/support/solutions/articles/44002565380-automation-system-integration-overview-for-futuri-mobile) — lists Genesys as compatible and says setup is coordinated with Futuri support.
+- [Broadcast Bionics Genesys distributor reference](https://www.pauldenton.co.uk/DM.htm) — identifies Broadcast Bionics as a distributor of the Genesys playout system.
+- [Genesys radio automation reference](https://empirical.co.za/) — Empirical identifies Genesys Radio Automation in its radio-broadcast product/customer context.
+- [Genesys CartChunk and Send-to workflow](https://www.charliedavy.co.uk/help/MyLibrary/scr/Genesys.htm) — describes WAV asset import into a monitored Genesys folder, not live now-playing export.
+- [CartChunk format overview](https://www.charliedavy.co.uk/help/MyLibrary/scr/Tag_Types.htm) — identifies CartChunk as a metadata format used by several playout systems.
+
+**Decision unchanged:** native connector implementation remains blocked pending Genesys-specific outbound now-playing documentation or a real station capture.
