@@ -1,6 +1,5 @@
 import json
 import unittest
-from unittest.mock import AsyncMock
 
 from app.main import InputCreate, input_payload, read_icecast_input
 
@@ -74,7 +73,7 @@ class IcecastInputTests(unittest.IsolatedAsyncioTestCase):
                 }
             }
         })
-        client = type("Client", (), {"get": AsyncMock(return_value=response)})()
+        client = FakeStreamClient(response)
         result = await read_icecast_input(client, self.make_source(), record_history=False)
         self.assertTrue(result["online"])
         self.assertEqual(result["artist"], "Explicit Artist")
@@ -85,7 +84,7 @@ class IcecastInputTests(unittest.IsolatedAsyncioTestCase):
         response = FakeResponse({"icestats": {"source": [
             {"listenurl": "http://radio.example.com:8000/other", "title": "Artist - Track"}
         ]}})
-        client = type("Client", (), {"get": AsyncMock(return_value=response)})()
+        client = FakeStreamClient(response)
         result = await read_icecast_input(client, self.make_source(), record_history=False)
         self.assertFalse(result["online"])
         self.assertIn("/main.mp3", result["error"])
@@ -95,14 +94,14 @@ class IcecastInputTests(unittest.IsolatedAsyncioTestCase):
             "listenurl": "http://radio.example.com:8000/main.mp3",
             "listeners": 4,
         }}})
-        client = type("Client", (), {"get": AsyncMock(return_value=response)})()
+        client = FakeStreamClient(response)
         result = await read_icecast_input(client, self.make_source(), record_history=False)
         self.assertFalse(result["online"])
         self.assertIn("no current song title", result["error"])
 
     async def test_rejects_oversized_status_response(self):
         response = FakeResponse({}, content=b"x" * 262145)
-        client = type("Client", (), {"get": AsyncMock(return_value=response)})()
+        client = FakeStreamClient(response)
         result = await read_icecast_input(client, self.make_source(), record_history=False)
         self.assertFalse(result["online"])
         self.assertIn("256 KiB", result["error"])
@@ -132,7 +131,7 @@ class IcecastInputTests(unittest.IsolatedAsyncioTestCase):
             "not-a-source-object",
             {"mount": "/main.mp3", "title": "Artist - Track"},
         ]}})
-        client = type("Client", (), {"get": AsyncMock(return_value=response)})()
+        client = FakeStreamClient(response)
         result = await read_icecast_input(client, self.make_source(), record_history=False)
         self.assertTrue(result["online"])
         self.assertEqual(result["artist"], "Artist")
@@ -143,14 +142,14 @@ class IcecastInputTests(unittest.IsolatedAsyncioTestCase):
             "listenurl": "http://radio.example.com:8000/main.mp3",
             "title": "Artist - Track",
         }}})
-        client = type("Client", (), {"get": AsyncMock(return_value=response)})()
+        client = FakeStreamClient(response)
         result = await read_icecast_input(client, self.make_source(), record_history=False)
         self.assertTrue(result["online"])
         self.assertIsNone(result["listeners"])
 
     async def test_non_object_status_payload_returns_inactive_result(self):
         response = FakeResponse(["unexpected", "array"])
-        client = type("Client", (), {"get": AsyncMock(return_value=response)})()
+        client = FakeStreamClient(response)
         result = await read_icecast_input(client, self.make_source(), record_history=False)
         self.assertFalse(result["online"])
         self.assertIn("JSON object", result["error"])
