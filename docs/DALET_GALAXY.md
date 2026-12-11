@@ -52,3 +52,20 @@ Once supplied, the connector can be implemented with the appropriate authenticat
 The current [Dalet Galaxy five API reference](https://help.dalet.com/galaxy/api/latest/) remains the authoritative public technical source located. It documents WebService3 GraphQL deployment, login/JWT bearer authentication, metadata operations, and subscriptions. It does not document a radio current-on-air query or playout-change subscription. Dalet's [developer documentation landing page](https://help.dalet.com/) links to this same Galaxy five developer guide; no separate public now-playing endpoint was identified.
 
 **Decision unchanged:** do not guess GraphQL operation names or fields. A Galaxy installation's GraphiQL schema and a real playout event sample are needed before coding a reader.
+
+## Follow-up schema review — 2026-12-11
+
+A fresh review of Dalet's current [Galaxy five GraphQL developer reference](https://help.dalet.com/galaxy/api/latest/) confirms the distinction between configuration, metadata, and live playout:
+
+- The documented `stations` query can filter stations with `types: PLAYOUT`, and the `studios` query can filter studios with `types: PLAYOUT`. These queries identify playout resources; the documented outputs are station/studio configuration details, not the item currently on air.
+- The schema lists `PLAYOUT` as an `ObjectType`, but the separate `ObjectTypeWithMetadata` enum used by metadata subscriptions does **not** include `PLAYOUT`. Therefore, the presence of a generic metadata subscription cannot be treated as proof that a client can subscribe to live playout state.
+- The documented `assets` subscription reports asset notifications, and the `metadata` subscription reports metadata changes. Neither example establishes an item-start/current-track event or an ordered current/next playlist feed.
+- WebService3 login returns a JWT bearer token, documented as valid for four hours; ordinary GraphQL requests use the `Authorization: Bearer` header, while WebSocket subscriptions pass the same authorization value in the `connection_init` payload. This is useful authentication detail if a future supported playout operation is identified, but it does not solve the missing event/query contract.
+
+The developer-guide landing page continues to point to Galaxy five as the GraphQL API guide; no separate public current-on-air interface was identified in this review.
+
+**Decision unchanged:** do not implement a GraphQL poller or subscription based only on the existence of playout stations, assets, or metadata notifications. A supported operation that returns the active playout item (or a documented export from the actual Galaxy/Radio OnAir installation) is still required.
+
+Additional references:
+- [Dalet Galaxy five API reference](https://help.dalet.com/galaxy/api/latest/) — current public schema, including the `PLAYOUT` distinction and JWT authentication.
+- [Dalet developer documentation landing page](https://help.dalet.com/) — identifies the Galaxy five developer guide as the GraphQL API reference.
