@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import csv
+import codecs
 import io
 import logging
 import os
@@ -2182,11 +2183,12 @@ async def _rivendell_feed_worker(source: dict[str, Any]) -> None:
             reader, writer = await asyncio.wait_for(asyncio.open_connection(host, port), timeout=8)
             logger.info("Connected Rivendell PAD input %s to %s:%s.", source["id"], host, port)
             buffer = ""
+            utf8_decoder = codecs.getincrementaldecoder("utf-8")()
             while True:
                 chunk = await asyncio.wait_for(reader.read(8192), timeout=90)
                 if not chunk:
                     raise ConnectionError("Rivendell PAD connection closed.")
-                buffer += chunk.decode("utf-8")
+                buffer += utf8_decoder.decode(chunk)
                 if len(buffer.encode("utf-8")) > 262144:
                     raise ValueError("Rivendell PAD buffer exceeded 256 KiB without a complete JSON document.")
                 while buffer.strip():
