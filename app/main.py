@@ -335,8 +335,8 @@ class InputCreate(BaseModel):
                 raise ValueError("BreakawayCD MQTT requires a broker host name or IP address.")
             if not self.mqtt_topic.strip() or any(ch in self.mqtt_topic for ch in ("+", "#")):
                 raise ValueError("Enter the exact MQTT topic to subscribe to; wildcards are not supported for this input.")
-            if bool(self.mqtt_username.strip()) != bool(self.mqtt_password):
-                raise ValueError("Enter both MQTT username and password, or leave both blank.")
+            if self.mqtt_password and not self.mqtt_username.strip():
+                raise ValueError("Enter an MQTT username when providing a password.")
             allowed = {"artist","title","album","art","duration","asset_type","dj","next_title"}
             if set(self.mqtt_mapping)-allowed or not str(self.mqtt_mapping.get("title") or "").strip():
                 raise ValueError("Map the MQTT JSON title field; only supported metadata fields can be mapped.")
@@ -4552,6 +4552,8 @@ async def test_saved_input_connection(input_id: str) -> dict[str, Any]:
 
 @app.post("/api/inputs", status_code=201)
 async def create_input(item: InputCreate) -> dict[str, Any]:
+    if item.input_type == "breakawaycd" and bool(item.mqtt_username.strip()) != bool(item.mqtt_password):
+        raise HTTPException(status_code=422, detail="Enter both MQTT username and password, or leave both blank.")
     if item.input_type == "acrcloud" and (not item.acrcloud_access_key.strip() or not item.acrcloud_access_secret.strip()):
         raise HTTPException(status_code=422, detail="ACRCloud access key and access secret are required.")
     if item.input_type == "spinitron" and not item.spinitron_api_key.strip():
@@ -4612,7 +4614,7 @@ async def update_input(input_id: str, item: InputUpdate) -> dict[str, Any]:
         elif item.input_type == "openweather":
             secrets_to_keep = ("weather_api_key",)
         elif item.input_type == "breakawaycd":
-            secrets_to_keep = ("mqtt_password",)
+            secrets_to_keep = ("mqtt_username", "mqtt_password")
         else:
             secrets_to_keep = ()
         for secret in secrets_to_keep:
