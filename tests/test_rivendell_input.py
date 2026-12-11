@@ -159,5 +159,31 @@ class RivendellInputTests(unittest.IsolatedAsyncioTestCase):
             )
 
 
+    async def test_standard_pad_without_next_item_clears_next_title(self):
+        source = self.source()
+        update = {
+            "padUpdate": {
+                "dateTime": "invalid",
+                "now": {
+                    "title": "Current Song",
+                    "artist": "Current Artist",
+                    "length": 180000,
+                },
+            }
+        }
+        with patch("app.main.record_now_playing", return_value=False), patch(
+            "app.main.dispatch_metadata", new_callable=AsyncMock
+        ) as dispatch:
+            await main.process_rivendell_pad(source, update)
+        received = next(item for item in main.latest_stations if item["id"] == source["id"])
+        self.assertEqual(received["title"], "Current Song")
+        self.assertEqual(received["artist"], "Current Artist")
+        self.assertEqual(received["duration"], 180)
+        self.assertEqual(received["next_title"], "")
+        self.assertFalse(received["on_air"])
+        self.assertIsNotNone(received["received_at"])
+        dispatch.assert_not_awaited()
+
+
 if __name__ == "__main__":
     unittest.main()
