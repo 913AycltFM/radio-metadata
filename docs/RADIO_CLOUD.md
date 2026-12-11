@@ -38,3 +38,9 @@ With that information, implement the matching adapter, tests, reconnect/poll beh
 - [Radio.Cloud: Monitor Your Station's Status](https://www.youtube.com/watch?v=uYLu8rgyucc) — public video shows the dashboard's playout status and current-file/now-playing views; it does not document an external API.
 - [MetaRadio supported systems](https://www.mediarealm.com.au/metaradio/) — lists Radio.Cloud as an input integration.
 - [MetaRadio support page](https://www.mediarealm.com.au/metaradio/support/) — lists Radio.Cloud among input-system setup assistance topics.
+
+## Follow-up review — 2026-12-11
+
+The [MetaRadio March 2026 update](https://www.mediarealm.com.au/articles/metaradio-update-260-march-2026/) confirms Arrakis Apex as a newly added integration and the MetaRadio catalogue lists Radio.Cloud, but neither publishes Radio.Cloud's interface. Radio.Cloud's public product information and dashboard demonstrations show internal current-file/now-playing status, not a supported external consumer endpoint. No vendor-published API reference, webhook schema, file-export setup, or TCP/UDP payload was found in this review.
+
+**Decision unchanged:** a vendor integration guide or a station-generated export/capture is required. Dashboard scraping and guessed private endpoints remain out of scope.
