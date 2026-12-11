@@ -15,3 +15,6 @@
 @media(max-width:850px){.dashboard-columns{grid-template-columns:1fr}.dashboard-section-head{align-items:flex-start;flex-direction:column}}
 \n.dashboard-branding{display:flex;justify-content:center;align-items:center;margin:10px 0 26px;padding:12px;background:linear-gradient(135deg,#0c1b32,#101f36);border:1px solid var(--line);border-radius:14px}.dashboard-branding img{display:block;width:min(100%,620px);height:auto;max-height:220px;object-fit:contain}\n
 #logout-button{cursor:pointer}#logout-button:hover{border-color:var(--blue);color:#fff}
+
+/* Hide empty validation containers until an error message exists. */
+.form-error:empty{display:none}
