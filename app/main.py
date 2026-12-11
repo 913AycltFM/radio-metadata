@@ -3100,6 +3100,7 @@ async def _audiovault_feed_worker(source: dict[str, Any]) -> None:
     port = int(config.get("audiovault_port") or 4321)
     version = str(config.get("audiovault_version") or "10+")
     start_marker = "+CurrentEvent:" if version == "9.2" else "+CurrentEvent="
+    end_marker = "-\\n\\r" if version == "9.2" else "-\\r\\n"
     while True:
         writer = None
         try:
@@ -3122,13 +3123,13 @@ async def _audiovault_feed_worker(source: dict[str, Any]) -> None:
                         break
                     if start:
                         buffer = buffer[start:]
-                    end = buffer.find("-", len(start_marker))
+                    end = buffer.find(end_marker, len(start_marker))
                     if end < 0:
                         if len(buffer.encode("utf-8")) > 65536:
                             raise ValueError("AudioVault CurrentEvent exceeded 64 KiB.")
                         break
                     payload = buffer[len(start_marker):end].strip()
-                    buffer = buffer[end + 1:]
+                    buffer = buffer[end + len(end_marker):]
                     if payload:
                         try:
                             await process_audiovault_event(source, payload)
