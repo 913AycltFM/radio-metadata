@@ -121,7 +121,7 @@ class ZenoFmInputTests(unittest.IsolatedAsyncioTestCase):
 
         fake_client = FakeClient()
         source = {**self.source(), "zenofm_mount_point": "yn65fsaurfhvv"}
-        with patch("app.main.httpx.AsyncClient", return_value=fake_client), \\
+        with patch("app.main.httpx.AsyncClient", return_value=fake_client), \
              patch("app.main.process_zenofm_event", new_callable=AsyncMock) as process:
             with self.assertRaises(asyncio.CancelledError):
                 await main._zenofm_feed_worker({
@@ -172,7 +172,7 @@ class ZenoFmInputTests(unittest.IsolatedAsyncioTestCase):
             def stream(self, *args, **kwargs):
                 return FakeResponse()
 
-        with patch("app.main.httpx.AsyncClient", FakeClient), \\
+        with patch("app.main.httpx.AsyncClient", FakeClient), \
              patch("app.main.process_zenofm_event", new_callable=AsyncMock) as process:
             with self.assertRaises(asyncio.CancelledError):
                 await main._zenofm_feed_worker({
