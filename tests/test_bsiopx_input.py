@@ -22,6 +22,15 @@ class BsiOpXInputTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(result["online"])
         self.assertIn("JSON object", result["error"])
 
+    async def test_rejects_invalid_field_mapping_shapes(self):
+        for mapping in ([], {"artist": ["artist"], "title": "title"}, {"artist": "artist"}):
+            with tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "nowplaying.xml"
+                path.write_text("<NowPlaying><artist>Artist</artist><title>Track</title></NowPlaying>")
+                result = await main.read_bsiopx_file_input(self.source(str(path), mapping), record_history=False)
+            self.assertFalse(result["online"])
+            self.assertIn("field mapping", result["error"].lower())
+
     def source(self, path, mapping=None):
         return {
             "id": "bsiopx-main",
