@@ -37,6 +37,20 @@ class FakeStreamClient:
 
 
 class IcecastInputTests(unittest.IsolatedAsyncioTestCase):
+    async def test_invalid_json_configuration_returns_offline_error(self):
+        source = json.loads('{"id":"icecast-main","name":"Icecast Main","base_url":"https://example.com/status-json.xsl","input_type":"icecast"}')
+        source["input_config"] = "{invalid"
+        result = await read_icecast_input(FakeStreamClient([]), source, record_history=False)
+        self.assertFalse(result["online"])
+        self.assertIn("invalid JSON", result["error"])
+
+    async def test_non_object_configuration_returns_clear_error(self):
+        source = json.loads('{"id":"icecast-main","name":"Icecast Main","base_url":"https://example.com/status-json.xsl","input_type":"icecast"}')
+        source["input_config"] = "[]"
+        result = await read_icecast_input(FakeStreamClient([]), source, record_history=False)
+        self.assertFalse(result["online"])
+        self.assertIn("JSON object", result["error"])
+
     def make_source(self, mountpoint="/main.mp3"):
         return {
             "id": "icecast-main",
