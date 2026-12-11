@@ -2755,7 +2755,20 @@ async def read_otsav_input(source: dict[str, Any], *, record_history: bool = Tru
         values: dict[str, Any] = {}
         if file_format == "csv":
             delimiter = str(config.get("otsav_csv_delimiter") or ",")
-            mapping = config.get("otsav_csv_mapping") or {}
+            mapping = config.get("otsav_csv_mapping")
+            if mapping is None or mapping == {}:
+                mapping = {}
+            if not isinstance(mapping, dict):
+                raise ValueError("OtsAV CSV field mapping must be a JSON object.")
+            allowed_mapping_fields = {"artist", "title", "album", "duration", "timestamp", "art", "asset_type"}
+            if set(mapping) - allowed_mapping_fields:
+                raise ValueError("OtsAV CSV field mapping contains an unsupported metadata field.")
+            if not isinstance(mapping.get("artist"), str) or not mapping["artist"].strip():
+                raise ValueError("OtsAV CSV mapping must include a non-empty Artist column.")
+            if not isinstance(mapping.get("title"), str) or not mapping["title"].strip():
+                raise ValueError("OtsAV CSV mapping must include a non-empty Title column.")
+            if any(not isinstance(column, str) or not column.strip() for column in mapping.values()):
+                raise ValueError("OtsAV CSV column mappings must be non-empty text values.")
             has_header = bool(config.get("otsav_csv_has_header", True))
             rows = list(csv.reader(io.StringIO(content), delimiter=delimiter))
             if not rows:
