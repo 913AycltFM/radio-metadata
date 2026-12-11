@@ -3893,10 +3893,14 @@ async def process_xdevel_record(source: dict[str, Any], payload: bytes | str) ->
 
 async def handle_xdevel_client(reader: asyncio.StreamReader, writer: asyncio.StreamWriter, source: dict[str, Any]) -> None:
     """Receive Artist - Title records with a configurable TCP frame boundary."""
-    config = json.loads(source.get("input_config") or "{}")
-    framing = str(config.get("xdevel_framing") or "newline")
     buffer = bytearray()
     try:
+        config = json.loads(source.get("input_config") or "{}")
+        if not isinstance(config, dict):
+            raise ValueError("Xdevel input configuration must be a JSON object.")
+        framing = str(config.get("xdevel_framing") or "newline")
+        if framing not in {"newline", "null", "connection_close"}:
+            raise ValueError("Xdevel framing must be newline, null, or connection_close.")
         while True:
             try:
                 chunk = await asyncio.wait_for(reader.read(4096), timeout=90.0)
