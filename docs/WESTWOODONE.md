@@ -1,41 +1,42 @@
-# WestwoodOne Satellite input connector research
+# WestwoodOne Satellite input connector
 
-## Result
+## Status
 
-**Status: receiver-specific protocol details required.** Radio Metadata does not yet claim a native WestwoodOne Satellite connector.
+**UDP listener and configurable text parser implemented.** Live interoperability with a WestwoodOne receiver has not yet been verified because the vendor and MetaRadio public documentation do not publish a single fixed UDP packet schema.
 
-## What is confirmed
+## Confirmed transport and formats
 
-Media Realm's April 2023 MetaRadio release note says MetaRadio accepts Westwood One satellite receiver now-playing data via UDP, in either a `DPS=` format or a comma-formatted format. Its support page repeats those two UDP options.
+Media Realm's MetaRadio support page and April 2023 update state that WestwoodOne Satellite now-playing data is accepted over UDP in either DPS= text or comma-formatted data. Westwood One's STORQ 2 documentation separately shows configurable TCP/UDP RBDS output templates, including DPS-style display strings and a sample packet containing title, artist, and duration. The STORQ example is useful context, but it is not proof that every XDS-PRO receiver emits that same payload.
 
-The official Westwood One/X-Digital XDS-PRO satellite receiver user guide describes a PAD (Program Associated Data) port that relays song and artist information carried with the audio. The port is an asynchronous serial output on a DB-9 connector, 8 data bits, no parity, no hardware flow control, with a variable rate up to 115.2 kbps. The guide does not specify the PAD message grammar or document a UDP output mode.
+## Configure Radio Metadata
 
-Westwood One's separate STORQ 2 RBDS setup guide documents configurable TCP/UDP packets for the STORQ automation software, with a default `${TITLE};${ARTIST}` template and examples using `DPS = ...`. That is a STORQ software output, not proof of the XDS-PRO receiver's serial PAD framing.
+1. In **Input Systems**, add **WestwoodOne Satellite (UDP DPS= / delimited text)**.
+2. Set a station ID and a UDP listening port. The default is **54574**; choose a different port if another input already uses it.
+3. Set the receiver or metadata adapter to send UDP datagrams to the Radio Metadata server's LAN IP and this port.
+4. Leave format on **Auto** when the feed starts with DPS= or is delimited text. Otherwise choose the matching mode.
+5. For delimited data, choose the separator and map the zero-based column indexes for title, artist, and optional duration. The default is title column 0, artist column 1, duration column 2.
+6. For DPS text, set a regular expression with named groups (?P<title>...) and (?P<artist>...). An optional (?P<duration>...) group is supported. The default pattern expects DPS=Now Playing Title by Artist; adapt it to the actual DPS template.
+7. Save the input and wait for a packet. The input reports offline until a valid packet containing both title and artist is received.
 
-## What is not established
+## Parser behavior and safety
 
-- Whether the station's receiver is an XDS-PRO1Q, XDS-PRO4Q, Wegener, or another model/generation.
-- Whether the actual integration is serial PAD output or a UDP feed produced by a separate receiver/adapter.
-- The exact PAD serial line format, message terminator, and event framing.
-- The exact comma-separated UDP field order and delimiter escaping rules.
-- Whether the `DPS=` UDP format contains a combined display string or separately delimited title and artist fields.
+- One UDP datagram is treated as one metadata update.
+- UTF-8 text is expected; a UTF-8 BOM is accepted.
+- Datagrams larger than 8 KiB are discarded.
+- Delimited parsing uses CSV quoting rules.
+- Duration accepts seconds, M:SS, or H:MM:SS.
+- Each input binds its own UDP port; duplicate configured ports are rejected in the listener log.
+- Restrict the UDP port at the firewall to the receiver or trusted automation network. UDP does not authenticate the sender.
 
-## Implementation decision
+## Verification limitation
 
-Do not assume the STORQ 2 `${TITLE};${ARTIST}` template is the same as the satellite receiver PAD output. Do not assume the XDS-PRO serial PAD output is UDP. A native adapter needs the actual receiver model, selected output interface, and at least one captured current-track message.
+Automated tests cover DPS text parsing, configurable regex capture, CSV quoting, delimiter and column mapping, duration parsing, validation, and input configuration. They use representative test packets, not a capture from a live WestwoodOne receiver. Do not treat the default DPS pattern or default column order as a guaranteed WestwoodOne standard. Confirm the actual receiver model, firmware, output configuration, and packet sample before claiming plug-and-play interoperability.
 
-## What is needed to proceed
-
-1. Exact receiver model and firmware (for example XDS-PRO1Q/PRO4Q or other WestwoodOne/Wegener receiver).
-2. Which physical/network output is configured: PAD/ASYNC serial, UDP, or an external metadata adapter.
-3. A sample captured message including visible delimiters and line endings; for serial, include baud rate.
-4. If UDP is used, confirm the configured destination port and whether the receiver sends `DPS=` or comma-formatted data.
-
-Once supplied, implement the matching serial or UDP listener and parser, with explicit message limits, field mapping, tests, and setup documentation.
+The XDS-PRO user guide also describes a separate PAD/ASYNC serial output. This connector does not implement that serial interface.
 
 ## References
 
-- [MetaRadio April 2023 update](https://www.mediarealm.com.au/articles/metaradio-update-april-2023/) — documents WestwoodOne Satellite input over UDP in `DPS=` or comma format.
-- [MetaRadio support page](https://www.mediarealm.com.au/metaradio/support/) — repeats the supported UDP formats.
-- [Westwood One XDS-PRO Satellite Receiver User Guide](https://www.westwoodone.com/wp-content/uploads/2021/10/XDS_Pro_Users_Guide.pdf) — documents the receiver's PAD/ASYNC serial output port and electrical/serial framing characteristics, but not the PAD message grammar.
-- [Westwood One STORQ 2 TCP/IP and RBDS Setup Guide](https://www.westwoodone.com/wp-content/uploads/2021/10/STORQ-2-Metatdata-Setup.pdf) — documents configurable TCP/UDP metadata packets for STORQ 2 automation software; not the XDS-PRO receiver PAD interface.
+- [MetaRadio support: WestwoodOne Satellite UDP input](https://www.mediarealm.com.au/metaradio/support/)
+- [MetaRadio April 2023 update](https://www.mediarealm.com.au/articles/metaradio-update-april-2023/)
+- [Westwood One STORQ 2 TCP/IP and RBDS setup guide](https://www.westwoodone.com/wp-content/uploads/2021/10/STORQ-2-Metatdata-Setup.pdf)
+- [Westwood One XDS-PRO receiver user guide](https://www.westwoodone.com/wp-content/uploads/2021/10/XDS_Pro_Users_Guide.pdf)
