@@ -96,7 +96,7 @@ Radio Metadata currently includes **50 input connector choices**, listed alphabe
 
 1. **ACRCloud** — music fingerprinting from captured audio.
 2. **AerOn Studio** — configurable XML OnAir export file.
-3. **AxelTech DJ Pro** — XML metadata file.
+3. **AxelTech DJ Pro** — configurable XML OnAir metadata file; see [AxelTech DJ Pro setup](docs/AXELTECH_DJ_PRO.md).
 4. **AzuraCast** — API polling.
 5. **BE AudioVault** — CurrentEvent TCP receiver.
 6. **BreakawayCD** — configurable MQTT JSON subscription; exact vendor topic and payload mapping remain installation-specific. See [BreakawayCD integration](docs/BREAKAWAYCD.md).
