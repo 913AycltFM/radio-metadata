@@ -63,6 +63,27 @@ class SamBroadcasterInputTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["received_at"], "2026-12-10T20:30:00+00:00")
         record.assert_called_once_with(result, "2026-12-10T20:30:00+00:00")
 
+    async def test_accepts_namespace_and_case_insensitive_root(self):
+        self.path.write_text(
+            '<sam:SAMBROADCASTER xmlns:sam="urn:example:sam"><sam:title>Track</sam:title><sam:artist>Artist</sam:artist></sam:SAMBROADCASTER>',
+            encoding="utf-8",
+        )
+        result = await main.read_sambroadcaster_input(self.source(), record_history=False)
+        self.assertTrue(result["online"])
+        self.assertEqual(result["title"], "Track")
+
+    async def test_rejects_file_larger_than_256_kib(self):
+        self.path.write_bytes(b"x" * 262145)
+        result = await main.read_sambroadcaster_input(self.source())
+        self.assertFalse(result["online"])
+        self.assertIn("exceeds 256 KiB", result["error"])
+
+    async def test_test_read_does_not_write_song_history(self):
+        with patch("app.main.record_now_playing") as record:
+            result = await main.read_sambroadcaster_input(self.source(), record_history=False)
+        self.assertTrue(result["online"])
+        record.assert_not_called()
+
     async def test_rejects_wrong_root_and_empty_title(self):
         source = self.source()
         self.path.write_text("<NowPlaying><title>Song</title></NowPlaying>", encoding="utf-8")
