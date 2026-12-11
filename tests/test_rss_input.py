@@ -35,6 +35,31 @@ class FakeClient:
 
 
 class RssInputTests(unittest.IsolatedAsyncioTestCase):
+    async def test_invalid_json_configuration_returns_offline_error(self):
+        result = await read_rss_input(FakeClient(b"<rss/>"), {
+            "id": "feed-source", "name": "Feed Source",
+            "base_url": "https://example.com/feed.xml", "input_config": "{invalid",
+        }, record_history=False)
+        self.assertFalse(result["online"])
+        self.assertIn("invalid JSON", result["error"])
+
+    async def test_non_object_configuration_returns_clear_error(self):
+        result = await read_rss_input(FakeClient(b"<rss/>"), {
+            "id": "feed-source", "name": "Feed Source",
+            "base_url": "https://example.com/feed.xml", "input_config": "[]",
+        }, record_history=False)
+        self.assertFalse(result["online"])
+        self.assertIn("JSON object", result["error"])
+
+    async def test_non_object_field_mapping_returns_clear_error(self):
+        result = await read_rss_input(FakeClient(b"<rss><channel><item><title>Track</title></item></channel></rss>"), {
+            "id": "feed-source", "name": "Feed Source",
+            "base_url": "https://example.com/feed.xml",
+            "input_config": json.dumps({"field_mapping": []}),
+        }, record_history=False)
+        self.assertFalse(result["online"])
+        self.assertIn("field mapping", result["error"])
+
     async def _read(self, xml, mapping):
         client = FakeClient(xml)
         source = {
