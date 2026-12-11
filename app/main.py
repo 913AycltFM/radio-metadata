@@ -2536,14 +2536,19 @@ async def read_station(client: httpx.AsyncClient, source: dict[str, Any], *, rec
         transport = config.get("vendor_transport", "file")
         if transport == "file":
             adapter = {**source, "input_type": "file"}
-            return await read_file_input(adapter, record_history=record_history)
-        if transport == "http":
+            result = await read_file_input(adapter, record_history=record_history)
+        elif transport == "http":
             adapter = {**source, "input_type": "http"}
-            return await read_http_input(client, adapter, record_history=record_history)
-        if transport == "tcp":
+            result = await read_http_input(client, adapter, record_history=record_history)
+        elif transport == "tcp":
             adapter = {**source, "input_type": "tcp"}
-            return await read_tcp_input(adapter, record_history=record_history)
-        return {"id": source["id"], "name": source["name"], "input_type": "vendor_profile", "online": False, "error": "Choose a supported vendor transport."}
+            result = await read_tcp_input(adapter, record_history=record_history)
+        else:
+            return {"id": source["id"], "name": source["name"], "input_type": "vendor_profile", "online": False, "error": "Choose a supported vendor transport."}
+        result["input_type"] = "vendor_profile"
+        result["vendor_profile"] = config.get("vendor_profile")
+        result["vendor_transport"] = transport
+        return result
     if source.get("input_type") == "http":
         return await read_http_input(client, source, record_history=record_history)
     if source.get("input_type") == "rss":
