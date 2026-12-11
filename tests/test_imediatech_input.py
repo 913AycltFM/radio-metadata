@@ -56,7 +56,7 @@ class IMediaTouchInputTests(unittest.TestCase):
         self.assertEqual(result["duration"], 90)
 
     def test_reports_playlist_without_current_entry(self):
-        xml = '<PlayList><Entry Type="Not Played" Title="Upcoming" /></PlayList>'
+        xml = '<PlayList><Entry Type="Not Played" Title="Upcoming" /><Entry Type="Not Played" Title="Later" /></PlayList>'
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "playlist.xml"
             path.write_text(xml, encoding="utf-8")
