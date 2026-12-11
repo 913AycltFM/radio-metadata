@@ -55,6 +55,43 @@ class WestwoodOneParserTests(unittest.TestCase):
             parse_westwoodone_datagram(b"\xff\xfe")
 
 
+    def test_accepts_utf8_bom_and_null_terminated_dps_packet(self):
+        parsed = parse_westwoodone_datagram(b"\\xef\\xbb\\xbfDPS=Now Playing Rodeo by Garth Brooks\\x00")
+        self.assertEqual(parsed["title"], "Rodeo")
+        self.assertEqual(parsed["artist"], "Garth Brooks")
+
+    def test_rejects_invalid_clock_duration_components(self):
+        for value in ("1:99", "1:60:00"):
+            parsed = parse_westwoodone_datagram(
+                f"Rodeo,Garth Brooks,{value}",
+                format_mode="delimited",
+                mapping={"title": 0, "artist": 1, "duration": 2},
+            )
+            self.assertIsNone(parsed["duration"])
+
+    def test_rejects_fractional_and_out_of_range_numeric_durations(self):
+        for value in ("12.5", "-1", "86401"):
+            parsed = parse_westwoodone_datagram(
+                f"Rodeo,Garth Brooks,{value}",
+                format_mode="delimited",
+                mapping={"title": 0, "artist": 1, "duration": 2},
+            )
+            self.assertIsNone(parsed["duration"])
+
+    def test_invalid_configured_dps_regex_returns_clear_error(self):
+        with self.assertRaisesRegex(ValueError, "pattern is invalid"):
+            parse_westwoodone_datagram("DPS=Rodeo by Garth Brooks", format_mode="dps", dps_pattern="(")
+
+    def test_rejects_blank_title_and_artist(self):
+        for payload in (",Garth Brooks", "Rodeo,"):
+            with self.assertRaisesRegex(ValueError, "both a non-empty title and artist"):
+                parse_westwoodone_datagram(
+                    payload,
+                    format_mode="delimited",
+                    mapping={"title": 0, "artist": 1},
+                )
+
+
 class WestwoodOneInputConfigurationTests(unittest.TestCase):
     def test_create_input_requires_station_and_persists_udp_settings(self):
         with patch("app.main.list_inputs", return_value=[]), patch(
