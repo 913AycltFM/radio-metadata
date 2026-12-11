@@ -15,7 +15,7 @@ This is a transport adapter, not a claim that each vendor has a verified native 
 2. **HTTP / HTTPS** — poll a documented JSON/XML endpoint. Supports GET, configured response format, bearer/basic authentication, and custom headers.
 3. **TCP** — poll a documented TCP service that returns one newline-terminated UTF-8 JSON object per connection. The host, port, and field mapping are supplied by the station.
 
-All transports use the existing metadata normalization, song-history, merge, rules, and output-dispatch pipeline. Polling uses the configured 1–300 second interval. The test-connection action reads one sample without recording it in song history.
+All transports use the existing metadata normalization, song-history, merge, rules, and output-dispatch pipeline. File-based durations accept numeric seconds, `M:SS`, and `H:MM:SS` values. Polling uses the configured 1–300 second interval. The test-connection action reads one sample without recording it in song history.
 
 ## Important compatibility boundary
 
