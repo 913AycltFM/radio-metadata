@@ -5505,6 +5505,11 @@ async def clear_history() -> dict[str, int]:
 
 
 @app.get("/")
+async def dashboard_root() -> RedirectResponse:
+    return RedirectResponse("/dashboard", status_code=303)
+
+
+@app.get("/dashboard")
 async def dashboard() -> FileResponse:
     return FileResponse(ROOT / "static" / "index.html")
 
