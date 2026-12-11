@@ -76,6 +76,25 @@ class WideOrbitInputTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(parsed["category"], "MUS")
         self.assertEqual(parsed["cart"], "1234")
 
+    def test_duration_accepts_integer_milliseconds_and_rounds_to_seconds(self):
+        self.assertEqual(main._wideorbit_duration("160143"), 160)
+        self.assertEqual(main._wideorbit_duration("160500"), 161)
+        self.assertEqual(main._wideorbit_duration("0"), 0)
+
+    def test_duration_rejects_fractional_negative_and_out_of_range_values(self):
+        for value in ("1.5", "-1000", "86400001", "1e3", "NaN", "inf"):
+            with self.subTest(value=value):
+                self.assertIsNone(main._wideorbit_duration(value))
+
+    def test_bounded_file_reader_stops_at_limit_plus_one(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "large.xml"
+            path.write_bytes(b"x" * 65537)
+            with self.assertRaisesRegex(ValueError, "exceeds 64 KiB"):
+                main._read_wideorbit_xml_file(str(path), "Now Playing")
+            path.write_bytes(b"x" * 65536)
+            self.assertEqual(len(main._read_wideorbit_xml_file(str(path), "Now Playing")), 65536)
+
     def test_rejects_wrong_root_and_missing_title(self):
         with self.assertRaises(ValueError):
             main.parse_wideorbit_xml(b"<playlist><title>Song</title></playlist>")
