@@ -34,7 +34,7 @@ from app.version import __version__
 
 from app.database import (
     delete_input, get_song_history, search_song_history, clear_song_history, initialize_database, list_inputs, get_input,
-    record_now_playing, save_input, get_webhook_input, get_radioboss_input, get_mairlist_input, get_megaseg_input, get_nextkast_input,
+    record_now_playing, save_input, get_webhook_input, get_radioboss_input, get_mairlist_input, get_megaseg_input, get_nextkast_input, get_zenon_input,
     delete_output, get_output, list_outputs, save_output,
     get_output_logs, record_output_log, list_rds_profiles, get_rds_profile, save_rds_profile, delete_rds_profile,
     list_scheduled_messages, get_scheduled_message, save_scheduled_message,
@@ -151,7 +151,7 @@ class LetsEncryptRequest(BaseModel):
 
 class InputCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "acrcloud", "icecast", "radiodj", "radioboss", "mairlist", "megaseg", "myriadocp", "nextkast", "nprcomposer", "nprmetapub", "omniplayer", "openweather", "otsav", "playitlive", "playoutone", "playoutone_standard", "proppfrexx", "rcszetta", "rivendell", "sambroadcaster", "scottstudio", "simian", "zararadio"] = "azuracast"
+    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "acrcloud", "icecast", "radiodj", "radioboss", "mairlist", "megaseg", "myriadocp", "nextkast", "nprcomposer", "nprmetapub", "omniplayer", "openweather", "otsav", "playitlive", "playoutone", "playoutone_standard", "proppfrexx", "rcszetta", "rivendell", "sambroadcaster", "scottstudio", "simian", "zararadio", "zenon"] = "azuracast"
     base_url: HttpUrl | None = None
     request_method: Literal["GET", "POST"] = "GET"
     response_format: Literal["json", "xml"] = "json"
@@ -168,6 +168,7 @@ class InputCreate(BaseModel):
     zararadio_path: str = Field(default="", max_length=2048)
     zararadio_format: Literal["id3", "title-artist", "artist-title"] = "id3"
     zararadio_separator: str = Field(default=" - ", min_length=1, max_length=30)
+    zenon_item_path: str = Field(default=".", min_length=1, max_length=500)
     scottstudio_port: int = Field(default=5005, ge=1024, le=65535)
     file_format: Literal["json", "xml"] = "json"
     field_mapping: dict[str, str] = Field(default_factory=lambda: {"artist":"artist","title":"title","album":"album","art":"artwork_url"})
@@ -332,6 +333,14 @@ class InputCreate(BaseModel):
             mount = self.icecast_mountpoint.strip()
             if not mount.startswith("/") or len(mount) > 255 or "?" in mount or "#" in mount:
                 raise ValueError("Icecast inputs require a mountpoint beginning with / and without a query or fragment.")
+        elif self.input_type == "zenon":
+            if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", self.station_id.strip()):
+                raise ValueError("Zenon Media requires a destination station ID.")
+            allowed = {"artist","title","album","art","duration","asset_type","dj","listeners","next_title"}
+            if set(self.field_mapping)-allowed or not self.field_mapping.get("title"):
+                raise ValueError("Zenon XML mapping must map a title and use only supported metadata fields.")
+            if not self.zenon_item_path.strip():
+                raise ValueError("Zenon Media requires an XML item path; use . for a single-item document.")
         elif self.input_type in {"webhook", "radioboss", "mairlist", "megaseg", "nextkast"}:
             if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", self.station_id.strip()):
                 raise ValueError("Push inputs require a station ID using letters, numbers, dots, underscores, or hyphens.")
@@ -804,11 +813,11 @@ def input_payload(
         "id": safe_id,
         "name": item.name.strip(),
         "input_type": item.input_type,
-        "base_url": (f"tcp://0.0.0.0:{item.scottstudio_port}" if item.input_type == "scottstudio" else f"tcp://{item.tcp_host.strip()}:{item.tcp_port}" if item.input_type == "tcp" else item.sambroadcaster_path.strip() if item.input_type == "sambroadcaster" else item.file_path.strip() if item.input_type in {"file", "stationplaylist", "radiodj", "myriadocp", "omniplayer"} else item.playitlive_path.strip() if item.input_type == "playitlive" else item.playoutone_standard_path.strip() if item.input_type == "playoutone_standard" else item.proppfrexx_path.strip() if item.input_type == "proppfrexx" else f"tcp://0.0.0.0:{item.playoutone_port}" if item.input_type == "playoutone" else f"tcp://{item.rivendell_host.strip()}:{item.rivendell_port}" if item.input_type == "rivendell" else f"tcp://0.0.0.0:{item.rcszetta_port}" if item.input_type == "rcszetta" else item.zararadio_path.strip() if item.input_type == "zararadio" else item.simian_path.strip() if item.input_type == "simian" else item.otsav_path.strip() if item.input_type == "otsav" else str(item.audio_url).rstrip("/") if item.input_type == "acrcloud" and item.audio_url else str(item.base_url).rstrip("/") if item.base_url else "https://contentdepot.prss.org" if item.input_type == "nprmetapub" else "https://api.openweathermap.org/data/2.5/weather" if item.input_type == "openweather" else ""),
+        "base_url": (f"tcp://0.0.0.0:{item.scottstudio_port}" if item.input_type == "scottstudio" else f"tcp://{item.tcp_host.strip()}:{item.tcp_port}" if item.input_type == "tcp" else item.sambroadcaster_path.strip() if item.input_type == "sambroadcaster" else item.file_path.strip() if item.input_type in {"file", "stationplaylist", "radiodj", "myriadocp", "omniplayer"} else item.playitlive_path.strip() if item.input_type == "playitlive" else item.playoutone_standard_path.strip() if item.input_type == "playoutone_standard" else item.proppfrexx_path.strip() if item.input_type == "proppfrexx" else f"tcp://0.0.0.0:{item.playoutone_port}" if item.input_type == "playoutone" else f"tcp://{item.rivendell_host.strip()}:{item.rivendell_port}" if item.input_type == "rivendell" else f"tcp://0.0.0.0:{item.rcszetta_port}" if item.input_type == "rcszetta" else item.zararadio_path.strip() if item.input_type == "zararadio" else f"/api/zenon/{safe_id}" if item.input_type == "zenon" else item.simian_path.strip() if item.input_type == "simian" else item.otsav_path.strip() if item.input_type == "otsav" else str(item.audio_url).rstrip("/") if item.input_type == "acrcloud" and item.audio_url else str(item.base_url).rstrip("/") if item.base_url else "https://contentdepot.prss.org" if item.input_type == "nprmetapub" else "https://api.openweathermap.org/data/2.5/weather" if item.input_type == "openweather" else ""),
         "station_shortcode": item.station_shortcode.strip(),
         "station_id": item.station_id.strip(),
         "webhook_secret_hash": webhook_secret_hash,
-        "input_config": json.dumps({"request_method":item.request_method,"response_format":item.response_format,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"icecast_mountpoint":item.icecast_mountpoint.strip(),"radiodj_separator":item.radiodj_separator,"playitlive_path":item.playitlive_path.strip(),"playitlive_separator":item.playitlive_separator,"playoutone_standard_path":item.playoutone_standard_path.strip(),"playoutone_standard_separator":item.playoutone_standard_separator,"proppfrexx_path":item.proppfrexx_path.strip(),"proppfrexx_separator":item.proppfrexx_separator,"file_path":item.file_path,"sambroadcaster_path":item.sambroadcaster_path.strip(),"simian_path":item.simian_path.strip(),"zararadio_path":item.zararadio_path.strip(),"zararadio_format":item.zararadio_format,"zararadio_separator":item.zararadio_separator,"file_format":("xml" if item.input_type in {"stationplaylist", "myriadocp", "omniplayer"} else item.file_format),"field_mapping":item.field_mapping,"acrcloud_host":item.acrcloud_host.strip(),"acrcloud_access_key":item.acrcloud_access_key.strip(),"acrcloud_access_secret":item.acrcloud_access_secret,"acrcloud_sample_seconds":item.acrcloud_sample_seconds,"metapub_service_id":item.metapub_service_id.strip(),"metapub_api_key":item.metapub_api_key.strip(),"metapub_timezone":item.metapub_timezone.strip(),"weather_api_key":item.weather_api_key.strip(),"weather_location":item.weather_location.strip(),"weather_latitude":item.weather_latitude,"weather_longitude":item.weather_longitude,"weather_units":item.weather_units,"weather_language":item.weather_language.strip(),"otsav_path":item.otsav_path.strip(),"otsav_format":item.otsav_format,"otsav_csv_has_header":item.otsav_csv_has_header,"otsav_csv_delimiter":item.otsav_csv_delimiter,"otsav_csv_mapping":item.otsav_csv_mapping,"otsav_text_pattern":item.otsav_text_pattern.strip(),"otsav_timezone":item.otsav_timezone.strip(),"playoutone_port":item.playoutone_port,"playoutone_mapping":item.playoutone_mapping,"rcszetta_port":item.rcszetta_port,"rivendell_host":item.rivendell_host.strip(),"rivendell_port":item.rivendell_port,"rivendell_extended":item.rivendell_extended,"scottstudio_port":item.scottstudio_port}),
+        "input_config": json.dumps({"request_method":item.request_method,"response_format":item.response_format,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"icecast_mountpoint":item.icecast_mountpoint.strip(),"radiodj_separator":item.radiodj_separator,"playitlive_path":item.playitlive_path.strip(),"playitlive_separator":item.playitlive_separator,"playoutone_standard_path":item.playoutone_standard_path.strip(),"playoutone_standard_separator":item.playoutone_standard_separator,"proppfrexx_path":item.proppfrexx_path.strip(),"proppfrexx_separator":item.proppfrexx_separator,"file_path":item.file_path,"sambroadcaster_path":item.sambroadcaster_path.strip(),"simian_path":item.simian_path.strip(),"zararadio_path":item.zararadio_path.strip(),"zararadio_format":item.zararadio_format,"zararadio_separator":item.zararadio_separator,"zenon_item_path":item.zenon_item_path.strip(),"file_format":("xml" if item.input_type in {"stationplaylist", "myriadocp", "omniplayer"} else item.file_format),"field_mapping":item.field_mapping,"acrcloud_host":item.acrcloud_host.strip(),"acrcloud_access_key":item.acrcloud_access_key.strip(),"acrcloud_access_secret":item.acrcloud_access_secret,"acrcloud_sample_seconds":item.acrcloud_sample_seconds,"metapub_service_id":item.metapub_service_id.strip(),"metapub_api_key":item.metapub_api_key.strip(),"metapub_timezone":item.metapub_timezone.strip(),"weather_api_key":item.weather_api_key.strip(),"weather_location":item.weather_location.strip(),"weather_latitude":item.weather_latitude,"weather_longitude":item.weather_longitude,"weather_units":item.weather_units,"weather_language":item.weather_language.strip(),"otsav_path":item.otsav_path.strip(),"otsav_format":item.otsav_format,"otsav_csv_has_header":item.otsav_csv_has_header,"otsav_csv_delimiter":item.otsav_csv_delimiter,"otsav_csv_mapping":item.otsav_csv_mapping,"otsav_text_pattern":item.otsav_text_pattern.strip(),"otsav_timezone":item.otsav_timezone.strip(),"playoutone_port":item.playoutone_port,"playoutone_mapping":item.playoutone_mapping,"rcszetta_port":item.rcszetta_port,"rivendell_host":item.rivendell_host.strip(),"rivendell_port":item.rivendell_port,"rivendell_extended":item.rivendell_extended,"scottstudio_port":item.scottstudio_port}),
         "enabled": item.enabled,
         "poll_interval_seconds": item.poll_interval_seconds,
     }
@@ -3115,7 +3124,7 @@ async def create_input(item: InputCreate) -> dict[str, Any]:
     if any(existing["id"] == payload["id"] for existing in list_inputs()):
         payload["id"] = f"{payload['id']}-{uuid4().hex[:6]}"
     response: dict[str, Any] = {"input": None}
-    if item.input_type in {"webhook", "radioboss", "mairlist", "megaseg", "nextkast"}:
+    if item.input_type in {"webhook", "radioboss", "mairlist", "megaseg", "nextkast", "zenon"}:
         token = secrets.token_urlsafe(32)
         payload["webhook_secret_hash"] = hashlib.sha256(token.encode("utf-8")).hexdigest()
         if item.input_type == "webhook":
@@ -3130,9 +3139,12 @@ async def create_input(item: InputCreate) -> dict[str, Any]:
         elif item.input_type == "megaseg":
             response["megaseg_token"] = token
             response["megaseg_url"] = f"/api/megaseg/{payload['id']}"
-        else:
+        elif item.input_type == "nextkast":
             response["nextkast_token"] = token
             response["nextkast_url"] = f"/api/nextkast/{payload['id']}"
+        else:
+            response["zenon_token"] = token
+            response["zenon_url"] = f"/api/zenon/{payload['id']}"
     response["input"] = save_input(payload)
     return response
 
@@ -3232,6 +3244,111 @@ async def receive_webhook(input_id: str, request: Request) -> dict[str, Any]:
     if changed:
         await dispatch_metadata(metadata)
     return {"accepted": True, "metadata_changed": changed, "station_id": metadata["shortcode"]}
+
+
+@app.post("/api/inputs/{input_id}/rotate-zenon-token")
+async def rotate_zenon_token(input_id: str) -> dict[str, Any]:
+    source = get_zenon_input(input_id)
+    if not source:
+        raise HTTPException(status_code=404, detail="Zenon Media input not found")
+    existing = get_input(input_id)
+    if not existing:
+        raise HTTPException(status_code=404, detail="Input not found")
+    token = secrets.token_urlsafe(32)
+    from app.database import save_input as persist_input
+    payload = {**existing, "webhook_secret_hash": hashlib.sha256(token.encode("utf-8")).hexdigest()}
+    saved = persist_input(payload)
+    return {"input": saved, "zenon_token": token, "zenon_url": f"/api/zenon/{input_id}"}
+
+
+@app.post("/api/zenon/{input_id}")
+async def receive_zenon_metadata(input_id: str, request: Request) -> dict[str, Any]:
+    source = get_zenon_input(input_id)
+    if not source or not source["enabled"]:
+        raise HTTPException(status_code=404, detail="Zenon Media input not found or disabled")
+    supplied = request.headers.get("x-radio-metadata-token", "")
+    authorization = request.headers.get("authorization", "")
+    if authorization.lower().startswith("bearer "):
+        supplied = authorization[7:].strip()
+    if not supplied:
+        supplied = request.query_params.get("token", "")
+    expected = source.get("webhook_secret_hash") or ""
+    actual = hashlib.sha256(supplied.encode("utf-8")).hexdigest() if supplied else ""
+    if not supplied or not hmac.compare_digest(actual, expected):
+        raise HTTPException(status_code=401, detail="Invalid Zenon Media token")
+    content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
+    raw = await request.body()
+    if len(raw) > 65536:
+        raise HTTPException(status_code=413, detail="Zenon XML payload exceeds 64 KiB")
+    if content_type == "multipart/form-data":
+        try:
+            form = await request.form()
+            candidates = [str(value) for _, value in form.multi_items() if isinstance(value, str)]
+            xml_text = next((value for value in candidates if value.lstrip().startswith("<")), "")
+        except Exception as exc:
+            raise HTTPException(status_code=422, detail="Invalid Zenon multipart XML payload") from exc
+        if not xml_text:
+            raise HTTPException(status_code=422, detail="Zenon multipart request did not contain an XML field")
+        raw = xml_text.encode("utf-8")
+    elif content_type not in {"application/xml", "text/xml", ""}:
+        raise HTTPException(status_code=415, detail="Zenon input requires application/xml, text/xml, or multipart/form-data")
+    try:
+        root = ET.fromstring(raw)
+    except (ET.ParseError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail="Invalid Zenon XML document") from exc
+    config = json.loads(source.get("input_config") or "{}")
+    item_path = str(config.get("zenon_item_path") or ".").strip()
+    try:
+        item = root if item_path == "." else root.find(item_path)
+    except SyntaxError as exc:
+        raise HTTPException(status_code=422, detail="Invalid Zenon XML item path") from exc
+    if item is None:
+        raise HTTPException(status_code=422, detail="Zenon XML item path did not match an element")
+    mapping = config.get("field_mapping") or {"artist":"./Artist","title":"./Title"}
+    def mapped(field: str) -> str:
+        path = mapping.get(field)
+        if not path:
+            return ""
+        try:
+            node = item.find(path)
+        except SyntaxError:
+            return ""
+        return (node.text or "").strip() if node is not None else ""
+    title = mapped("title")
+    if not title:
+        raise HTTPException(status_code=422, detail="Zenon XML mapping did not produce a title; check the item path and title mapping")
+    duration_raw = mapped("duration")
+    duration = None
+    if duration_raw:
+        try:
+            if ":" in duration_raw:
+                parts = [int(part) for part in duration_raw.split(":")]
+                duration = parts[-1] + parts[-2] * 60 + (parts[-3] * 3600 if len(parts) >= 3 else 0)
+            else:
+                duration = int(float(duration_raw))
+            if duration < 0 or duration > 86400:
+                duration = None
+        except (ValueError, OverflowError):
+            duration = None
+    received_at = datetime.now(timezone.utc)
+    station_id = source.get("station_id") or source["id"]
+    metadata = {
+        "id": source["id"], "station_id": station_id, "name": source["name"],
+        "shortcode": station_id, "input_type": "zenon", "online": True,
+        "artist": mapped("artist")[:300], "title": title[:500],
+        "album": mapped("album")[:300], "art": mapped("art")[:2048],
+        "duration": duration, "asset_type": mapped("asset_type")[:80],
+        "dj": mapped("dj")[:200] or None, "listeners": None,
+        "next_title": mapped("next_title")[:500],
+        "received_at": received_at.isoformat(), "played_at": received_at.isoformat(),
+    }
+    changed = record_now_playing(metadata, metadata["received_at"])
+    metadata["metadata_changed"] = changed
+    latest_stations[:] = [item for item in latest_stations if item.get("id") != source["id"]]
+    latest_stations.append(metadata)
+    if changed:
+        await dispatch_metadata(metadata)
+    return {"accepted": True, "metadata_changed": changed, "station_id": station_id}
 
 
 @app.post("/api/inputs/{input_id}/rotate-nextkast-token")
