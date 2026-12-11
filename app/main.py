@@ -2426,14 +2426,19 @@ def _spi_event_window(event: ET.Element, programme_start: datetime) -> tuple[dat
 
 async def read_spinitron_input(client: httpx.AsyncClient, source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
     """Read the latest station spin from the Spinitron v2 API."""
-    config = json.loads(source.get("input_config") or "{}")
-    api_key = str(config.get("spinitron_api_key") or "").strip()
     station_id = str(source.get("station_id") or source["id"])
     result: dict[str, Any] = {
         "id": source["id"], "name": source["name"], "shortcode": station_id,
         "station_id": station_id, "input_type": "spinitron", "online": False,
     }
     try:
+        try:
+            config = json.loads(source.get("input_config") or "{}")
+        except json.JSONDecodeError as exc:
+            raise ValueError("Spinitron input configuration is invalid JSON.") from exc
+        if not isinstance(config, dict):
+            raise ValueError("Spinitron input configuration must be a JSON object.")
+        api_key = str(config.get("spinitron_api_key") or "").strip()
         if not api_key:
             raise ValueError("Spinitron station API key is missing. Add it from Admin → Automation & API.")
         base_url = str(source.get("base_url") or "https://spinitron.com/api").rstrip("/")
@@ -2557,15 +2562,20 @@ async def read_npr_metapub_input(client: httpx.AsyncClient, source: dict[str, An
 
 async def read_openweather_input(client: httpx.AsyncClient, source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
     """Read current conditions from the OpenWeather Current Weather API."""
-    config = json.loads(source.get("input_config") or "{}")
     result: dict[str, Any] = {
         "id": source["id"], "name": source["name"],
         "shortcode": source.get("station_id") or source["id"],
         "station_id": source.get("station_id") or source["id"],
         "input_type": "openweather", "online": False,
     }
-    api_key = str(config.get("weather_api_key") or "").strip()
     try:
+        try:
+            config = json.loads(source.get("input_config") or "{}")
+        except json.JSONDecodeError as exc:
+            raise ValueError("OpenWeather input configuration is invalid JSON.") from exc
+        if not isinstance(config, dict):
+            raise ValueError("OpenWeather input configuration must be a JSON object.")
+        api_key = str(config.get("weather_api_key") or "").strip()
         latitude = float(config["weather_latitude"])
         longitude = float(config["weather_longitude"])
         location = str(config.get("weather_location") or "").strip()
