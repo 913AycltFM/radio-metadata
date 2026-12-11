@@ -2,7 +2,6 @@ import asyncio
 import json
 import unittest
 from datetime import datetime, timedelta, timezone
-from unittest.mock import AsyncMock
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -38,6 +37,14 @@ class NPRMetaPubInputTests(unittest.TestCase):
             }),
         }
 
+    def run_reader(self, handler, source=None):
+        async def run():
+            async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+                return await main.read_npr_metapub_input(
+                    client, source or self.source, record_history=False
+                )
+        return asyncio.run(run())
+
     def make_response(self, xml, status=200):
         return httpx.Response(status, text=xml, headers={'content-type': 'application/xml'}, request=httpx.Request('GET', 'https://contentdepot.prss.org/test'))
 
@@ -60,9 +67,7 @@ class NPRMetaPubInputTests(unittest.TestCase):
             <programmeEvent><longName>Weather Forecast</longName><location><relativeTime time="PT35M" duration="PT5M"/></location></programmeEvent>
           </programme></schedule>
         </epg>'''
-        client = AsyncMock()
-        client.get.return_value = self.make_response(xml)
-        result = asyncio.run(main.read_npr_metapub_input(client, self.source, record_history=False))
+        result = self.run_reader(lambda request: self.make_response(xml))
         self.assertTrue(result['online'], result.get('error'))
         self.assertEqual(result['title'], 'Local Election Update')
         self.assertEqual(result['artist'], 'Jane Reporter')
@@ -92,27 +97,30 @@ class NPRMetaPubInputTests(unittest.TestCase):
         self.assertEqual(result['title'], 'All Things Considered')
         self.assertEqual(result['asset_type'], 'Program')
 
+    def test_rejects_oversized_document_while_streaming(self):
+        result = self.run_reader(
+            lambda request: httpx.Response(200, content=b" " * 2097153)
+        )
+        self.assertFalse(result['online'])
+        self.assertIn('exceeds 2 MiB', result['error'])
+
     def test_reports_no_current_programme(self):
-        client = AsyncMock()
-        client.get.return_value = self.make_response('<epg><schedule/></epg>')
-        result = asyncio.run(main.read_npr_metapub_input(client, self.source, record_history=False))
+        result = self.run_reader(lambda request: self.make_response('<epg><schedule/></epg>'))
         self.assertFalse(result['online'])
         self.assertIn('no programme active', result['error'])
 
     def test_reports_http_authorization_failure(self):
-        client = AsyncMock()
-        client.get.return_value = self.make_response('<error/>', status=403)
-        result = asyncio.run(main.read_npr_metapub_input(client, self.source, record_history=False))
+        result = self.run_reader(lambda request: self.make_response('<error/>', status=403))
         self.assertFalse(result['online'])
         self.assertTrue(result['error'])
 
     def test_requires_api_client_id(self):
         source = {**self.source, 'input_config': json.dumps({'metapub_service_id': 'streams'})}
-        client = AsyncMock()
-        result = asyncio.run(main.read_npr_metapub_input(client, source, record_history=False))
+        requests = []
+        result = self.run_reader(lambda request: requests.append(request), source)
         self.assertFalse(result['online'])
         self.assertIn('API client ID', result['error'])
-        client.get.assert_not_awaited()
+        self.assertEqual(requests, [])
 
     def test_iso8601_duration_parser(self):
         self.assertEqual(main._spi_duration_seconds('PT1H2M3.5S'), 3724)
