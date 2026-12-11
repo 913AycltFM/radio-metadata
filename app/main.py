@@ -1139,7 +1139,11 @@ async def read_simian_input(source: dict[str, Any], *, record_history: bool = Tr
         if root.tag.rsplit("}", 1)[-1].casefold() != "metanow":
             raise ValueError('Expected Simian XML root element "MetaNow".')
         values = {
-            key: _read_xml_path(root, key)
+            key: next(
+                ("".join(node.itertext()).strip() for node in root.iter()
+                 if node is not root and node.tag.rsplit("}", 1)[-1].casefold() == key.casefold()),
+                "",
+            )
             for key in ("Type", "StartTimestamp", "Duration", "Title", "Artist", "Album", "Filename")
         }
         title = str(values.get("Title") or "").strip()
