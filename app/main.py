@@ -234,8 +234,10 @@ class InputCreate(BaseModel):
             if self.base_url is None or not self.station_shortcode.strip():
                 raise ValueError("AzuraCast inputs require a server URL and station shortcode.")
         elif self.input_type == "spinitron":
-            if not re.fullmatch(r"[A-Za-z0-9._~-]{12,512}", self.spinitron_api_key.strip()):
+            if not self.spinitron_api_key.strip():
                 raise ValueError("Spinitron requires the station API key from Admin → Automation & API.")
+            if self.poll_interval_seconds < 30:
+                raise ValueError("Spinitron polling must be at least 30 seconds; cache spins data between requests.")
             if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", self.station_id.strip()):
                 raise ValueError("Spinitron requires a destination station ID using letters, numbers, dots, underscores, or hyphens.")
         elif self.input_type == "nprmetapub":
