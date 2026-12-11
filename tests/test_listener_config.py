@@ -112,5 +112,43 @@ class ListenerConfigurationTests(unittest.TestCase):
 
 
 
+    def test_westwoodone_filter_uses_default_port_and_configured_udp_port(self):
+        default = {
+            "id": "westwood-default", "input_type": "westwoodone", "enabled": True,
+            "input_config": "{}",
+        }
+        custom = {
+            "id": "westwood-custom", "input_type": "westwoodone", "enabled": True,
+            "input_config": json.dumps({"westwoodone_port": 54600}),
+        }
+        with patch("app.main.list_inputs", return_value=[default, custom]):
+            result = main._configured_westwoodone_inputs()
+        self.assertEqual([(item["id"], port) for item, port in result],
+                         [("westwood-default", 54574), ("westwood-custom", 54600)])
+
+    def test_westwoodone_filter_skips_invalid_config_without_blocking_valid_peer(self):
+        invalid_json = {
+            "id": "westwood-bad-json", "input_type": "westwoodone", "enabled": True,
+            "input_config": "{",
+        }
+        non_object = {
+            "id": "westwood-not-object", "input_type": "westwoodone", "enabled": True,
+            "input_config": "[]",
+        }
+        invalid_port = {
+            "id": "westwood-bad-port", "input_type": "westwoodone", "enabled": True,
+            "input_config": json.dumps({"westwoodone_port": 70000}),
+        }
+        valid = {
+            "id": "westwood-valid", "input_type": "westwoodone", "enabled": True,
+            "input_config": json.dumps({"westwoodone_port": 54575}),
+        }
+        with patch("app.main.list_inputs", return_value=[invalid_json, non_object, invalid_port, valid]), patch("app.main.logger.warning") as warning:
+            result = main._configured_westwoodone_inputs()
+        self.assertEqual([(item["id"], port) for item, port in result], [("westwood-valid", 54575)])
+        self.assertEqual(warning.call_count, 3)
+
+
+
 if __name__ == "__main__":
     unittest.main()
