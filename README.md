@@ -1,6 +1,6 @@
 # Radio Metadata
 
-**BY 91.3 Ayclt FM**
+**by 91.3 Ayclt FM**
 
 An independent, open-source radio metadata platform supporting **FM broadcast RDS/RBDS and internet radio metadata**. It receives now-playing information from playout, automation, and streaming systems; manages FM RDS data for compatible encoders; and distributes internet-radio metadata through supported streaming APIs and integrations. It does not generate FM audio or replace transmitter hardware.
 
