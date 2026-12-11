@@ -19,8 +19,11 @@ fi
 apt-get update
 apt-get install -y git python3 python3-venv python3-pip sudo ffmpeg nginx
 
+# Keep the service account's home outside the application checkout. Using
+# --create-home inside APP_DIR makes Git clone fail because useradd populates
+# the directory with shell startup files.
 if ! id "${APP_USER}" >/dev/null 2>&1; then
-  useradd --system --home-dir "${APP_DIR}" --create-home --shell /usr/sbin/nologin "${APP_USER}"
+  useradd --system --home-dir /var/lib/radio-metadata --no-create-home --shell /usr/sbin/nologin "${APP_USER}"
 fi
 
 if [[ -d "${APP_DIR}/.git" ]]; then
@@ -30,6 +33,13 @@ if [[ -d "${APP_DIR}/.git" ]]; then
   "${GIT[@]}" pull --ff-only origin "${BRANCH}"
 else
   install -d -o "${APP_USER}" -g "${APP_USER}" "${APP_DIR}"
+  # Clean only the three standard files created by the previous broken
+  # installer. Refuse to overwrite any other existing content.
+  if [[ -n "$(find "${APP_DIR}" -mindepth 1 -maxdepth 1 ! -name .bash_logout ! -name .bashrc ! -name .profile -print -quit)" ]]; then
+    echo "ERROR: ${APP_DIR} already contains files and is not a Git checkout. Inspect it before retrying."
+    exit 1
+  fi
+  rm -f "${APP_DIR}/.bash_logout" "${APP_DIR}/.bashrc" "${APP_DIR}/.profile"
   git clone --branch "${BRANCH}" "${REPO_URL}" "${APP_DIR}"
 fi
 
