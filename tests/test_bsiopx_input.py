@@ -50,6 +50,15 @@ class BsiOpXInputTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["duration"], 212)
         record.assert_called_once()
 
+    async def test_file_reader_rejects_oversized_xml_without_reading_unbounded_content(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "opx.xml"
+            path.write_bytes(b"<PAD>" + (b"x" * 65540) + b"</PAD>")
+            source = self.source(str(path))
+            result = await main.read_bsiopx_file_input(source)
+        self.assertFalse(result["online"])
+        self.assertIn("exceeds 64 KiB", result["error"])
+
     async def test_file_reader_reports_missing_mapped_title(self):
         xml = "<PAD><ARTIST>Only Artist</ARTIST></PAD>"
         with tempfile.TemporaryDirectory() as folder:
