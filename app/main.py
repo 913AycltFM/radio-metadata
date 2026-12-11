@@ -1793,10 +1793,15 @@ def _read_stationplaylist_xml(root: ET.Element, mapping: dict[str, Any]) -> dict
 
 
 async def read_file_input(source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
-    config = json.loads(source.get("input_config") or "{}")
-    path = str(config.get("file_path") or source.get("base_url") or "")
     result = {"id": source["id"], "name": source["name"], "shortcode": source["id"], "input_type": source.get("input_type", "file"), "online": False}
     try:
+        try:
+            config = json.loads(source.get("input_config") or "{}")
+        except json.JSONDecodeError as exc:
+            raise ValueError("Metadata file input configuration is invalid JSON.") from exc
+        if not isinstance(config, dict):
+            raise ValueError("Metadata file input configuration must be a JSON object.")
+        path = str(config.get("file_path") or source.get("base_url") or "").strip()
         if not path or not Path(path).is_absolute():
             raise ValueError("An absolute metadata file path is required.")
         def read_limited_file() -> bytes:
@@ -1812,18 +1817,27 @@ async def read_file_input(source: dict[str, Any], *, record_history: bool = True
             lines = [line.strip() for line in text_content.splitlines() if line.strip()]
             entries = []
             pending_extinf = ""
+            pending_duration = None
             for line in lines:
                 if line.upper().startswith("#EXTINF:"):
-                    pending_extinf = line.split(",", 1)[1].strip() if "," in line else ""
+                    info = line.split(",", 1)
+                    pending_extinf = info[1].strip() if len(info) > 1 else ""
+                    try:
+                        parsed_duration = int(info[0].split(":", 1)[1].strip())
+                        pending_duration = parsed_duration if parsed_duration >= 0 else None
+                    except (ValueError, IndexError):
+                        pending_duration = None
                 elif line.startswith("#"):
                     continue
                 else:
-                    entries.append((line, pending_extinf))
+                    entries.append((line, pending_extinf, pending_duration))
                     pending_extinf = ""
+                    pending_duration = None
             if not entries:
                 raise ValueError("VirtualDJ history M3U contains no played-track entries.")
-            media_path, extinf = entries[-1]
-            filename = Path(media_path.replace("\\\\", "/")).stem
+            media_path, extinf, duration = entries[-1]
+            normalized_path = media_path.replace("\\\\", "/").replace("\\", "/")
+            filename = Path(normalized_path).stem
             label = extinf or filename
             artist, title = "", label
             if " - " in label:
@@ -1834,7 +1848,7 @@ async def read_file_input(source: dict[str, Any], *, record_history: bool = True
                 title = filename or label
             if not title:
                 raise ValueError("VirtualDJ history entry does not contain a track title.")
-            values = {"artist": artist, "title": title, "playout_id": media_path}
+            values = {"artist": artist, "title": title, "duration": duration, "playout_id": media_path}
         elif source.get("input_type") == "djb":
             djb_format = str(config.get("djb_format") or "titlegyor").lower()
             lines = [line.strip() for line in text_content.splitlines() if line.strip()]
