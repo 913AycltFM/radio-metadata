@@ -1176,7 +1176,9 @@ async def read_http_input(client: httpx.AsyncClient, source: dict[str, Any], *, 
         if response_format not in {"json", "xml"}:
             response_format = "json"
         accept = "application/xml, text/xml" if response_format == "xml" else "application/json"
-        custom_headers = config.get("custom_headers") or {}
+        custom_headers = config.get("custom_headers")
+        if custom_headers is None:
+            custom_headers = {}
         if not isinstance(custom_headers, dict):
             raise ValueError("HTTP custom headers must be a JSON object.")
         headers = {"Accept": accept, **custom_headers}
