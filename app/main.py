@@ -3953,7 +3953,7 @@ async def breakawaycd_mqtt_manager() -> None:
     clients: dict[str, tuple[Any, str]] = {}
     while True:
         try:
-            configured = [item for item in list_inputs() if item.get("input_type") == "breakawaycd" and item.get("enabled")]
+            configured = [{**item, **(get_input(item["id"]) or {})} for item in list_inputs() if item.get("input_type") == "breakawaycd" and item.get("enabled")]
             desired = {str(item["id"]): item for item in configured}
             for input_id, (client, signature) in list(clients.items()):
                 source = desired.get(input_id)
