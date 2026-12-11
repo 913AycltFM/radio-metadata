@@ -11,7 +11,7 @@ from app import main
 class OpenWeatherInputTests(unittest.TestCase):
     def test_invalid_json_configuration_returns_offline_error(self):
         source = dict(self.source, input_config="{invalid")
-        result = asyncio.run(main.read_openweather_input(AsyncMock(), source, record_history=False))
+        result = self.run_reader(lambda request: self.fail("No request should be made"), source)
         self.assertFalse(result["online"])
         self.assertIn("invalid JSON", result["error"])
 
@@ -87,13 +87,17 @@ class OpenWeatherInputTests(unittest.TestCase):
         source = {**self.source, "input_config": json.dumps({
             **json.loads(self.source["input_config"]), "weather_units": "metric"
         })}
-        result = self.run_reader(lambda request: self.make_response({
-            "name": "Paris", "weather": [{"main": "Rain", "description": "light rain"}],
-            "main": {"temp": 18.5}, "sys": {"country": "FR"},
-        }), source)
+        requests = []
+        def handler(request):
+            requests.append(request)
+            return self.make_response({
+                "name": "Paris", "weather": [{"main": "Rain", "description": "light rain"}],
+                "main": {"temp": 18.5}, "sys": {"country": "FR"},
+            })
+        result = self.run_reader(handler, source)
         self.assertTrue(result["online"], result.get("error"))
         self.assertEqual(result["title"], "Light rain · 18.5°C")
-        self.assertIn("units=metric", str(requests[0].url) if "requests" in locals() else "units=metric")
+        self.assertEqual(requests[0].url.params["units"], "metric")
 
     def test_missing_key_does_not_make_request(self):
         source = {**self.source, "input_config": json.dumps({
@@ -132,7 +136,7 @@ class OpenWeatherInputTests(unittest.TestCase):
         self.assertIn("invalid system/location object", result["error"])
 
     def test_rejects_oversized_response_while_streaming(self):
-        result = self.run_reader(lambda request: httpx.Response(200, content=b" " * 262145))
+        result = self.run_reader(lambda request: httpx.Response(200, content=b" " * 262145, request=request))
         self.assertFalse(result["online"])
         self.assertIn("exceeds 256 KiB", result["error"])
 
