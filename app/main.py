@@ -3949,6 +3949,26 @@ def _configured_tcp_listener_inputs(input_type: str, port_key: str, default_port
     return configured
 
 
+def _configured_westwoodone_inputs() -> list[tuple[dict[str, Any], int]]:
+    """Return valid enabled WestwoodOne UDP inputs without blocking healthy peers."""
+    configured: list[tuple[dict[str, Any], int]] = []
+    for item in list_inputs():
+        if item.get("input_type") != "westwoodone" or not item.get("enabled"):
+            continue
+        input_id = item.get("id", "unknown")
+        try:
+            config = json.loads(item.get("input_config") or "{}")
+            if not isinstance(config, dict):
+                raise ValueError("configuration must be a JSON object")
+            port = int(config.get("westwoodone_port") or 54574)
+            if not 1024 <= port <= 65535:
+                raise ValueError("westwoodone_port must be between 1024 and 65535")
+            configured.append((item, port))
+        except (json.JSONDecodeError, TypeError, ValueError) as exc:
+            logger.warning("WestwoodOne input %s has invalid listener configuration and was skipped: %s", input_id, exc)
+    return configured
+
+
 def _configured_wideorbit_inputs() -> list[tuple[dict[str, Any], int, int | None]]:
     """Return valid TCP-mode WideOrbit inputs with their configured listener ports."""
     configured: list[tuple[dict[str, Any], int, int | None]] = []
@@ -4912,8 +4932,8 @@ async def westwoodone_listener_loop() -> None:
             logger.warning("WestwoodOne UDP input %s socket error: %s", self.source.get("id"), exc)
     while True:
         try:
-            configured = [item for item in list_inputs() if item.get("input_type") == "westwoodone" and item.get("enabled")]
-            desired = {str(item["id"]): item for item in configured}
+            configured = _configured_westwoodone_inputs()
+            desired = {str(item["id"]): (item, port) for item, port in configured}
             for input_id, transport in list(westwoodone_transports.items()):
                 source = desired.get(input_id)
                 signature = json.dumps(source.get("input_config") or {}, sort_keys=True) if source else ""
@@ -4923,11 +4943,9 @@ async def westwoodone_listener_loop() -> None:
                     westwoodone_transport_configs.pop(input_id, None)
             occupied = {sock[1] for transport in westwoodone_transports.values()
                         if (sock := transport.get_extra_info("sockname"))}
-            for input_id, source in desired.items():
+            for input_id, (source, port) in desired.items():
                 if input_id in westwoodone_transports:
                     continue
-                config = json.loads(source.get("input_config") or "{}")
-                port = int(config.get("westwoodone_port") or 54574)
                 if port in occupied:
                     logger.error("WestwoodOne input %s cannot bind UDP port %s because it is already in use.", input_id, port)
                     continue
