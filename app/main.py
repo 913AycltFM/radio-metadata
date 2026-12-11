@@ -1529,16 +1529,21 @@ def _read_zararadio_id3(media_path: str) -> dict[str, str]:
 
 async def read_zararadio_input(source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
     """Read ZaraRadio 1.6.2 CurrentSong.txt and optionally extract media ID3 tags."""
-    config = json.loads(source.get("input_config") or "{}")
-    path = str(config.get("zararadio_path") or source.get("base_url") or "").strip()
-    mode = str(config.get("zararadio_format") or "id3")
-    separator = str(config.get("zararadio_separator") or " - ")
     station_id = str(source.get("station_id") or source.get("station_shortcode") or source["id"])
     result: dict[str, Any] = {
         "id": source["id"], "name": source["name"], "shortcode": station_id,
         "station_id": station_id, "input_type": "zararadio", "online": False,
     }
     try:
+        try:
+            config = json.loads(source.get("input_config") or "{}")
+        except json.JSONDecodeError as exc:
+            raise ValueError("ZaraRadio input configuration is invalid JSON.") from exc
+        if not isinstance(config, dict):
+            raise ValueError("ZaraRadio input configuration must be a JSON object.")
+        path = str(config.get("zararadio_path") or source.get("base_url") or "").strip()
+        mode = str(config.get("zararadio_format") or "id3")
+        separator = str(config.get("zararadio_separator") or " - ")
         if not path or not Path(path).is_absolute():
             raise ValueError("An absolute ZaraRadio CurrentSong.txt path is required.")
         current_file = Path(path)
