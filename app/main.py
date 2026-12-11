@@ -1739,6 +1739,52 @@ def _read_aeron_xml(root: ET.Element) -> dict[str, Any]:
     }
 
 
+def _read_stationplaylist_xml(root: ET.Element, mapping: dict[str, Any]) -> dict[str, Any]:
+    """Extract the current item from a StationPlaylist Studio Now Playing XML template."""
+    allowed = {"artist", "title", "album", "duration", "asset_type", "dj", "listeners", "next_title", "art", "playout_id"}
+    paths = {
+        "artist": "StationPlaylist/artist",
+        "title": "StationPlaylist/title",
+        "album": "StationPlaylist/album",
+        "duration": "StationPlaylist/duration",
+        "asset_type": "StationPlaylist/type",
+        "playout_id": "StationPlaylist/filename",
+    }
+    # Honor user-supplied XML paths while retaining the StationPlaylist template defaults.
+    values = {
+        key: _read_xml_path(root, str(mapping.get(key) or paths.get(key) or ""))
+        for key in allowed
+        if mapping.get(key) or key in paths
+    }
+    title = str(values.get("title") or "").strip()
+    if not title:
+        raise ValueError("StationPlaylist XML Title is empty or missing. Check the Now Playing XML template and Title field mapping.")
+
+    raw_type = str(values.get("asset_type") or "").strip()
+    type_names = {
+        "0": "Song", "1": "Spot", "2": "Jingle", "3": "Break Note",
+        "4": "Live DJ", "5": "Stream", "7": "Voice Intro", "8": "Voice Outro",
+        "9": "Voice Track", "10": "Commercial Intro", "11": "Commercial",
+    }
+    start_text = _read_xml_path(root, "StationPlaylist/starttime") or _read_xml_path(root, "starttime") or ""
+    filename = _read_xml_path(root, "StationPlaylist/filename") or _read_xml_path(root, "filename") or ""
+    values.update({
+        "title": title,
+        "artist": str(values.get("artist") or "").strip(),
+        "album": str(values.get("album") or "").strip(),
+        "duration": _playoutone_duration(values.get("duration")),
+        "asset_type": type_names.get(raw_type, raw_type),
+        "playout_id": str(values.get("playout_id") or filename).strip(),
+        "played_at_text": str(start_text).strip(),
+        "comment": _read_xml_path(root, "StationPlaylist/comment") or "",
+        "category": _read_xml_path(root, "StationPlaylist/category") or "",
+        "label": _read_xml_path(root, "StationPlaylist/label") or "",
+        "composer": _read_xml_path(root, "StationPlaylist/composer") or "",
+        "isrc": _read_xml_path(root, "StationPlaylist/isrc") or "",
+    })
+    return values
+
+
 async def read_file_input(source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
     config = json.loads(source.get("input_config") or "{}")
     path = str(config.get("file_path") or source.get("base_url") or "")
@@ -1746,7 +1792,11 @@ async def read_file_input(source: dict[str, Any], *, record_history: bool = True
     try:
         if not path or not Path(path).is_absolute():
             raise ValueError("An absolute metadata file path is required.")
-        content = await asyncio.to_thread(Path(path).read_bytes)
+        def read_limited_file() -> bytes:
+            with Path(path).open("rb") as handle:
+                return handle.read(262145)
+
+        content = await asyncio.to_thread(read_limited_file)
         if len(content) > 262144:
             raise ValueError("Metadata file exceeds 256 KiB.")
         text_content = content.decode("utf-8-sig")
@@ -1814,6 +1864,8 @@ async def read_file_input(source: dict[str, Any], *, record_history: bool = True
                 values = _read_imediatech_xml(root)
             elif source.get("input_type") == "jazler":
                 values = _read_jazler_xml(root)
+            elif source.get("input_type") == "stationplaylist":
+                values = _read_stationplaylist_xml(root, config.get("field_mapping") or {})
             else:
                 mapping = config.get("field_mapping", {})
                 values = {key: _read_xml_path(root, str(field_path)) for key, field_path in mapping.items()}
