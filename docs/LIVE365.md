@@ -53,3 +53,9 @@ A dedicated Live365 input requires a vendor-supported read API or a documented s
 - [Live365: LiveDJ Streaming](https://help.live365.com/en/support/solutions/articles/43000533541-how-do-i-find-my-live-stream-credentials-) — documents LiveDJ connection credentials and Icecast protocol requirements.
 - [Live365: Using PlayIt Live with Live365](https://www.playitsoftware.com/FAQs/q/how-do-i-connect-playit-live-to-live365) — documents Icecast title streaming from PlayIt Live to Live365.
 - [Live365 broadcaster feedback: Enable API for broadcaster external use](https://feedback.live365.com/suggestions/39219/enable-api-for-broadcaster-external-use) — request for a public current-song retrieval API, shown as under consideration when reviewed.
+
+## Follow-up review — 2026-12-11
+
+Live365's current [Encoder setup article](https://help.live365.com/en/support/solutions/articles/43000647601-using-the-live365-encoder) describes the desktop encoder as sending audio and metadata to a Live365 station and documents its stream configuration. This confirms the direction of the supported workflow: metadata is supplied to Live365. It does not document a station-scoped API for retrieving current track data back out. Live365's public broadcaster help/FAQ also does not provide a current-track API specification.
+
+**Decision unchanged:** no private player endpoint scraping. A Live365-published read API or documented stable stream metadata retrieval method is required for a supported inbound connector. Existing file/TCP pathways can be used to feed the Live365 Encoder in the opposite direction where the formats match.
