@@ -1164,20 +1164,30 @@ def _read_xml_path(root: ET.Element, path: str) -> str | None:
 
 
 async def read_http_input(client: httpx.AsyncClient, source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
-    config = json.loads(source.get("input_config") or "{}")
-    response_format = str(config.get("response_format") or "json").lower()
-    if response_format not in {"json", "xml"}:
-        response_format = "json"
-    accept = "application/xml, text/xml" if response_format == "xml" else "application/json"
-    headers = {"Accept": accept, **config.get("custom_headers", {})}
-    auth = None
-    if config.get("auth_type") == "bearer":
-        headers["Authorization"] = "Bearer " + config.get("auth_token", "")
-    elif config.get("auth_type") == "basic":
-        auth = (config.get("auth_username", ""), config.get("auth_password", ""))
     result = {"id": source["id"], "name": source["name"], "shortcode": source["id"], "input_type": "http", "online": False}
     try:
-        method = config.get("request_method", "GET")
+        try:
+            config = json.loads(source.get("input_config") or "{}")
+        except json.JSONDecodeError as exc:
+            raise ValueError("HTTP input configuration is invalid JSON.") from exc
+        if not isinstance(config, dict):
+            raise ValueError("HTTP input configuration must be a JSON object.")
+        response_format = str(config.get("response_format") or "json").lower()
+        if response_format not in {"json", "xml"}:
+            response_format = "json"
+        accept = "application/xml, text/xml" if response_format == "xml" else "application/json"
+        custom_headers = config.get("custom_headers") or {}
+        if not isinstance(custom_headers, dict):
+            raise ValueError("HTTP custom headers must be a JSON object.")
+        headers = {"Accept": accept, **custom_headers}
+        auth = None
+        if config.get("auth_type") == "bearer":
+            headers["Authorization"] = "Bearer " + str(config.get("auth_token") or "")
+        elif config.get("auth_type") == "basic":
+            auth = (str(config.get("auth_username") or ""), str(config.get("auth_password") or ""))
+        method = str(config.get("request_method") or "GET").upper()
+        if method not in {"GET", "POST"}:
+            raise ValueError("HTTP request method must be GET or POST.")
         response_bytes = bytearray()
         async with client.stream(
             method, source["base_url"], headers=headers, auth=auth,
