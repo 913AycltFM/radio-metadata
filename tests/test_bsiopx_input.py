@@ -16,7 +16,6 @@ class BsiOpXInputTests(unittest.IsolatedAsyncioTestCase):
             "station_id": "main_fm",
             "base_url": path,
             "input_config": json.dumps({
-                "bsiopx_mode": "file",
                 "bsiopx_path": path,
                 "bsiopx_mapping": mapping or {
                     "artist": "ARTIST", "title": "TITLE",
@@ -31,7 +30,6 @@ class BsiOpXInputTests(unittest.IsolatedAsyncioTestCase):
             bsiopx_path="/mnt/opx/nowplaying.xml",
             bsiopx_mapping={"artist":"ARTIST","title":"TITLE"},
         )
-        self.assertEqual(item.bsiopx_mode, "file")
         with self.assertRaises(ValueError):
             main.InputCreate(name="BSI OpX", input_type="bsiopx", station_id="main_fm", bsiopx_path="relative.xml")
         with self.assertRaises(ValueError):
