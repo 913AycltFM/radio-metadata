@@ -3929,12 +3929,32 @@ async def handle_xdevel_client(reader: asyncio.StreamReader, writer: asyncio.Str
             await writer.wait_closed()
 
 
+def _configured_xdevel_inputs(protocol: str) -> list[dict[str, Any]]:
+    """Return valid enabled Xdevel inputs for one transport without blocking peers."""
+    configured: list[dict[str, Any]] = []
+    for item in list_inputs():
+        if item.get("input_type") != "xdevel" or not item.get("enabled"):
+            continue
+        input_id = item.get("id", "unknown")
+        try:
+            config = json.loads(item.get("input_config") or "{}")
+            if not isinstance(config, dict):
+                raise ValueError("configuration must be a JSON object")
+            configured_protocol = config.get("xdevel_protocol", "tcp")
+            if configured_protocol not in {"tcp", "udp"}:
+                raise ValueError("xdevel_protocol must be tcp or udp")
+            if configured_protocol == protocol:
+                configured.append(item)
+        except (json.JSONDecodeError, TypeError, ValueError) as exc:
+            logger.warning("Xdevel input %s has invalid listener configuration and was skipped: %s", input_id, exc)
+    return configured
+
+
 async def xdevel_listener_loop() -> None:
     """Maintain TCP listeners for configured Xdevel X-Automation inputs."""
     while True:
         try:
-            configured = [item for item in list_inputs() if item.get("input_type") == "xdevel" and item.get("enabled")
-                          and json.loads(item.get("input_config") or "{}").get("xdevel_protocol", "tcp") == "tcp"]
+            configured = _configured_xdevel_inputs("tcp")
             desired = {item["id"]: item for item in configured}
             for input_id, server in list(xdevel_servers.items()):
                 source = desired.get(input_id)
@@ -4020,8 +4040,7 @@ async def xdevel_udp_listener_loop() -> None:
     loop = asyncio.get_running_loop()
     while True:
         try:
-            configured = [item for item in list_inputs() if item.get("input_type") == "xdevel" and item.get("enabled")
-                          and json.loads(item.get("input_config") or "{}").get("xdevel_protocol", "tcp") == "udp"]
+            configured = _configured_xdevel_inputs("udp")
             desired = {str(item["id"]): item for item in configured}
             for input_id, transport in list(xdevel_udp_transports.items()):
                 source = desired.get(input_id)
