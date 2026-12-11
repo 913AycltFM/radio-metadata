@@ -1915,6 +1915,13 @@ async def read_file_input(source: dict[str, Any], *, record_history: bool = True
             "playout_id": str(values.get("playout_id") or ""),
             "duration": _playoutone_duration(values.get("duration")), "dj": values.get("dj"),
             "listeners": _coerce_optional_int(values.get("listeners")), "next_title": str(values.get("next_title") or ""),
+            "played_at_text": str(values.get("played_at_text") or ""),
+            "filename": str(values.get("filename") or values.get("playout_id") or ""),
+            "comment": str(values.get("comment") or ""),
+            "category": str(values.get("category") or ""),
+            "label": str(values.get("label") or ""),
+            "composer": str(values.get("composer") or ""),
+            "isrc": str(values.get("isrc") or ""),
             "received_at": datetime.now(timezone.utc).isoformat(),
         })
         if record_history:
