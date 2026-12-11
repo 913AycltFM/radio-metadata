@@ -37,6 +37,15 @@ The status URL is the JSON statistics endpoint, **not** the audio stream URL and
 
 The selected mountpoint is matched against the source's `mount`, `mountpoint`, or path portion of `listenurl`. The connector accepts Icecast's `source` object form and its list-of-sources form. Missing listener counts do not invalidate otherwise valid track metadata.
 
+
+## Icecast 2.5 compatibility note
+
+The current dedicated Radio Metadata input is implemented for the legacy `/status-json.xsl` response shape. That endpoint remains the documented JSON statistics interface for Icecast 2.4.x, but Icecast 2.5 deprecates it and introduces `/admin/publicstats` (JSON form commonly exposed as `/admin/publicstats.json`) as its replacement. Icecast 2.5 also changes the track metadata statistics: `display-title` replaces the legacy `title` and `artist` fields.
+
+**Do not assume the current connector supports Icecast 2.5's new endpoint or response schema.** Until a dedicated parser and fixtures are added, use the legacy endpoint only where the server actually provides it, or use a station-configured Generic HTTP/JSON input if the public-stats response can be mapped safely. The generic input must not be given administrator credentials or an endpoint that exposes private server statistics. The current Icecast connector does not support the authenticated admin event feed.
+
+A future compatibility update should add a separate, explicit Icecast 2.5 public-stats mode, normalize its documented mount/source structure and `display-title` field, and test no-source, one-source, multiple-source, and missing-metadata responses. The event feed should be evaluated separately rather than assumed equivalent to periodic status polling.
+
 ## Troubleshooting
 
 - **Mountpoint is not currently active:** verify the exact mountpoint spelling and confirm the source is connected. The connector only reads active mounts listed in the status response.
