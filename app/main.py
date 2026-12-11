@@ -461,8 +461,8 @@ class InputCreate(BaseModel):
         elif self.input_type == "xdevel":
             if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", self.station_id.strip()):
                 raise ValueError("Xdevel X-Automation requires a destination station ID.")
-            if "\n" in self.xdevel_separator or "\r" in self.xdevel_separator or "\0" in self.xdevel_separator:
-                raise ValueError("Xdevel artist/title separator cannot contain framing characters.")
+            if not self.xdevel_separator.strip() or any(ord(character) < 32 or ord(character) == 127 for character in self.xdevel_separator):
+                raise ValueError("Xdevel artist/title separator must contain printable, non-whitespace text.")
             if self.xdevel_protocol not in {"tcp", "udp"}:
                 raise ValueError("Choose TCP or UDP for the Xdevel listener protocol.")
         elif self.input_type == "wideorbit":
@@ -3680,11 +3680,22 @@ async def handle_wideorbit_client(reader: asyncio.StreamReader, writer: asyncio.
 
 def parse_xdevel_line(payload: bytes | str, separator: str = " - ") -> dict[str, str]:
     """Parse the documented Xdevel Artist - Title text representation."""
-    text_value = payload.decode("utf-8-sig") if isinstance(payload, bytes) else str(payload)
+    if isinstance(payload, bytes):
+        if len(payload) > 65536:
+            raise ValueError("Xdevel metadata record exceeds 64 KiB.")
+        text_value = payload.decode("utf-8-sig")
+    else:
+        text_value = str(payload)
+        if len(text_value.encode("utf-8")) > 65536:
+            raise ValueError("Xdevel metadata record exceeds 64 KiB.")
     text_value = text_value.strip("\x00\r\n ")
-    if not text_value or len(text_value.encode("utf-8")) > 65536:
-        raise ValueError("Xdevel metadata record is empty or exceeds 64 KiB.")
-    if not separator or separator not in text_value:
+    if not text_value:
+        raise ValueError("Xdevel metadata record is empty.")
+    if any(ord(character) < 32 or ord(character) == 127 for character in text_value):
+        raise ValueError("Xdevel metadata record contains an unsupported control character.")
+    if not separator or not separator.strip() or any(ord(character) < 32 or ord(character) == 127 for character in separator):
+        raise ValueError("Xdevel artist/title separator must contain printable, non-whitespace text.")
+    if separator not in text_value:
         raise ValueError("Xdevel metadata must contain the configured Artist / Title separator.")
     artist, title = text_value.split(separator, 1)
     artist, title = artist.strip(), title.strip()
