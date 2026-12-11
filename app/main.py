@@ -272,7 +272,7 @@ class InputCreate(BaseModel):
             elif self.vendor_transport == "tcp":
                 if not self.tcp_host.strip() or self.tcp_port is None:
                     raise ValueError("Enter the host and port of the vendor's documented TCP metadata service.")
-        if self.input_type == "azuracast":
+        elif self.input_type == "azuracast":
             if self.base_url is None or not self.station_shortcode.strip():
                 raise ValueError("AzuraCast inputs require a server URL and station shortcode.")
         elif self.input_type == "virtualdj":
