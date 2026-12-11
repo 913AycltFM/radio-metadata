@@ -1548,11 +1548,26 @@ async def read_sambroadcaster_input(source: dict[str, Any], *, record_history: b
     try:
         if not path or not Path(path).is_absolute():
             raise ValueError("An absolute SAM Broadcaster Now Playing XML path is required.")
-        content = await asyncio.to_thread(Path(path).read_bytes)
+        def read_limited_file() -> bytes:
+            # Read at most one byte beyond the limit so a large or growing
+            # output file cannot be loaded fully into memory.
+            with Path(path).open("rb") as handle:
+                return handle.read(262145)
+
+        content = await asyncio.to_thread(read_limited_file)
         if len(content) > 262144:
             raise ValueError("SAM Broadcaster XML file exceeds 256 KiB.")
-        root = ET.fromstring(content.decode("utf-8-sig"))
-        if root.tag.rsplit("}", 1)[-1] != "SAMBroadcaster":
+        try:
+            root = ET.fromstring(content.decode("utf-8-sig"))
+        except ET.ParseError:
+            # SAM rewrites its HTML Output file on track changes. A poll can
+            # land between truncate and write; retry once after the writer settles.
+            await asyncio.sleep(0.1)
+            content = await asyncio.to_thread(read_limited_file)
+            if len(content) > 262144:
+                raise ValueError("SAM Broadcaster XML file exceeds 256 KiB.")
+            root = ET.fromstring(content.decode("utf-8-sig"))
+        if root.tag.rsplit("}", 1)[-1].casefold() != "sambroadcaster":
             raise ValueError("Expected a SAMBroadcaster XML root element.")
         values = {
             key: _read_xml_path(root, key)
