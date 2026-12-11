@@ -2128,11 +2128,16 @@ async def read_icecast_input(client: httpx.AsyncClient, source: dict[str, Any], 
     try:
         if not mountpoint.startswith("/"):
             raise ValueError("An Icecast mountpoint beginning with / is required.")
-        response = await client.get(source["base_url"], headers={"Accept": "application/json"})
-        response.raise_for_status()
-        if len(response.content) > 262144:
-            raise ValueError("Icecast status response exceeds 256 KiB.")
-        data = response.json()
+        chunks: list[bytes] = []
+        response_size = 0
+        async with client.stream("GET", source["base_url"], headers={"Accept": "application/json"}) as response:
+            response.raise_for_status()
+            async for chunk in response.aiter_bytes():
+                response_size += len(chunk)
+                if response_size > 262144:
+                    raise ValueError("Icecast status response exceeds 256 KiB.")
+                chunks.append(chunk)
+        data = json.loads(b"".join(chunks))
         if not isinstance(data, dict):
             raise ValueError("Icecast status response must be a JSON object.")
         stats = data.get("icestats") or data
