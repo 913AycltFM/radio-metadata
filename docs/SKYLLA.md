@@ -2,7 +2,7 @@
 
 ## Status
 
-<badge>TCP/XML input implemented</badge> The connector accepts a TCP connection from the Skylla external now-playing program and parses one XML message using configurable XML element paths.
+**Status: implemented as a TCP/XML input; live Skylla interoperability remains unverified.** The connector accepts a TCP connection from the Skylla external now-playing program and parses one XML message using configurable XML element paths.
 
 **Important:** Smarts' public setup guide confirms the TCP/XML integration but does not publish the actual XML element hierarchy or message framing details. The field mapping must be configured from a real XML sample supplied by Smarts. The automated tests use representative XML fixtures, not a live Skylla capture. The TCP handler currently processes one XML document per connection; confirm that connection behavior with the Smarts technician before using it on air.
 
