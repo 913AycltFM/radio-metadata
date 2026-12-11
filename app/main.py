@@ -150,7 +150,7 @@ class LetsEncryptRequest(BaseModel):
 
 class InputCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "acrcloud", "icecast", "radiodj", "radioboss", "mairlist", "megaseg", "myriadocp", "nextkast", "nprcomposer", "nprmetapub", "omniplayer", "openweather", "otsav", "playitlive", "playoutone", "playoutone_standard", "proppfrexx", "rcszetta"] = "azuracast"
+    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "acrcloud", "icecast", "radiodj", "radioboss", "mairlist", "megaseg", "myriadocp", "nextkast", "nprcomposer", "nprmetapub", "omniplayer", "openweather", "otsav", "playitlive", "playoutone", "playoutone_standard", "proppfrexx", "rcszetta", "rivendell"] = "azuracast"
     base_url: HttpUrl | None = None
     request_method: Literal["GET", "POST"] = "GET"
     response_format: Literal["json", "xml"] = "json"
@@ -175,6 +175,9 @@ class InputCreate(BaseModel):
     playitlive_separator: str = Field(default="|||", min_length=1, max_length=30)
     playoutone_port: int = Field(default=3601, ge=1024, le=65535)
     rcszetta_port: int = Field(default=3602, ge=1024, le=65535)
+    rivendell_host: str = Field(default="", max_length=253)
+    rivendell_port: int = Field(default=34289, ge=1, le=65535)
+    rivendell_extended: bool = False
     playoutone_mapping: dict[str, str] = Field(default_factory=lambda: {"artist":"artist","title":"title","album":"album","duration":"duration","art":"art","asset_type":"type","dj":"dj","next_title":"next_title"})
     playoutone_standard_path: str = Field(default="", max_length=2048)
     playoutone_standard_separator: str = Field(default="|||", min_length=1, max_length=30)
@@ -282,6 +285,11 @@ class InputCreate(BaseModel):
         elif self.input_type == "rcszetta":
             if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", self.station_id.strip()):
                 raise ValueError("RCS Zetta requires a destination station ID.")
+        elif self.input_type == "rivendell":
+            if not self.rivendell_host.strip() or any(c.isspace() for c in self.rivendell_host.strip()):
+                raise ValueError("Rivendell requires a valid host name or IP address.")
+            if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", self.station_id.strip()):
+                raise ValueError("Rivendell requires a destination station ID.")
         elif self.input_type == "playoutone_standard":
             if not self.playoutone_standard_path.strip() or not Path(self.playoutone_standard_path).is_absolute():
                 raise ValueError("PlayoutONE Standard requires an absolute path to the Monitor Text File output.")
@@ -771,11 +779,11 @@ def input_payload(
         "id": safe_id,
         "name": item.name.strip(),
         "input_type": item.input_type,
-        "base_url": (f"tcp://{item.tcp_host.strip()}:{item.tcp_port}" if item.input_type == "tcp" else item.file_path.strip() if item.input_type in {"file", "stationplaylist", "radiodj", "myriadocp", "omniplayer"} else item.playitlive_path.strip() if item.input_type == "playitlive" else item.playoutone_standard_path.strip() if item.input_type == "playoutone_standard" else item.proppfrexx_path.strip() if item.input_type == "proppfrexx" else f"tcp://0.0.0.0:{item.playoutone_port}" if item.input_type == "playoutone" else f"tcp://0.0.0.0:{item.rcszetta_port}" if item.input_type == "rcszetta" else item.otsav_path.strip() if item.input_type == "otsav" else str(item.audio_url).rstrip("/") if item.input_type == "acrcloud" and item.audio_url else str(item.base_url).rstrip("/") if item.base_url else "https://contentdepot.prss.org" if item.input_type == "nprmetapub" else "https://api.openweathermap.org/data/2.5/weather" if item.input_type == "openweather" else ""),
+        "base_url": (f"tcp://{item.tcp_host.strip()}:{item.tcp_port}" if item.input_type == "tcp" else item.file_path.strip() if item.input_type in {"file", "stationplaylist", "radiodj", "myriadocp", "omniplayer"} else item.playitlive_path.strip() if item.input_type == "playitlive" else item.playoutone_standard_path.strip() if item.input_type == "playoutone_standard" else item.proppfrexx_path.strip() if item.input_type == "proppfrexx" else f"tcp://0.0.0.0:{item.playoutone_port}" if item.input_type == "playoutone" else f"tcp://{item.rivendell_host.strip()}:{item.rivendell_port}" if item.input_type == "rivendell" else f"tcp://0.0.0.0:{item.rcszetta_port}" if item.input_type == "rcszetta" else item.otsav_path.strip() if item.input_type == "otsav" else str(item.audio_url).rstrip("/") if item.input_type == "acrcloud" and item.audio_url else str(item.base_url).rstrip("/") if item.base_url else "https://contentdepot.prss.org" if item.input_type == "nprmetapub" else "https://api.openweathermap.org/data/2.5/weather" if item.input_type == "openweather" else ""),
         "station_shortcode": item.station_shortcode.strip(),
         "station_id": item.station_id.strip(),
         "webhook_secret_hash": webhook_secret_hash,
-        "input_config": json.dumps({"request_method":item.request_method,"response_format":item.response_format,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"icecast_mountpoint":item.icecast_mountpoint.strip(),"radiodj_separator":item.radiodj_separator,"playitlive_path":item.playitlive_path.strip(),"playitlive_separator":item.playitlive_separator,"playoutone_standard_path":item.playoutone_standard_path.strip(),"playoutone_standard_separator":item.playoutone_standard_separator,"proppfrexx_path":item.proppfrexx_path.strip(),"proppfrexx_separator":item.proppfrexx_separator,"file_path":item.file_path,"file_format":("xml" if item.input_type in {"stationplaylist", "myriadocp", "omniplayer"} else item.file_format),"field_mapping":item.field_mapping,"acrcloud_host":item.acrcloud_host.strip(),"acrcloud_access_key":item.acrcloud_access_key.strip(),"acrcloud_access_secret":item.acrcloud_access_secret,"acrcloud_sample_seconds":item.acrcloud_sample_seconds,"metapub_service_id":item.metapub_service_id.strip(),"metapub_api_key":item.metapub_api_key.strip(),"metapub_timezone":item.metapub_timezone.strip(),"weather_api_key":item.weather_api_key.strip(),"weather_location":item.weather_location.strip(),"weather_latitude":item.weather_latitude,"weather_longitude":item.weather_longitude,"weather_units":item.weather_units,"weather_language":item.weather_language.strip(),"otsav_path":item.otsav_path.strip(),"otsav_format":item.otsav_format,"otsav_csv_has_header":item.otsav_csv_has_header,"otsav_csv_delimiter":item.otsav_csv_delimiter,"otsav_csv_mapping":item.otsav_csv_mapping,"otsav_text_pattern":item.otsav_text_pattern.strip(),"otsav_timezone":item.otsav_timezone.strip(),"playoutone_port":item.playoutone_port,"playoutone_mapping":item.playoutone_mapping,"rcszetta_port":item.rcszetta_port}),
+        "input_config": json.dumps({"request_method":item.request_method,"response_format":item.response_format,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"icecast_mountpoint":item.icecast_mountpoint.strip(),"radiodj_separator":item.radiodj_separator,"playitlive_path":item.playitlive_path.strip(),"playitlive_separator":item.playitlive_separator,"playoutone_standard_path":item.playoutone_standard_path.strip(),"playoutone_standard_separator":item.playoutone_standard_separator,"proppfrexx_path":item.proppfrexx_path.strip(),"proppfrexx_separator":item.proppfrexx_separator,"file_path":item.file_path,"file_format":("xml" if item.input_type in {"stationplaylist", "myriadocp", "omniplayer"} else item.file_format),"field_mapping":item.field_mapping,"acrcloud_host":item.acrcloud_host.strip(),"acrcloud_access_key":item.acrcloud_access_key.strip(),"acrcloud_access_secret":item.acrcloud_access_secret,"acrcloud_sample_seconds":item.acrcloud_sample_seconds,"metapub_service_id":item.metapub_service_id.strip(),"metapub_api_key":item.metapub_api_key.strip(),"metapub_timezone":item.metapub_timezone.strip(),"weather_api_key":item.weather_api_key.strip(),"weather_location":item.weather_location.strip(),"weather_latitude":item.weather_latitude,"weather_longitude":item.weather_longitude,"weather_units":item.weather_units,"weather_language":item.weather_language.strip(),"otsav_path":item.otsav_path.strip(),"otsav_format":item.otsav_format,"otsav_csv_has_header":item.otsav_csv_has_header,"otsav_csv_delimiter":item.otsav_csv_delimiter,"otsav_csv_mapping":item.otsav_csv_mapping,"otsav_text_pattern":item.otsav_text_pattern.strip(),"otsav_timezone":item.otsav_timezone.strip(),"playoutone_port":item.playoutone_port,"playoutone_mapping":item.playoutone_mapping,"rcszetta_port":item.rcszetta_port,"rivendell_host":item.rivendell_host.strip(),"rivendell_port":item.rivendell_port,"rivendell_extended":item.rivendell_extended}),
         "enabled": item.enabled,
         "poll_interval_seconds": item.poll_interval_seconds,
     }
@@ -1759,6 +1767,8 @@ async def read_station(client: httpx.AsyncClient, source: dict[str, Any], *, rec
         return {"id": source["id"], "name": source["name"], "input_type": "playoutone", "online": False, "error": "PlayoutONE Pro is a TCP push input. Send a metadata update from PlayoutONE Monitor to verify it."}
     if source.get("input_type") == "rcszetta":
         return {"id": source["id"], "name": source["name"], "input_type": "rcszetta", "online": False, "error": "RCS Zetta is a TCP push input. Send a Zetta Lite Now Playing Export message to verify it."}
+    if source.get("input_type") == "rivendell":
+        return {"id": source["id"], "name": source["name"], "input_type": "rivendell", "online": False, "error": "Rivendell PAD is a persistent TCP feed. It reconnects automatically and reports online after receiving a valid padUpdate."}
     if source.get("input_type") == "openweather":
         return await read_openweather_input(client, source, record_history=record_history)
     if source.get("input_type") == "nprmetapub":
@@ -1881,6 +1891,9 @@ async def poll_sources(due_only: bool = False) -> list[dict[str, Any]]:
 async def poll_once() -> list[dict[str, Any]]:
     return await poll_sources(due_only=False)
 
+
+rivendell_tasks: dict[str, asyncio.Task] = {}
+rivendell_task_configs: dict[str, str] = {}
 
 playoutone_servers: dict[str, asyncio.AbstractServer] = {}
 playoutone_server_configs: dict[str, str] = {}
@@ -2096,6 +2109,139 @@ async def rcszetta_listener_loop() -> None:
         await asyncio.sleep(5)
 
 
+
+
+def _rivendell_duration(value: Any) -> int | None:
+    try:
+        milliseconds = int(float(value))
+        if milliseconds < 0 or milliseconds > 86_400_000:
+            return None
+        return round(milliseconds / 1000)
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def _rivendell_timestamp(value: Any, fallback: str) -> str:
+    raw = str(value or "").strip()
+    if not raw:
+        return fallback
+    try:
+        stamp = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        if stamp.tzinfo is None or stamp.utcoffset() is None:
+            return fallback
+        return stamp.astimezone(timezone.utc).isoformat()
+    except ValueError:
+        return fallback
+
+
+async def process_rivendell_pad(source: dict[str, Any], document: dict[str, Any]) -> bool:
+    """Map one Rivendell padUpdate JSON document into Radio Metadata."""
+    update = document.get("padUpdate") if isinstance(document, dict) else None
+    if not isinstance(update, dict):
+        raise ValueError('Rivendell JSON must contain an object named "padUpdate".')
+    now = update.get("now")
+    if not isinstance(now, dict):
+        raise ValueError('Rivendell padUpdate must contain a "now" object.')
+    title = str(now.get("title") or "").strip()
+    if not title:
+        raise ValueError('Rivendell padUpdate.now.title is empty; no current item is available.')
+    fallback = datetime.now(timezone.utc).isoformat()
+    played_at = _rivendell_timestamp(now.get("startDateTime") or update.get("dateTime"), fallback)
+    station_id = str(source.get("station_id") or source["id"])
+    next_item = update.get("next") if isinstance(update.get("next"), dict) else {}
+    metadata = {
+        "id": source["id"], "name": source["name"], "shortcode": station_id,
+        "station_id": station_id, "input_type": "rivendell", "online": True,
+        "artist": str(now.get("artist") or "").strip(), "title": title,
+        "album": str(now.get("album") or "").strip(), "duration": _rivendell_duration(now.get("length")),
+        "asset_type": str(now.get("cartType") or now.get("groupName") or "Audio").strip(),
+        "dj": str(now.get("userDefined") or "").strip(),
+        "next_title": str(next_item.get("title") or "").strip(),
+        "on_air": bool(update.get("onAirFlag", update.get("onairFlag", False))),
+        "group": str(now.get("groupName") or "").strip(),
+        "cart_number": now.get("cartNumber"), "cut_number": now.get("cutNumber"),
+        "received_at": played_at,
+    }
+    metadata["metadata_changed"] = record_now_playing(metadata, played_at)
+    latest_stations[:] = [item for item in latest_stations if item.get("id") != source["id"]]
+    latest_stations.append(metadata)
+    if metadata["metadata_changed"]:
+        await dispatch_metadata(metadata)
+    return True
+
+
+async def _rivendell_feed_worker(source: dict[str, Any]) -> None:
+    """Maintain a reconnecting client connection to a Rivendell PAD JSON feed."""
+    config = json.loads(source.get("input_config") or "{}")
+    host = str(config.get("rivendell_host") or "").strip()
+    port = int(config.get("rivendell_port") or 34289)
+    decoder = json.JSONDecoder()
+    while True:
+        writer = None
+        try:
+            reader, writer = await asyncio.wait_for(asyncio.open_connection(host, port), timeout=8)
+            logger.info("Connected Rivendell PAD input %s to %s:%s.", source["id"], host, port)
+            buffer = ""
+            while True:
+                chunk = await asyncio.wait_for(reader.read(8192), timeout=90)
+                if not chunk:
+                    raise ConnectionError("Rivendell PAD connection closed.")
+                buffer += chunk.decode("utf-8")
+                if len(buffer.encode("utf-8")) > 262144:
+                    raise ValueError("Rivendell PAD buffer exceeded 256 KiB without a complete JSON document.")
+                while buffer.strip():
+                    stripped = buffer.lstrip()
+                    try:
+                        document, end = decoder.raw_decode(stripped)
+                    except json.JSONDecodeError:
+                        if len(buffer.encode("utf-8")) > 65536:
+                            raise ValueError("Rivendell PAD JSON document exceeds 64 KiB.")
+                        break
+                    buffer = stripped[end:]
+                    if not isinstance(document, dict):
+                        raise ValueError("Rivendell PAD message must be a JSON object.")
+                    await process_rivendell_pad(source, document)
+        except asyncio.CancelledError:
+            raise
+        except (OSError, UnicodeDecodeError, asyncio.TimeoutError, ConnectionError, ValueError) as exc:
+            logger.warning("Rivendell PAD input %s disconnected or rejected data: %s", source.get("id"), exc)
+            await asyncio.sleep(5)
+        finally:
+            if writer is not None:
+                writer.close()
+                with suppress(Exception):
+                    await writer.wait_closed()
+
+
+async def rivendell_connection_manager() -> None:
+    """Start, refresh and stop configured Rivendell PAD TCP feed clients."""
+    while True:
+        try:
+            configured = [item for item in list_inputs() if item.get("input_type") == "rivendell" and item.get("enabled")]
+            desired = {str(item["id"]): item for item in configured}
+            for input_id, task in list(rivendell_tasks.items()):
+                source = desired.get(input_id)
+                signature = json.dumps(source.get("input_config") or "{}", sort_keys=True) if source else ""
+                if not source or rivendell_task_configs.get(input_id) != signature:
+                    task.cancel()
+                    with suppress(asyncio.CancelledError):
+                        await task
+                    rivendell_tasks.pop(input_id, None)
+                    rivendell_task_configs.pop(input_id, None)
+            for input_id, source in desired.items():
+                if input_id not in rivendell_tasks:
+                    rivendell_tasks[input_id] = asyncio.create_task(
+                        _rivendell_feed_worker(source), name=f"radio-metadata-rivendell-{input_id}"
+                    )
+                    rivendell_task_configs[input_id] = json.dumps(source.get("input_config") or "{}", sort_keys=True)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("Rivendell PAD connection manager failed")
+        await asyncio.sleep(5)
+
+
+
 async def playoutone_listener_loop() -> None:
     """Keep one TCP listener active for each enabled PlayoutONE input."""
     while True:
@@ -2238,6 +2384,7 @@ async def lifespan(_: FastAPI):
     input_schedule_task = asyncio.create_task(input_schedule_loop(), name="radio-metadata-input-scheduler")
     playoutone_task = asyncio.create_task(playoutone_listener_loop(), name="radio-metadata-playoutone-listeners")
     rcszetta_task = asyncio.create_task(rcszetta_listener_loop(), name="radio-metadata-rcszetta-listeners")
+    rivendell_task = asyncio.create_task(rivendell_connection_manager(), name="radio-metadata-rivendell-pad")
     yield
     schedule_task.cancel()
     with suppress(asyncio.CancelledError):
@@ -2251,6 +2398,15 @@ async def lifespan(_: FastAPI):
     rcszetta_task.cancel()
     with suppress(asyncio.CancelledError):
         await rcszetta_task
+    rivendell_task.cancel()
+    with suppress(asyncio.CancelledError):
+        await rivendell_task
+    for task in list(rivendell_tasks.values()):
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
+    rivendell_tasks.clear()
+    rivendell_task_configs.clear()
     for server in list(playoutone_servers.values()):
         server.close()
         await server.wait_closed()
