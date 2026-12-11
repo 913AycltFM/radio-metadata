@@ -120,6 +120,18 @@ class OpenWeatherInputTests(unittest.TestCase):
         self.assertFalse(result["online"])
         self.assertIn("rate limit", result["error"])
 
+    def test_rejects_non_object_system_location_data(self):
+        client = AsyncMock()
+        client.get.return_value = self.make_response({
+            "name": "League City",
+            "sys": ["not", "an", "object"],
+            "weather": [{"main": "Clear", "description": "clear sky"}],
+            "main": {"temp": 80},
+        })
+        result = asyncio.run(main.read_openweather_input(client, self.source, record_history=False))
+        self.assertFalse(result["online"])
+        self.assertIn("invalid system/location object", result["error"])
+
     def test_rejects_missing_weather_condition(self):
         client = AsyncMock()
         client.get.return_value = self.make_response({"weather": [], "main": {"temp": 80}})
