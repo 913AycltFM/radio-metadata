@@ -9,6 +9,32 @@ from app.main import InputCreate, input_payload, read_file_input, read_station
 
 
 class VendorProfileTests(unittest.IsolatedAsyncioTestCase):
+    def test_all_six_vendor_profiles_are_supported_connector_types(self):
+        profiles = (
+            "arrakis_apex",
+            "dalet_galaxy",
+            "genesys",
+            "iautomate_radio",
+            "live365",
+            "radio_cloud",
+        )
+        for profile in profiles:
+            with self.subTest(profile=profile):
+                item = InputCreate(
+                    name=profile,
+                    input_type="vendor_profile",
+                    vendor_profile=profile,
+                    vendor_transport="file",
+                    file_path=f"/mnt/vendor/{profile}.json",
+                    file_format="json",
+                    field_mapping={"artist": "artist", "title": "title"},
+                )
+                saved = input_payload(item)
+                config = json.loads(saved["input_config"])
+                self.assertEqual(saved["input_type"], "vendor_profile")
+                self.assertEqual(config["vendor_profile"], profile)
+                self.assertEqual(config["vendor_transport"], "file")
+
     def test_arrakis_profile_can_be_saved_as_configurable_xml_file(self):
         item = InputCreate(
             name="Arrakis APEX",
