@@ -79,6 +79,26 @@ class RCSNexGenInputTests(unittest.IsolatedAsyncioTestCase):
         record.assert_not_called()
         dispatch.assert_not_awaited()
 
+    async def test_handler_rejects_invalid_mapping_configuration(self):
+        for config in ([], {"rcsnexgen_mapping": []}, {"rcsnexgen_mapping": {"title": ["Title"]}}):
+            source = self.source()
+            source["input_config"] = json.dumps(config)
+            with self.subTest(config=config), patch("app.main.record_now_playing") as record:
+                server = await __import__("asyncio").start_server(
+                    lambda reader, writer: main.handle_rcsnexgen_client(reader, writer, source),
+                    host="127.0.0.1", port=0,
+                )
+                port = server.sockets[0].getsockname()[1]
+                _, writer = await __import__("asyncio").open_connection("127.0.0.1", port)
+                writer.write(b"<NexGen><Title>Track</Title></NexGen>")
+                await writer.drain()
+                writer.close()
+                await writer.wait_closed()
+                await __import__("asyncio").sleep(0.05)
+                server.close()
+                await server.wait_closed()
+            record.assert_not_called()
+
     def test_input_validation_requires_station_and_title_mapping(self):
         with self.assertRaises(ValueError):
             main.InputCreate(
