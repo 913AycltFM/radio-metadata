@@ -3,7 +3,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from app.main import InputCreate, input_payload, read_file_input
+import httpx
+
+from app.main import InputCreate, input_payload, read_file_input, read_station
 
 
 class VendorProfileTests(unittest.IsolatedAsyncioTestCase):
@@ -57,6 +59,31 @@ class VendorProfileTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(payload["base_url"], "tcp://192.0.2.10:4100")
         self.assertEqual(config["tcp_host"], "192.0.2.10")
         self.assertEqual(config["tcp_port"], 4100)
+
+    async def test_vendor_profile_dispatches_file_transport_through_station_reader(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "vendor.json"
+            path.write_text(json.dumps({"now_playing": {"artist": "Profile Artist", "title": "Profile Track"}}))
+            source = {
+                "id": "vendor-dispatch",
+                "name": "Live365 profile",
+                "input_type": "vendor_profile",
+                "base_url": str(path),
+                "input_config": json.dumps({
+                    "vendor_profile": "live365",
+                    "vendor_transport": "file",
+                    "file_path": str(path),
+                    "file_format": "json",
+                    "field_mapping": {"artist": "now_playing.artist", "title": "now_playing.title"},
+                }),
+            }
+            async with httpx.AsyncClient() as client:
+                result = await read_station(client, source, record_history=False)
+        self.assertTrue(result["online"])
+        self.assertEqual(result["input_type"], "vendor_profile")
+        self.assertEqual(result["vendor_profile"], "live365")
+        self.assertEqual(result["artist"], "Profile Artist")
+        self.assertEqual(result["title"], "Profile Track")
 
     def test_vendor_profile_requires_a_title_mapping(self):
         with self.assertRaises(ValueError):
