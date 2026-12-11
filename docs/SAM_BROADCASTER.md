@@ -11,7 +11,7 @@ On the Windows computer running SAM Broadcaster PRO, create a folder for the tem
 - Template: `C:\NowPlaying\sambroadcaster.xml`
 - Generated output: `C:\NowPlaying\sam_nowplaying.xml`
 
-Save the following as `sambroadcaster.xml`:
+Download or copy [`examples/sambroadcaster.xml`](../examples/sambroadcaster.xml) and save it on the Windows computer running SAM Broadcaster PRO. The template contents are:
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -61,7 +61,7 @@ The file is read-only from Radio Metadata; it does not modify the SAM output.
 | `assetType` | Asset type |
 | `playoutId` | Playout identifier |
 
-The reader requires the `SAMBroadcaster` root element and a non-empty `title`. XML files are limited to 256 KiB. CDATA values are supported.
+The reader requires the `SAMBroadcaster` root element and a non-empty `title`. XML files are limited to 256 KiB and are read with a bounded read. If SAM is caught rewriting the file and the first read is incomplete XML, Radio Metadata retries once after a short pause. CDATA values are supported.
 
 ## Scope and verification
 
