@@ -135,6 +135,7 @@ Dedicated setup guides:
 - [Zeno.FM](docs/ZENO_FM.md) — live now-playing metadata through the Zeno.FM Server-Sent Events endpoint.
 - [Zenon Media](docs/ZENON_MEDIA.md) — Nowplaying Playlist Export XML over authenticated Web POST receiver.
 - [WideOrbit Radio Automation](docs/WIDEORBIT_RADIO_AUTOMATION.md) — Start Play XML file or TCP input, with optional Stack Change upcoming-track data.
+- [Xdevel X-Automation](docs/XDEVEL_XAUTOMATION.md) — Xuploader TCP integration research; waiting for a raw payload capture or vendor framing specification.
 - [Rivendell](docs/RIVENDELL.md) — native PAD JSON TCP feed, including standard and extended feed ports.
 - [SAM Broadcaster PRO](docs/SAM_BROADCASTER.md) — SAM HTML Output XML template and file-based now-playing reader.
 - [Scott Studio SS32](docs/SCOTT_STUDIO_SS32.md) — Type-E XML now-playing over TCP; SS32 connects to Radio Metadata.
@@ -145,6 +146,8 @@ Dedicated setup guides:
 Generic HTTP, file, TCP, RSS/Atom, and Icecast inputs are configured directly in the dashboard.
 
 **Radio.Cloud compatibility research:** MetaRadio lists Radio.Cloud as an input, but the publicly accessible vendor material located so far does not document a supported metadata export format, endpoint, authentication method, or push protocol for a third-party receiver. Radio.Cloud is therefore still a compatibility target, not one of the 29 implemented connectors. We will add a dedicated connector only after the vendor interface or a real sample feed is available; we will not guess at a private API.
+
+**Xdevel X-Automation research:** Xdevel documents an Xautomation-to-Xuploader IP/port connection that sends Artist - Title metadata, but does not publish the TCP framing or raw payload format. The integration is therefore in development and is not included in the 30 implemented input connectors until a representative capture or vendor specification is available. See [Xdevel X-Automation research](docs/XDEVEL_XAUTOMATION.md).
 
 The input list is a subset of the broader MetaRadio compatibility catalogue supplied as the project's feature-parity reference. Other automation systems and syndication sources remain on the roadmap until their protocols are researched, implemented, and tested. Radio Metadata does not transmit RF or playout audio; metadata input compatibility is separate from encoder and streaming-output compatibility.
 
