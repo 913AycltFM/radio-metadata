@@ -53,11 +53,28 @@ The NexGen export dialog supports more than the file route:
 - **XML → HTTP Export:** a published integration guide describes sending XML to a web server, with the destination URL, CGI script, and query-string variable configured in NexGen. This is a URL-encoded XML delivery workflow, not necessarily a raw XML HTTP POST.
 - **Standard → TCP-IP:** NexGen can also send delimited fields with configured lead text and record separators. This is a separate format and must not be parsed as XML.
 
-### Radio Metadata support boundary
+### RCS NexGen TCP/XML input in Radio Metadata
 
-The **Generic File → XML** route above is the supported NexGen workflow today. Radio Metadata does not currently have a dedicated NexGen TCP-IP XML listener, NexGen HTTP Export receiver, or NexGen Standard TCP parser. Do not configure NexGen to send to the RCS Zetta listener or assume its XML structure matches Zetta Lite.
+Radio Metadata now includes a dedicated **RCS NexGen Now Playing (TCP XML push)** input in addition to the Generic File fallback.
 
-A dedicated TCP receiver can be added safely once a representative NexGen XML export is available or the vendor publishes a complete schema/framing specification. For HTTP Export, implementation must match the actual configured query parameter and encoding. A Standard TCP parser must be a separate mode with configurable field and record separators. No sample payload or undocumented fixed schema has been invented here.
+1. Add an input and select **RCS NexGen Now Playing (TCP XML push)**.
+2. Enter a destination station ID and choose an unused TCP listening port. The Radio Metadata default is **3606**; this is an application default, not a NexGen-mandated port.
+3. Configure an unused NexGen export slot under **Config → Station → Edit → Format Configuration → Export**.
+4. Set **Active**, **XML**, **TCP-IP**, select **Songs**, and set the export count to one current/next event as appropriate for the station.
+5. Enter the Radio Metadata server address and the port configured in the input.
+6. In Radio Metadata, map the XML element paths to the title (required), artist, duration, and asset type as available. The form starts with suggested names such as Title, Artist, LengthInSeconds, and SongCategory; inspect an actual export and change these paths to match its real element names and nesting.
+7. Save the input, allow the chosen TCP port from the NexGen Audio Server through the server firewall, then trigger a song change to verify delivery.
+
+The receiver accepts one bounded XML document per connection (64 KiB maximum). It waits for the sender to close the connection, or processes received data after a five-second idle timeout. It validates that the mapped title exists before updating station metadata. XML field paths are configurable because the public setup material lists the NexGen export field choices but does not publish a canonical XML document or tag hierarchy.
+
+**Important:** the published MetaRadio setup warns that some NexGen installations have trouble sending TCP data to third-party systems. If TCP delivery is unreliable, use the Generic File → XML method above. The dedicated receiver is implemented and fixture-tested, but has not been verified against a live NexGen system.
+
+### Not implemented
+
+- **XML → HTTP Export:** NexGen can send URL-encoded XML in a configured query parameter. Radio Metadata does not yet expose a NexGen-specific HTTP receiver for this delivery style.
+- **Standard → TCP-IP:** this is a separate delimited text format with configurable lead text and field/record separators. It is not XML and is not accepted by the NexGen XML listener.
+
+Do not configure NexGen to send to the RCS Zetta listener or assume its XML structure matches Zetta Lite.
 
 ### Updated references
 
