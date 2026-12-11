@@ -2486,14 +2486,19 @@ async def read_spinitron_input(client: httpx.AsyncClient, source: dict[str, Any]
 
 async def read_npr_metapub_input(client: httpx.AsyncClient, source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
     '''Read NPR PRSS National MetaPub RadioDNS Program Information (PI).'''
-    config = json.loads(source.get('input_config') or '{}')
     fqdn = str(source.get('station_shortcode') or '').strip().lower()
-    service_id = str(config.get('metapub_service_id') or 'streams').strip()
-    api_key = str(config.get('metapub_api_key') or '').strip()
-    timezone_name = str(config.get('metapub_timezone') or 'America/Chicago').strip()
     destination_id = str(source.get('station_id') or source['id'])
     result: dict[str, Any] = {'id': source['id'], 'name': source['name'], 'shortcode': destination_id, 'station_id': destination_id, 'input_type': 'nprmetapub', 'online': False}
     try:
+        try:
+            config = json.loads(source.get('input_config') or '{}')
+        except json.JSONDecodeError as exc:
+            raise ValueError('NPR MetaPub input configuration is invalid JSON.') from exc
+        if not isinstance(config, dict):
+            raise ValueError('NPR MetaPub input configuration must be a JSON object.')
+        service_id = str(config.get('metapub_service_id') or 'streams').strip()
+        api_key = str(config.get('metapub_api_key') or '').strip()
+        timezone_name = str(config.get('metapub_timezone') or 'America/Chicago').strip()
         if not api_key:
             raise ValueError('NPR MetaPub National PI requires the API client ID issued by NPR Distribution.')
         if not re.fullmatch(r'(?=.{1,253}$)[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?', fqdn) or '..' in fqdn:
