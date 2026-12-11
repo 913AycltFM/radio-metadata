@@ -65,12 +65,12 @@ function formatApiError(detail){
  return String(detail);
 }
 function userError(value,fallback="Something went wrong. Review the settings and try again."){
- if(value instanceof Error&&typeof valuuserError(e)==="string"&&valuuserError(e).trim())return valuuserError(e).trim();
+ if(value instanceof Error&&typeof value.message==="string"&&value.message.trim())return value.message.trim();
  if(typeof value==="string"&&value.trim())return value.trim();
  if(value&&typeof value==="object"){
   const formatted=formatApiError(value);
   if(formatted&&formatted!=="The server rejected this configuration. Review the required fields for the selected connector and try again.")return formatted;
-  if(typeof valuuserError(e)==="string"&&valuuserError(e).trim())return valuuserError(e).trim();
+  if(typeof value.message==="string"&&value.message.trim())return value.message.trim();
  }
  return fallback;
 }
