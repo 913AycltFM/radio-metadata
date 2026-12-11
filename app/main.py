@@ -1161,7 +1161,7 @@ async def read_http_input(client: httpx.AsyncClient, source: dict[str, Any], *, 
         title = str(values.get("title") or "").strip()
         if not title:
             raise ValueError("Mapped Title field is empty or missing.")
-        result.update({"online": True, "title": title, "artist": str(values.get("artist") or ""), "album": str(values.get("album") or ""), "art": str(values.get("art") or ""), "duration": _coerce_optional_int(values.get("duration")), "dj": values.get("dj"), "listeners": _coerce_optional_int(values.get("listeners")), "next_title": str(values.get("next_title") or ""), "received_at": datetime.now(timezone.utc).isoformat()})
+        result.update({"online": True, "title": title, "artist": str(values.get("artist") or ""), "album": str(values.get("album") or ""), "art": str(values.get("art") or ""), "duration": _playoutone_duration(values.get("duration")), "dj": values.get("dj"), "listeners": _coerce_optional_int(values.get("listeners")), "next_title": str(values.get("next_title") or ""), "received_at": datetime.now(timezone.utc).isoformat()})
         if record_history:
             result["metadata_changed"] = record_now_playing(result, result["received_at"])
     except (httpx.HTTPError, ET.ParseError, ValueError, TypeError) as exc:
@@ -2695,9 +2695,16 @@ def _playoutone_duration(value: Any) -> int | None:
     if not raw:
         return None
     try:
-        if re.fullmatch(r"\d{1,2}:\d{2}:\d{2}", raw):
+        if re.fullmatch(r"\d{1,3}:\d{2}:\d{2}", raw):
             hours, minutes, seconds = (int(part) for part in raw.split(":"))
+            if minutes >= 60 or seconds >= 60:
+                return None
             total = hours * 3600 + minutes * 60 + seconds
+        elif re.fullmatch(r"\d{1,4}:\d{2}", raw):
+            minutes, seconds = (int(part) for part in raw.split(":"))
+            if seconds >= 60:
+                return None
+            total = minutes * 60 + seconds
         else:
             total = int(float(raw))
             if total > 86400:
