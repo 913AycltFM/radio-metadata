@@ -69,7 +69,9 @@ class ScottStudioInputTests(unittest.IsolatedAsyncioTestCase):
         <SS32Event pos="0" valid="false"><Title>Not On Air</Title></SS32Event>
         <SS32Event pos="1" valid="true"><Title>Current Track</Title><Artist>Artist</Artist></SS32Event>
         </Events></NowPlaying>"""
-        with patch("app.main.record_now_playing", return_value=True):
+        with patch("app.main.record_now_playing", return_value=True), patch(
+            "app.main.dispatch_metadata", new_callable=AsyncMock
+        ):
             await main.process_scottstudio_xml(source, xml)
         received = next(item for item in main.latest_stations if item["id"] == source["id"])
         self.assertEqual(received["title"], "Current Track")
