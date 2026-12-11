@@ -398,9 +398,10 @@ class InputCreate(BaseModel):
         elif self.input_type in {"file", "stationplaylist", "aeron", "myriadocp", "omniplayer", "axeltech", "dalet51e", "encodad", "djb", "imediatech", "jazler"}:
             if not self.file_path.strip() or not Path(self.file_path).is_absolute():
                 raise ValueError("File inputs require an absolute path.")
-            allowed = {"artist","title","album","art","duration","asset_type","dj","listeners","next_title"}
-            if set(self.field_mapping)-allowed or not self.field_mapping.get("title"):
-                raise ValueError("Map a JSON or XML file field to Title; only supported metadata fields can be mapped.")
+            if self.input_type != "aeron":
+                allowed = {"artist","title","album","art","duration","asset_type","dj","listeners","next_title"}
+                if set(self.field_mapping)-allowed or not self.field_mapping.get("title"):
+                    raise ValueError("Map a JSON or XML file field to Title; only supported metadata fields can be mapped.")
         else:
             if self.base_url is None or self.base_url.scheme not in {"http", "https"}:
                 raise ValueError("HTTP and RSS inputs require an HTTP or HTTPS URL.")
