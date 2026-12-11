@@ -119,7 +119,7 @@ Radio Metadata currently includes **49 input connector choices**, listed alphabe
 22. **Myriad Playout Billboard** — XML file polling.
 23. **NextKast OnAir** — HTTP metadata receiver.
 24. **NowPlaying2** — current-track JSON file from the Now Playing desktop app; editable JSON field mapping. See [NowPlaying2 integration](docs/NOWPLAYING2.md).
-26. **NPR Composer 2 (retired)** — legacy widget API retained for existing station widgets only; not a current NPR service or a Cadence integration.
+25. **NPR Composer 2 (retired)** — legacy widget API retained for existing station widgets only; not a current NPR service or a Cadence integration.
 26. **NPR PRSS MetaPub** — National RadioDNS Program Information XML feed.
 27. **OmniPlayer** — configurable Now Playing XML file.
 28. **OpenWeather** — current weather API.
