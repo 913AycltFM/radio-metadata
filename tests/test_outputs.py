@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from app import database
 from app.outputs import DEFAULT_TEMPLATE, deliver_output, render_template
+from app.main import OutputCreate
 
 
 class OutputTemplateTests(unittest.TestCase):
@@ -79,6 +80,23 @@ class Live365FileOutputTests(unittest.TestCase):
             ))
             self.assertFalse(result["success"])
             self.assertIn("title", result["message"])
+
+
+class Live365OutputConfigurationTests(unittest.TestCase):
+    def test_file_output_accepts_absolute_path_without_network_settings(self):
+        with tempfile.TemporaryDirectory() as directory:
+            item = OutputCreate(
+                name="Live365 Encoder",
+                transport="file",
+                file_path=str(Path(directory) / "nowplaying.txt"),
+                content_type="text/plain",
+                payload_template="{artist} - {title}",
+            )
+        self.assertEqual(item.transport, "file")
+
+    def test_file_output_rejects_relative_path(self):
+        with self.assertRaises(ValueError):
+            OutputCreate(name="Live365 Encoder", transport="file", file_path="nowplaying.txt")
 
 
 class OutputDatabaseTests(unittest.TestCase):
