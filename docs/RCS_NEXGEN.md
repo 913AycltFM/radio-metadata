@@ -60,14 +60,14 @@ Radio Metadata now includes a dedicated **RCS NexGen Now Playing (TCP XML push)*
 1. Add an input and select **RCS NexGen Now Playing (TCP XML push)**.
 2. Enter a destination station ID and choose an unused TCP listening port. The Radio Metadata default is **3606**; this is an application default, not a NexGen-mandated port.
 3. Configure an unused NexGen export slot under **Config → Station → Edit → Format Configuration → Export**.
-4. Set **Active**, **XML**, **TCP-IP**, select **Songs**, and set the export count to one current/next event as appropriate for the station.
+4. Set **Active**, **XML**, **TCP-IP**, select **Songs**, and set **Export the next 1 event** as described in the published setup guide.
 5. Enter the Radio Metadata server address and the port configured in the input.
 6. In Radio Metadata, map the XML element paths to the title (required), artist, duration, and asset type as available. The form starts with suggested names such as Title, Artist, LengthInSeconds, and SongCategory; inspect an actual export and change these paths to match its real element names and nesting.
 7. Save the input, allow the chosen TCP port from the NexGen Audio Server through the server firewall, then trigger a song change to verify delivery.
 
 The receiver accepts one bounded XML document per connection (64 KiB maximum). It waits for the sender to close the connection, or processes received data after a five-second idle timeout. It validates that the mapped title exists before updating station metadata. XML field paths are configurable because the public setup material lists the NexGen export field choices but does not publish a canonical XML document or tag hierarchy.
 
-**Important:** the published MetaRadio setup warns that some NexGen installations have trouble sending TCP data to third-party systems. If TCP delivery is unreliable, use the Generic File → XML method above. The dedicated receiver is implemented and fixture-tested, but has not been verified against a live NexGen system.
+**Important:** the published MetaRadio setup warns that some NexGen installations have trouble sending TCP data to third-party systems. If TCP delivery is unreliable, use the Generic File → XML method above. The dedicated receiver is implemented and automated fixture tests have been added; it has not been verified against a live NexGen system, and no CI test run has been confirmed for this change.
 
 ### Not implemented
 
