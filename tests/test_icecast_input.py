@@ -68,7 +68,7 @@ class IcecastInputTests(unittest.IsolatedAsyncioTestCase):
         client = type("Client", (), {"get": AsyncMock(return_value=response)})()
         result = await read_icecast_input(client, self.make_source(), record_history=False)
         self.assertFalse(result["online"])
-        self.assertIn("/main.mp3", result["error"])
+        self.assertIn("JSON object", result["error"])
 
     async def test_rejects_missing_current_title(self):
         response = FakeResponse({"icestats": {"source": {
