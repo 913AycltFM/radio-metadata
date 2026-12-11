@@ -4053,6 +4053,9 @@ def _configured_xdevel_inputs(protocol: str) -> list[dict[str, Any]]:
             configured_protocol = config.get("xdevel_protocol", "tcp")
             if configured_protocol not in {"tcp", "udp"}:
                 raise ValueError("xdevel_protocol must be tcp or udp")
+            port = int(config.get("xdevel_port") or 3603)
+            if not 1 <= port <= 65535:
+                raise ValueError("xdevel_port must be between 1 and 65535")
             if configured_protocol == protocol:
                 configured.append(item)
         except (json.JSONDecodeError, TypeError, ValueError) as exc:
