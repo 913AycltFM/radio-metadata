@@ -142,7 +142,7 @@ Radio Metadata currently includes **48 input connector choices**, listed alphabe
 45. **Xdevel X-Automation** — candidate Xuploader TCP text input; framing and payload still require a representative capture before native compatibility is claimed.
 46. **ZaraRadio 1.6.2** — `CurrentSong.txt` polling with ID3 or filename-based artist/title parsing.
 47. **Zeno.FM** — live now-playing metadata through Zeno's Server-Sent Events subscription API.
-47. **Zenon Media** — Nowplaying Playlist Export using authenticated XML Web POST with configurable item and field paths.
+48. **Zenon Media** — Nowplaying Playlist Export using authenticated XML Web POST with configurable item and field paths.
 
 Connector availability means the application contains an input implementation; it does **not** imply vendor certification or live interoperability testing. Where live vendor testing has not been performed, automated tests use representative fixtures and the setup guide describes the expected input format. File-based inputs must be readable by the Radio Metadata service account; for Windows playout systems feeding a Linux server, this commonly requires a shared folder mounted on the server.
 
