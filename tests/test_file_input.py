@@ -230,6 +230,56 @@ C:/Music/opaque-filename.mp3
         self.assertEqual(payload["base_url"], "/mnt/aeron/Export/Target/MetaRadio.xml")
         self.assertEqual(config["file_format"], "xml")
 
+    async def test_axeltech_dj_pro_xml_file_uses_configured_field_mapping(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "onair.xml"
+            path.write_text("""<?xml version="1.0" encoding="UTF-8"?>
+<OnAir>
+  <CurrentItem>
+    <Artist>AxelTech Artist</Artist>
+    <Title>AxelTech Track</Title>
+    <Album>AxelTech Album</Album>
+    <Duration>03:45</Duration>
+  </CurrentItem>
+  <NextItems><Item><Title>Next Track</Title></Item></NextItems>
+</OnAir>""")
+            result = await read_file_input({
+                "id": "axeltech-source", "name": "AxelTech DJ Pro",
+                "input_type": "axeltech",
+                "input_config": json.dumps({
+                    "file_path": str(path), "file_format": "xml",
+                    "field_mapping": {
+                        "artist": "CurrentItem/Artist",
+                        "title": "CurrentItem/Title",
+                        "album": "CurrentItem/Album",
+                        "duration": "CurrentItem/Duration",
+                    },
+                }),
+            }, record_history=False)
+        self.assertTrue(result["online"])
+        self.assertEqual(result["input_type"], "axeltech")
+        self.assertEqual(result["artist"], "AxelTech Artist")
+        self.assertEqual(result["title"], "AxelTech Track")
+        self.assertEqual(result["album"], "AxelTech Album")
+        self.assertEqual(result["duration"], 225)
+
+    def test_axeltech_dj_pro_input_is_saved_as_xml_file_connector(self):
+        item = InputCreate(
+            name="AxelTech DJ Pro",
+            input_type="axeltech",
+            file_path="/mnt/axeltech/OnAir.xml",
+            file_format="xml",
+            field_mapping={
+                "artist": "CurrentItem/Artist",
+                "title": "CurrentItem/Title",
+            },
+        )
+        payload = input_payload(item)
+        config = json.loads(payload["input_config"])
+        self.assertEqual(payload["base_url"], "/mnt/axeltech/OnAir.xml")
+        self.assertEqual(config["file_format"], "xml")
+        self.assertEqual(config["field_mapping"]["title"], "CurrentItem/Title")
+
 
 if __name__ == "__main__":
     unittest.main()
