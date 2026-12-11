@@ -180,5 +180,33 @@ class OutputDatabaseTests(unittest.TestCase):
         self.assertEqual(database.list_outputs(), [])
 
 
+
+class OutputProfileTests(unittest.TestCase):
+    def test_output_profile_is_saved_and_defaults_for_legacy_outputs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "nowplaying.txt"
+            item = OutputCreate(
+                name="Omnia RDS", output_type="omnia9_rds", transport="file",
+                file_path=str(path), content_type="text/plain",
+                payload_template="{artist} - {title}",
+            )
+            self.assertEqual(item.output_type, "omnia9_rds")
+            payload = {
+                "id": "omnia-rds", "name": item.name, "output_type": item.output_type,
+                "transport": item.transport, "method": item.method, "url": item.url,
+                "file_path": item.file_path, "host": item.host, "port": item.port,
+                "append_newline": item.append_newline, "server_username": item.server_username,
+                "server_password": item.server_password, "mount": item.mount,
+                "stream_id": item.stream_id, "content_type": item.content_type,
+                "payload_template": item.payload_template, "enabled": item.enabled,
+            }
+            saved = database.save_output(payload)
+            self.assertEqual(saved["output_type"], "omnia9_rds")
+            self.assertEqual(database.get_output("omnia-rds")["output_type"], "omnia9_rds")
+
+    def test_output_profile_rejects_invalid_identifier(self):
+        with self.assertRaises(ValueError):
+            OutputCreate(name="Bad profile", output_type="Not A Profile", transport="http", url="https://example.invalid")
+
 if __name__ == "__main__":
     unittest.main()
