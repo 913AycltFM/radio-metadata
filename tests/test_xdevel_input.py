@@ -176,6 +176,29 @@ class XdevelInputTests(unittest.IsolatedAsyncioTestCase):
         receiver.datagram_received(b"x" * 65508, ("127.0.0.1", 4000))
         self.assertEqual(receiver.queue.qsize(), 0)
 
+    async def test_tcp_handler_rejects_malformed_configuration_and_closes_writer(self):
+        class FakeWriter:
+            def __init__(self):
+                self.closed = False
+
+            def close(self):
+                self.closed = True
+
+            async def wait_closed(self):
+                return None
+
+        for input_config in ("{", "[]", json.dumps({"xdevel_framing": "invalid"})):
+            source = self.source()
+            source["input_config"] = input_config
+            reader = asyncio.StreamReader()
+            reader.feed_data(b"Artist - Song\\n")
+            reader.feed_eof()
+            writer = FakeWriter()
+            with patch("app.main.process_xdevel_record", new_callable=AsyncMock) as process:
+                await main.handle_xdevel_client(reader, writer, source)
+            self.assertTrue(writer.closed)
+            process.assert_not_awaited()
+
     async def test_tcp_handler_reads_newline_delimited_records(self):
         import asyncio
 
