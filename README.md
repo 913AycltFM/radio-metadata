@@ -121,6 +121,7 @@ Dedicated setup guides:
 - [PlayoutONE Pro](docs/PLAYOUTONE_PRO.md)
 - [PlayoutONE Standard](docs/PLAYOUTONE_STANDARD.md)
 - [ProppFrexx OnAir](docs/PROPPFREXX_ONAIR.md)
+- [RCS NexGen](docs/RCS_NEXGEN.md) — Generic File XML integration using NexGen's documented XML export.
 - [StationPlaylist Studio](docs/STATIONPLAYLIST_STUDIO.md)
 
 Generic HTTP, file, TCP, RSS/Atom, and Icecast inputs are configured directly in the dashboard.
