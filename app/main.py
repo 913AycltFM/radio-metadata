@@ -2573,6 +2573,10 @@ myriadocp_tcp_server_configs: dict[str, str] = {}
 
 playoutone_servers: dict[str, asyncio.AbstractServer] = {}
 playoutone_server_configs: dict[str, str] = {}
+rcszetta_servers: dict[str, asyncio.AbstractServer] = {}
+rcszetta_server_configs: dict[str, str] = {}
+scottstudio_servers: dict[str, asyncio.AbstractServer] = {}
+scottstudio_server_configs: dict[str, str] = {}
 
 def _playoutone_duration(value: Any) -> int | None:
     raw = str(value or "").strip()
