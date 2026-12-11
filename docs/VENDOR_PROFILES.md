@@ -57,3 +57,13 @@ Example XML mapping:
 ```
 
 These paths are examples only. Replace them with the exact paths in the station's generated file or API response.
+
+## Live365 direction check — 2026-12-11
+
+Live365's official encoder instructions confirm that the Live365 Encoder accepts metadata from an automation system through either a configured text-file path or a TCP connection. The documented direction is **station automation → Live365 Encoder → Live365**, not a documented external read API for retrieving the station's current track. The same instructions describe metadata as part of the encoder's streaming workflow. PlayIt Software's setup guide independently confirms that Live365 LiveDJ uses an Icecast2-compatible source connection and that title streaming sends track information into Live365.
+
+Radio Metadata must not reverse-engineer or scrape the Live365 player/dashboard and label that as a supported Live365 automation input. A native inbound connector can be implemented if Live365 documents an external now-playing API/feed, or if a station supplies a supported export from its own automation/encoder. Until then, the configurable profile is the safe adapter for a station-provided file, documented endpoint, or documented TCP feed.
+
+References:
+- [Live365 — Using the Live365 Encoder](https://help.live365.com/en/support/solutions/articles/43000647601-using-the-live365-encoder) — official instructions for text-file or TCP metadata capture into the encoder.
+- [PlayIt Software — Connect PlayIt Live to Live365](https://www.playitsoftware.com/FAQs/q/how-do-i-connect-playit-live-to-live365) — confirms the outbound Icecast2-compatible LiveDJ workflow and title streaming.
