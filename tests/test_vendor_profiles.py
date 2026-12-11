@@ -106,7 +106,7 @@ class VendorProfileTests(unittest.IsolatedAsyncioTestCase):
             source = {
                 "id": "vendor-dispatch",
                 "name": "Live365 profile",
-                "input_type": "vendor_profile",
+                "input_type": "live365",
                 "base_url": str(path),
                 "input_config": json.dumps({
                     "vendor_profile": "live365",
