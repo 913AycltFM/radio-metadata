@@ -2946,7 +2946,7 @@ async def rcsnexgen_listener_loop() -> None:
                     rcsnexgen_server_configs.pop(input_id, None)
             occupied = {
                 sock.getsockname()[1]
-                for servers in (playoutone_servers, skylla_servers, rcszetta_servers, rcsnexgen_servers, rcsnexgen_servers, scottstudio_servers)
+                for servers in (playoutone_servers, skylla_servers, rcszetta_servers, rcsnexgen_servers, scottstudio_servers)
                 for server in servers.values()
                 for sock in (server.sockets or [])
             }
