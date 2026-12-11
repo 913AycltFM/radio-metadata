@@ -4988,11 +4988,16 @@ async def scheduled_message_loop() -> None:
 
 async def process_westwoodone_datagram(source: dict[str, Any], payload: bytes) -> bool:
     config = json.loads(source.get("input_config") or "{}")
+    if not isinstance(config, dict):
+        raise ValueError("WestwoodOne input configuration must be a JSON object.")
+    mapping = config.get("westwoodone_mapping")
+    if mapping is not None and not isinstance(mapping, dict):
+        raise ValueError("WestwoodOne field mapping must be a JSON object.")
     parsed = parse_westwoodone_datagram(
         payload,
         format_mode=config.get("westwoodone_format", "auto"),
         delimiter=config.get("westwoodone_delimiter", ","),
-        mapping=config.get("westwoodone_mapping") or {"title": 0, "artist": 1, "duration": 2},
+        mapping=mapping or {"title": 0, "artist": 1, "duration": 2},
         dps_pattern=config.get("westwoodone_dps_pattern") or r"DPS=\s*(?P<title>.*?)\s+by\s+(?P<artist>.+)",
     )
     received_at = datetime.now(timezone.utc).isoformat()
