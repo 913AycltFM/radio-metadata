@@ -20,7 +20,7 @@ Playout and automation systems can provide metadata to either workflow. FM encod
 ## Current capabilities
 
 - FastAPI dashboard and JSON API.
-- 23 implemented input connector types, with connector-specific setup and parsing documented below; configurations are stored persistently in SQLite.
+- 24 implemented input connector types, with connector-specific setup and parsing documented below; configurations are stored persistently in SQLite.
 - Dedicated PlayoutONE Pro MetaRadio TCP/XML push listener with configurable port and XML field mapping; see [PlayoutONE Pro integration](docs/PLAYOUTONE_PRO.md).
 - Background polling, current now-playing metadata, DJ status, listener count, and next track.
 - Automatic SQLite song-history capture when an observed track changes.
@@ -83,7 +83,7 @@ HTTPS requires a public DNS domain name; do not enter a bare IP address. If HTTP
 
 ## Input connectors
 
-Radio Metadata currently includes **23 input connector types**:
+Radio Metadata currently includes **24 input connector types**:
 
 1. **AzuraCast** — API polling.
 2. **Generic HTTP/HTTPS** — configurable JSON/XML requests, authentication, headers, and field mapping.
@@ -108,6 +108,7 @@ Radio Metadata currently includes **23 input connector types**:
 21. **ProppFrexx OnAir** — event-driven text-file export using EXEC_WRITE_FILE.
 22. **RCS Zetta** — Zetta Lite XML over a dedicated TCP listener.
 23. **Rivendell** — native Program Associated Data (PAD) JSON feed over TCP, with automatic reconnection.
+24. **SAM Broadcaster PRO** — dedicated XML reader for SAM's HTML Output / Now Playing file.
 
 Connector availability means the application contains an input implementation; it does **not** imply vendor certification or live interoperability testing. Where live vendor testing has not been performed, automated tests use representative fixtures and the setup guide describes the expected input format. File-based inputs must be readable by the Radio Metadata service account; for Windows playout systems feeding a Linux server, this commonly requires a shared folder mounted on the server.
 
@@ -126,11 +127,12 @@ Dedicated setup guides:
 - [RCS NexGen](docs/RCS_NEXGEN.md) — Generic File XML integration using NexGen's documented XML export.
 - [RCS Zetta](docs/RCS_ZETTA.md) — dedicated Zetta Lite XML TCP push receiver.
 - [Rivendell](docs/RIVENDELL.md) — native PAD JSON TCP feed, including standard and extended feed ports.
+- [SAM Broadcaster PRO](docs/SAM_BROADCASTER.md) — SAM HTML Output XML template and file-based now-playing reader.
 - [StationPlaylist Studio](docs/STATIONPLAYLIST_STUDIO.md)
 
 Generic HTTP, file, TCP, RSS/Atom, and Icecast inputs are configured directly in the dashboard.
 
-**Radio.Cloud compatibility research:** MetaRadio lists Radio.Cloud as an input, but the publicly accessible vendor material located so far does not document a supported metadata export format, endpoint, authentication method, or push protocol for a third-party receiver. Radio.Cloud is therefore still a compatibility target, not one of the 23 implemented connectors. We will add a dedicated connector only after the vendor interface or a real sample feed is available; we will not guess at a private API.
+**Radio.Cloud compatibility research:** MetaRadio lists Radio.Cloud as an input, but the publicly accessible vendor material located so far does not document a supported metadata export format, endpoint, authentication method, or push protocol for a third-party receiver. Radio.Cloud is therefore still a compatibility target, not one of the 24 implemented connectors. We will add a dedicated connector only after the vendor interface or a real sample feed is available; we will not guess at a private API.
 
 The input list is a subset of the broader MetaRadio compatibility catalogue supplied as the project's feature-parity reference. Other automation systems and syndication sources remain on the roadmap until their protocols are researched, implemented, and tested. Radio Metadata does not transmit RF or playout audio; metadata input compatibility is separate from encoder and streaming-output compatibility.
 
