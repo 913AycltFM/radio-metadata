@@ -22,7 +22,7 @@ Playout and automation systems can provide metadata to either workflow. FM encod
 ## Current capabilities
 
 - FastAPI dashboard and JSON API.
-- 48 input connector choices, with connector-specific setup and parsing documented below; configurations are stored persistently in SQLite.
+- 49 input connector choices, with connector-specific setup and parsing documented below; configurations are stored persistently in SQLite.
 - Configurable BreakawayCD MQTT JSON subscription with broker, exact topic, TLS, QoS, optional credentials, and nested JSON field mapping; the vendor's exact topic/payload schema remains station-configured until verified against a real installation.
 - Configurable BreakawayCD MQTT JSON subscription with broker, exact topic, TLS, QoS, optional credentials, and nested JSON field mapping; the vendor's exact topic/payload schema remains station-configured until verified against a real installation.
 - Dedicated PlayoutONE Pro MetaRadio TCP/XML push listener with configurable port and XML field mapping; see [PlayoutONE Pro integration](docs/PLAYOUTONE_PRO.md).
@@ -93,7 +93,7 @@ HTTPS requires a public DNS domain name; do not enter a bare IP address. If HTTP
 
 ## Input connectors
 
-Radio Metadata currently includes **48 input connector choices**, listed alphabetically:
+Radio Metadata currently includes **49 input connector choices**, listed alphabetically:
 
 1. **ACRCloud** — music fingerprinting from captured audio.
 2. **AerOn Studio** — configurable XML OnAir export file.
@@ -118,31 +118,32 @@ Radio Metadata currently includes **48 input connector choices**, listed alphabe
 21. **Myriad OCP Pro** — MetaRadioNow XML over TCP push.
 22. **Myriad Playout Billboard** — XML file polling.
 23. **NextKast OnAir** — HTTP metadata receiver.
-24. **NPR Composer 2 (retired)** — legacy widget API retained for existing station widgets only; not a current NPR service or a Cadence integration.
-25. **NPR PRSS MetaPub** — National RadioDNS Program Information XML feed.
-26. **OmniPlayer** — configurable Now Playing XML file.
-27. **OpenWeather** — current weather API.
-28. **OtsAV Radio** — daily CSV/TXT play logs.
-29. **PlayIt Live** — Now Playing text file.
-30. **PlayoutONE Pro** — MetaRadio TCP/XML push.
-31. **PlayoutONE Standard (free)** — Monitor Text File output.
-32. **ProppFrexx OnAir** — event-driven text-file export using EXEC_WRITE_FILE.
-33. **RadioBOSS** — authenticated HTTP metadata notifications.
-34. **RadioDJ** — Now Playing Info text file.
-35. **RCS Zetta Lite** — XML over a dedicated TCP listener.
-36. **Rivendell** — native Program Associated Data (PAD) JSON feed over TCP, with automatic reconnection.
-37. **RSS / Atom** — feed polling.
-38. **SAM Broadcaster PRO** — XML file from SAM's HTML Output / Now Playing.
-39. **Scott Studio SS32** — Type-E XML now-playing over a dedicated TCP listener.
-40. **Smarts Broadcast Systems Skylla** — XML now-playing push over TCP; field paths require a real sample. See [Skylla integration](docs/SKYLLA.md).
-41. **Spinitron v2** — API polling for recent spins using station-scoped Bearer authentication.
-42. **StationPlaylist Studio** — XML file input.
-43. **VirtualDJ** — latest played-track entry from Track History M3U; history-delay based, not deck-aware live output.
-44. **WideOrbit Radio Automation** — Start Play XML via file polling or TCP push, with optional Stack Change upcoming-track data.
-45. **Xdevel X-Automation** — candidate Xuploader TCP text input; framing and payload still require a representative capture before native compatibility is claimed.
-46. **ZaraRadio 1.6.2** — `CurrentSong.txt` polling with ID3 or filename-based artist/title parsing.
-47. **Zeno.FM** — live now-playing metadata through Zeno's Server-Sent Events subscription API.
-48. **Zenon Media** — Nowplaying Playlist Export using authenticated XML Web POST with configurable item and field paths.
+24. **NowPlaying2** — current-track JSON file from the Now Playing desktop app; editable JSON field mapping. See [NowPlaying2 integration](docs/NOWPLAYING2.md).
+26. **NPR Composer 2 (retired)** — legacy widget API retained for existing station widgets only; not a current NPR service or a Cadence integration.
+26. **NPR PRSS MetaPub** — National RadioDNS Program Information XML feed.
+27. **OmniPlayer** — configurable Now Playing XML file.
+28. **OpenWeather** — current weather API.
+29. **OtsAV Radio** — daily CSV/TXT play logs.
+30. **PlayIt Live** — Now Playing text file.
+31. **PlayoutONE Pro** — MetaRadio TCP/XML push.
+32. **PlayoutONE Standard (free)** — Monitor Text File output.
+33. **ProppFrexx OnAir** — event-driven text-file export using EXEC_WRITE_FILE.
+34. **RadioBOSS** — authenticated HTTP metadata notifications.
+35. **RadioDJ** — Now Playing Info text file.
+36. **RCS Zetta Lite** — XML over a dedicated TCP listener.
+37. **Rivendell** — native Program Associated Data (PAD) JSON feed over TCP, with automatic reconnection.
+38. **RSS / Atom** — feed polling.
+39. **SAM Broadcaster PRO** — XML file from SAM's HTML Output / Now Playing.
+40. **Scott Studio SS32** — Type-E XML now-playing over a dedicated TCP listener.
+41. **Smarts Broadcast Systems Skylla** — XML now-playing push over TCP; field paths require a real sample. See [Skylla integration](docs/SKYLLA.md).
+42. **Spinitron v2** — API polling for recent spins using station-scoped Bearer authentication.
+43. **StationPlaylist Studio** — XML file input.
+44. **VirtualDJ** — latest played-track entry from Track History M3U; history-delay based, not deck-aware live output.
+45. **WideOrbit Radio Automation** — Start Play XML via file polling or TCP push, with optional Stack Change upcoming-track data.
+46. **Xdevel X-Automation** — candidate Xuploader TCP text input; framing and payload still require a representative capture before native compatibility is claimed.
+47. **ZaraRadio 1.6.2** — `CurrentSong.txt` polling with ID3 or filename-based artist/title parsing.
+48. **Zeno.FM** — live now-playing metadata through Zeno's Server-Sent Events subscription API.
+49. **Zenon Media** — Nowplaying Playlist Export using authenticated XML Web POST with configurable item and field paths.
 
 Connector availability means the application contains an input implementation; it does **not** imply vendor certification or live interoperability testing. Where live vendor testing has not been performed, automated tests use representative fixtures and the setup guide describes the expected input format. File-based inputs must be readable by the Radio Metadata service account; for Windows playout systems feeding a Linux server, this commonly requires a shared folder mounted on the server.
 
