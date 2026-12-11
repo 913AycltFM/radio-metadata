@@ -58,3 +58,23 @@ Once the interface is confirmed, implement the correct reader/listener, configur
 Arrakis's current [APEX product page](https://www.arrakis-systems.com/arrakis---apex.html) confirms that APEX Cloud pairs a browser-based interface with a local Automation Engine, displays current/next playout status, and can send title/artist metadata to supported streaming providers. It still does not publish an external consumer API, webhook, file export, or network payload. The March 2026 MetaRadio release note confirms that MetaRadio added Arrakis Apex support, but does not expose its implementation method. This strengthens the evidence that an integration exists elsewhere, not the technical basis for a native Radio Metadata adapter.
 
 **Decision unchanged:** no connector code until Arrakis supplies the APEX-specific export method or a real output capture. Do not repurpose New~Wave/Digilink formats.
+
+
+## Follow-up review — 2026-12-11 (legacy format cross-check)
+
+The official Arrakis streaming-service notes provide a useful boundary check. They say the automation writes a fixed-name file in a `Streaming Services` folder whenever a new audio item starts, and the streaming-provider PC reads that file over a shared network folder. The notes identify the covered products as **New~Wave, Digilink-Xtreme, and Digilink-HD** (with product/version requirements). They document multiple generic output formats, including XML shaped as `NowPlaying/Current/Artist`, `Title`, `Album`, `Duration`, and `Category`, and a separate `TRACK` XML format.
+
+That is useful evidence for those named legacy products, but it is **not an APEX specification**. The published product list does not name APEX, and neither the XML examples nor the legacy folder locations should be copied into an APEX connector. The current APEX product page separately confirms title/artist metadata delivery to supported streaming providers, but still does not explain how a third-party application can subscribe to or read that metadata.
+
+### Implementation decision
+
+- Keep Arrakis APEX / APEX Cloud visible as a configurable vendor-profile choice.
+- Do not advertise the generic profile as a verified native APEX connector.
+- Do not prefill a legacy Arrakis path, port, endpoint, XML schema, or TCP framing.
+- Implement a dedicated APEX adapter only after Arrakis supplies the APEX-specific interface or a real sample/capture with its corresponding configuration instructions.
+
+### Additional official evidence
+
+- [Arrakis Streaming Services — Data Format Notes](https://www.arrakis-systems.com/ftp/pub/Automation/Training/Streaming%20Services%20notes/Streaming%20Service%20Data%20Format%20Notes.pdf) — identifies New~Wave, Digilink-Xtreme, and Digilink-HD and describes their fixed-name streaming files and generic formats.
+- [Arrakis New~Wave manual — Internet Streaming Data Interfacing](https://www.arrakis-systems.com/pdfs/newwavemanual.pdf#page=37) — shows a legacy `NowPlaying/Current` XML example; it is a New~Wave manual, not an APEX manual.
+- [Arrakis APEX product page](https://www.arrakis-systems.com/arrakis---apex.html) — describes APEX's built-in title/artist metadata delivery to supported streaming providers without publishing a third-party consumer protocol.
