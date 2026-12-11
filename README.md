@@ -22,7 +22,7 @@ Playout and automation systems can provide metadata to either workflow. FM encod
 ## Current capabilities
 
 - FastAPI dashboard and JSON API.
-- 50 input connector choices, with connector-specific setup and parsing documented below; configurations are stored persistently in SQLite.
+- 51 input connector choices, with connector-specific setup and parsing documented below; configurations are stored persistently in SQLite.
 - Configurable vendor integration profiles for Arrakis APEX, Dalet Galaxy, Genesys, iAutomate Radio, Live365, and Radio.Cloud using station-configured JSON/XML files, documented HTTP/HTTPS endpoints, or newline-delimited TCP JSON feeds; these are transport adapters and are not represented as verified native vendor protocols. See [vendor integration profiles](docs/VENDOR_PROFILES.md).
 - Configurable BreakawayCD MQTT JSON subscription with broker, exact topic, TLS, QoS, optional credentials, and nested JSON field mapping; the vendor's exact topic/payload schema remains station-configured until verified against a real installation.
 - Dedicated PlayoutONE Pro MetaRadio TCP/XML push listener with configurable port and XML field mapping; see [PlayoutONE Pro integration](docs/PLAYOUTONE_PRO.md).
@@ -93,7 +93,7 @@ HTTPS requires a public DNS domain name; do not enter a bare IP address. If HTTP
 
 ## Input connectors
 
-Radio Metadata currently includes **50 input connector choices**, listed alphabetically:
+Radio Metadata currently includes **51 input connector choices**, listed alphabetically:
 
 1. **ACRCloud** — music fingerprinting from captured audio.
 2. **AerOn Studio** — configurable XML OnAir export file.
@@ -130,21 +130,22 @@ Radio Metadata currently includes **50 input connector choices**, listed alphabe
 33. **ProppFrexx OnAir** — event-driven text-file export using EXEC_WRITE_FILE.
 34. **RadioBOSS** — authenticated HTTP metadata notifications.
 35. **RadioDJ** — Now Playing Info plugin text-file export; Web Export and TCP/XML modes are documented as future compatibility extensions. See [RadioDJ setup](docs/RADIODJ.md).
-36. **RCS Zetta Lite** — XML over a dedicated TCP listener.
-37. **Rivendell** — native Program Associated Data (PAD) JSON feed over TCP, with automatic reconnection.
-38. **RSS / Atom** — feed polling.
-39. **SAM Broadcaster PRO** — XML file from SAM's HTML Output / Now Playing.
-40. **Scott Studio SS32** — Type-E XML now-playing over a dedicated TCP listener.
-41. **Smarts Broadcast Systems Skylla** — XML now-playing push over TCP; field paths require a real sample. See [Skylla integration](docs/SKYLLA.md).
-42. **Spinitron v2** — API polling for recent spins using station-scoped Bearer authentication.
-43. **StationPlaylist Studio** — XML file input.
-44. **VirtualDJ** — latest played-track entry from Track History M3U; history-delay based, not deck-aware live output.
-45. **WideOrbit Radio Automation** — Start Play XML via file polling or TCP push, with optional Stack Change upcoming-track data.
-46. **WestwoodOne Satellite** — configurable UDP listener supporting DPS= text with a station-defined regex or delimited/CSV packets with configurable separator and column mapping; live receiver packet verification remains outstanding. See [WestwoodOne integration](docs/WESTWOODONE.md).
-47. **Xdevel X-Automation** — configurable Xuploader TCP/UDP text input; TCP supports selectable framing and UDP accepts one record per datagram, with configurable Artist–Title separator. Live transport/framing verification remains outstanding. See [Xdevel integration](docs/XDEVEL_XAUTOMATION.md).
-48. **ZaraRadio 1.6.2** — `CurrentSong.txt` polling with ID3 or filename-based artist/title parsing.
-49. **Zeno.FM** — live now-playing metadata through Zeno's Server-Sent Events subscription API.
-50. **Zenon Media** — Nowplaying Playlist Export using authenticated XML Web POST with configurable item and field paths.
+36. **RCS NexGen** — configurable XML over a dedicated TCP listener, plus Generic File XML fallback; HTTP Export and Standard TCP modes remain future work. See [RCS NexGen setup](docs/RCS_NEXGEN.md).
+38. **RCS Zetta Lite** — XML over a dedicated TCP listener.
+38. **Rivendell** — native Program Associated Data (PAD) JSON feed over TCP, with automatic reconnection.
+39. **RSS / Atom** — feed polling.
+40. **SAM Broadcaster PRO** — XML file from SAM's HTML Output / Now Playing.
+41. **Scott Studio SS32** — Type-E XML now-playing over a dedicated TCP listener.
+42. **Smarts Broadcast Systems Skylla** — XML now-playing push over TCP; field paths require a real sample. See [Skylla integration](docs/SKYLLA.md).
+43. **Spinitron v2** — API polling for recent spins using station-scoped Bearer authentication.
+44. **StationPlaylist Studio** — XML file input.
+45. **VirtualDJ** — latest played-track entry from Track History M3U; history-delay based, not deck-aware live output.
+46. **WideOrbit Radio Automation** — Start Play XML via file polling or TCP push, with optional Stack Change upcoming-track data.
+47. **WestwoodOne Satellite** — configurable UDP listener supporting DPS= text with a station-defined regex or delimited/CSV packets with configurable separator and column mapping; live receiver packet verification remains outstanding. See [WestwoodOne integration](docs/WESTWOODONE.md).
+48. **Xdevel X-Automation** — configurable Xuploader TCP/UDP text input; TCP supports selectable framing and UDP accepts one record per datagram, with configurable Artist–Title separator. Live transport/framing verification remains outstanding. See [Xdevel integration](docs/XDEVEL_XAUTOMATION.md).
+49. **ZaraRadio 1.6.2** — `CurrentSong.txt` polling with ID3 or filename-based artist/title parsing.
+50. **Zeno.FM** — live now-playing metadata through Zeno's Server-Sent Events subscription API.
+51. **Zenon Media** — Nowplaying Playlist Export using authenticated XML Web POST with configurable item and field paths.
 
 Connector availability means the application contains an input implementation; it does **not** imply vendor certification or live interoperability testing. Where live vendor testing has not been performed, automated tests use representative fixtures and the setup guide describes the expected input format. File-based inputs must be readable by the Radio Metadata service account; for Windows playout systems feeding a Linux server, this commonly requires a shared folder mounted on the server.
 
@@ -189,7 +190,7 @@ Generic HTTP, file, TCP, RSS/Atom, and Icecast inputs are configured directly in
 
 **Arrakis APEX compatibility research:** MetaRadio lists APEX as a supported input, but neither its March 2026 release note nor Arrakis's public APEX manual describes the external now-playing transport or payload. Arrakis's documented legacy XML/text formats apply to New~Wave, Digilink-Xtreme, and Digilink-HD; they must not be assumed to work with APEX. See [Arrakis APEX research](docs/ARRAKIS_APEX.md). APEX-specific instructions or a real output sample are required before adding a native connector.
 
-**iAutomate Radio compatibility research:** MetaRadio's January 2019 release note confirms historical support for iAutomate Radio, but does not describe its transport, file format, API, authentication, or payload. Do not confuse this radio-automation product with unrelated IT-operations products also named iAutomate. See [iAutomate Radio research](docs/IAUTOMATE_RADIO.md); vendor setup instructions or a real sample/export are required before adding a native connector.\n\n**Radio.Cloud compatibility research:** MetaRadio lists Radio.Cloud as an input, but the publicly accessible vendor material located so far does not document a supported metadata export format, endpoint, authentication method, or push protocol for a third-party receiver. Radio.Cloud is therefore still a compatibility target and is not included among the 50 input connector choices. We will add a dedicated connector only after the vendor interface or a real sample feed is available; we will not guess at a private API.
+**iAutomate Radio compatibility research:** MetaRadio's January 2019 release note confirms historical support for iAutomate Radio, but does not describe its transport, file format, API, authentication, or payload. Do not confuse this radio-automation product with unrelated IT-operations products also named iAutomate. See [iAutomate Radio research](docs/IAUTOMATE_RADIO.md); vendor setup instructions or a real sample/export are required before adding a native connector.\n\n**Radio.Cloud compatibility research:** MetaRadio lists Radio.Cloud as an input, but the publicly accessible vendor material located so far does not document a supported metadata export format, endpoint, authentication method, or push protocol for a third-party receiver. Radio.Cloud is therefore still a compatibility target and is not included among the 51 input connector choices. We will add a dedicated connector only after the vendor interface or a real sample feed is available; we will not guess at a private API.
 
 **Xdevel X-Automation research:** Xdevel documents an Xautomation-to-Xuploader IP/port connection that sends Artist - Title metadata, but does not publish the TCP framing or raw payload format. The candidate TCP input is available, but vendor-specific framing and payload compatibility remain unverified until a representative capture or vendor specification is available. See [Xdevel X-Automation research](docs/XDEVEL_XAUTOMATION.md).
 
