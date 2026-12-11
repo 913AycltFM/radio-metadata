@@ -77,6 +77,27 @@ class SimianInputTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(result["online"])
         self.assertIn("Title is empty", result["error"])
 
+    async def test_rejects_malformed_input_config_without_raising(self):
+        source = self.source()
+        source["input_config"] = "{invalid"
+        result = await main.read_simian_input(source)
+        self.assertFalse(result["online"])
+        self.assertIn("configuration is invalid JSON", result["error"])
+
+    async def test_rejects_non_object_input_config(self):
+        source = self.source()
+        source["input_config"] = "[]"
+        result = await main.read_simian_input(source)
+        self.assertFalse(result["online"])
+        self.assertIn("must be a JSON object", result["error"])
+
+    async def test_does_not_record_history_for_oversized_file(self):
+        self.path.write_text("<MetaNow>" + (" " * 262145) + "</MetaNow>", encoding="utf-8")
+        with patch("app.main.record_now_playing") as record:
+            result = await main.read_simian_input(self.source())
+        self.assertFalse(result["online"])
+        record.assert_not_called()
+
     async def test_rejects_oversized_xml(self):
         self.path.write_text("<MetaNow>" + (" " * 262145) + "</MetaNow>", encoding="utf-8")
         result = await main.read_simian_input(self.source())
