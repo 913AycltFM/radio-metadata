@@ -112,6 +112,28 @@ class MegaSegTcpInputTests(unittest.IsolatedAsyncioTestCase):
         record.assert_not_called()
         dispatch.assert_not_awaited()
 
+    async def test_edit_preserves_token_and_updates_listener_port(self):
+        existing = {
+            **self.source,
+            "input_config": json.dumps({"megaseg_tcp_port": 9001}),
+        }
+        with patch("app.main.get_input", return_value=existing), patch(
+            "app.main.save_input", side_effect=lambda payload: payload
+        ) as save:
+            response = main.app
+            from fastapi.testclient import TestClient
+            with TestClient(response) as client:
+                result = client.put("/api/inputs/megaseg-tcp", json={
+                    "name": "MegaSeg TCP",
+                    "input_type": "megaseg",
+                    "station_id": "main_fm",
+                    "megaseg_tcp_port": 9010,
+                })
+        self.assertEqual(result.status_code, 200, result.text)
+        saved = save.call_args.args[0]
+        self.assertEqual(saved["webhook_secret_hash"], self.source["webhook_secret_hash"])
+        self.assertEqual(json.loads(saved["input_config"])["megaseg_tcp_port"], 9010)
+
     async def test_tcp_requires_title(self):
         with self.assertRaises(HTTPException) as caught:
             await main.process_megaseg_values(
