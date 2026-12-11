@@ -3949,6 +3949,29 @@ def _configured_tcp_listener_inputs(input_type: str, port_key: str, default_port
     return configured
 
 
+def _configured_tcp_client_inputs(input_type: str, host_key: str, port_key: str, default_port: int) -> list[tuple[dict[str, Any], str, int]]:
+    """Validate outbound TCP feed settings independently so bad sources do not spawn dead workers."""
+    configured: list[tuple[dict[str, Any], str, int]] = []
+    for item in list_inputs():
+        if item.get("input_type") != input_type or not item.get("enabled"):
+            continue
+        input_id = item.get("id", "unknown")
+        try:
+            config = json.loads(item.get("input_config") or "{}")
+            if not isinstance(config, dict):
+                raise ValueError("configuration must be a JSON object")
+            host = str(config.get(host_key) or "").strip()
+            if not host:
+                raise ValueError(f"{host_key} is required")
+            port = int(config.get(port_key) or default_port)
+            if not 1 <= port <= 65535:
+                raise ValueError(f"{port_key} must be between 1 and 65535")
+            configured.append((item, host, port))
+        except (json.JSONDecodeError, TypeError, ValueError) as exc:
+            logger.warning("%s input %s has invalid TCP client configuration and was skipped: %s", input_type, input_id, exc)
+    return configured
+
+
 def _configured_westwoodone_inputs() -> list[tuple[dict[str, Any], int]]:
     """Return valid enabled WestwoodOne UDP inputs without blocking healthy peers."""
     configured: list[tuple[dict[str, Any], int]] = []
@@ -4307,8 +4330,8 @@ async def rivendell_connection_manager() -> None:
     """Start, refresh and stop configured Rivendell PAD TCP feed clients."""
     while True:
         try:
-            configured = [item for item in list_inputs() if item.get("input_type") == "rivendell" and item.get("enabled")]
-            desired = {str(item["id"]): item for item in configured}
+            configured = _configured_tcp_client_inputs("rivendell", "rivendell_host", "rivendell_port", 34289)
+            desired = {str(item["id"]): item for item, _host, _port in configured}
             for input_id, task in list(rivendell_tasks.items()):
                 source = desired.get(input_id)
                 signature = json.dumps(source.get("input_config") or "{}", sort_keys=True) if source else ""
@@ -4437,8 +4460,8 @@ async def audiovault_connection_manager() -> None:
     """Maintain reconnecting TCP clients for enabled AudioVault inputs."""
     while True:
         try:
-            configured = [item for item in list_inputs() if item.get("input_type") == "audiovault" and item.get("enabled")]
-            desired = {str(item["id"]): item for item in configured}
+            configured = _configured_tcp_client_inputs("audiovault", "audiovault_host", "audiovault_port", 4321)
+            desired = {str(item["id"]): item for item, _host, _port in configured}
             for input_id, task in list(audiovault_tasks.items()):
                 source = desired.get(input_id)
                 signature = json.dumps(source.get("input_config") or "{}", sort_keys=True) if source else ""
