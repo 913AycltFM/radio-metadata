@@ -27,7 +27,7 @@ def parse_westwoodone_datagram(
     format_mode: str = "auto",
     delimiter: str = ",",
     mapping: dict[str, int] | None = None,
-    dps_pattern: str = r"DPS=\s*(?P<title>.*?)\s+by\s+(?P<artist>.+)",
+    dps_pattern: str = r"DPS=\s*(?:Now Playing\s+)?(?P<title>.*?)\s+by\s+(?P<artist>.+)",
 ) -> dict[str, Any]:
     """Parse configurable WestwoodOne UDP text; packet layout is station-configured."""
     text = payload.decode("utf-8-sig", errors="strict") if isinstance(payload, bytes) else str(payload)
