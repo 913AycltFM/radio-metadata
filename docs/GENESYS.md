@@ -102,3 +102,20 @@ References reviewed:
 - [MetaRadio supported input catalogue](https://www.mediarealm.com.au/metaradio/) — lists Genesys without a public protocol specification.
 
 **Status remains research pending.** A vendor-supported outbound now-playing setup guide or a real station export/capture with product version and transport details is still required before implementing a native Genesys parser.
+
+
+## Futuri integration evidence review — 2026-12-11
+
+Futuri's current automation integration overview (modified December 18, 2025) explicitly lists Genesys among the automation systems compatible with Futuri Mobile. The same article says initial setup is coordinated with Futuri VIP Support and provides detailed setup articles for several other systems, but not Genesys. This confirms a real integration relationship in the Futuri ecosystem; it does **not** disclose a reusable Genesys-to-third-party metadata protocol, endpoint, export file, or payload.
+
+Broadcast Bionics product material also describes metadata acceptance by its Z/IPStream encoders from popular playout systems and mentions RS-232/USB-to-RS-232 metadata input. Those are capabilities of the encoder product, not evidence that Genesys uses that transport or a documented Genesys packet format. They must not be turned into assumed Genesys defaults.
+
+Evidence:
+- [Futuri — Automation System Integration Overview for Futuri Mobile](https://futurimedia.freshdesk.com/support/solutions/articles/44002565380-automation-system-integration-overview-for-futuri-mobile) — lists Genesys as compatible and says integration setup is coordinated with Futuri VIP Support; no Genesys setup procedure or payload is published.
+- [Broadcast Bionics — Z/IPStream R1](https://bionic.radio/ProductDetail.cshtml?ProductId=186) — describes general metadata support for popular playout platforms and RS-232 input, without identifying a Genesys-specific format.
+- [Broadcast Bionics — Z/IPStream R/2](https://www.bionics.co.uk/ProductDetail.cshtml?ProductId=28) — describes flexible metadata input from multiple playout systems, without publishing a Genesys-specific protocol.
+- [Arctic Palm — Capturing Automation/Satellite Metadata](https://arcticpalmapps.com/csl-capturing-automation-satellite-metadata/) — historical CSRDS compatibility listing includes Genesys, but Arctic Palm support ended in 2022 and the page does not specify Genesys transport or record layout.
+
+**Decision:** no native Genesys parser or listener is added in this pass. The Genesys option remains available in Input Systems through the configurable vendor profile, for a station that can supply its own documented JSON/XML file, HTTP/HTTPS endpoint, or newline-delimited TCP JSON feed. This is not a claim that Genesys itself natively emits any one of those formats.
+
+**To move from profile to native connector:** obtain the exact Genesys product/version and a vendor- or station-confirmed outbound now-playing configuration, including transport, message framing, and one sanitized real event. If the station's only integration is via Futuri Echo or another middleware, document and configure that middleware's actual export instead of attributing it to a Genesys-native interface.
