@@ -18,7 +18,7 @@ class NPRMetaPubInputTests(unittest.TestCase):
 
     def test_non_object_configuration_returns_clear_error(self):
         source = dict(self.source, input_config="[]")
-        result = asyncio.run(main.read_npr_metapub_input(AsyncMock(), source, record_history=False))
+        result = self.run_reader(lambda request: self.fail("No request should be made"), source)
         self.assertFalse(result['online'])
         self.assertIn('JSON object', result['error'])
 
@@ -67,7 +67,11 @@ class NPRMetaPubInputTests(unittest.TestCase):
             <programmeEvent><longName>Weather Forecast</longName><location><relativeTime time="PT35M" duration="PT5M"/></location></programmeEvent>
           </programme></schedule>
         </epg>'''
-        result = self.run_reader(lambda request: self.make_response(xml))
+        requests = []
+        def handler(request):
+            requests.append(request)
+            return self.make_response(xml)
+        result = self.run_reader(handler)
         self.assertTrue(result['online'], result.get('error'))
         self.assertEqual(result['title'], 'Local Election Update')
         self.assertEqual(result['artist'], 'Jane Reporter')
@@ -78,10 +82,9 @@ class NPRMetaPubInputTests(unittest.TestCase):
         self.assertEqual(result['duration'], 1200)
         self.assertEqual(result['next_title'], 'Weather Forecast')
         self.assertNotIn('is_live', result)
-        args, kwargs = client.get.await_args
-        self.assertIn(f'/id/radiodns.prss.org/streams/{date}_PI.xml', args[0])
-        self.assertEqual(kwargs['headers']['x-radiodnsspi-api-key'], 'test-client-id')
-        self.assertEqual(kwargs['headers']['Accept'], 'application/xml')
+        self.assertIn(f'/id/radiodns.prss.org/streams/{date}_PI.xml', str(requests[0].url))
+        self.assertEqual(requests[0].headers['x-radiodnsspi-api-key'], 'test-client-id')
+        self.assertEqual(requests[0].headers['Accept'], 'application/xml')
 
     def test_uses_programme_title_when_no_piece_is_active(self):
         now = datetime.now(timezone.utc)
@@ -90,9 +93,7 @@ class NPRMetaPubInputTests(unittest.TestCase):
         <programme id="program-2"><mediumName>All Things Considered</mediumName>
         <location><time time="{start.isoformat()}" duration="PT1H"/></location>
         </programme></schedule></epg>'''
-        client = AsyncMock()
-        client.get.return_value = self.make_response(xml)
-        result = asyncio.run(main.read_npr_metapub_input(client, self.source, record_history=False))
+        result = self.run_reader(lambda request: self.make_response(xml))
         self.assertTrue(result['online'], result.get('error'))
         self.assertEqual(result['title'], 'All Things Considered')
         self.assertEqual(result['asset_type'], 'Program')
