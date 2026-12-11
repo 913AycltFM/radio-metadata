@@ -43,7 +43,7 @@ class TcpInputTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_rejects_invalid_field_mapping_shapes(self):
         for mapping in ([], {"artist": ["artist"], "title": "title"}, {"artist": "artist"}):
-            reader = FakeReader(b'{"title":"Track"}\\n')
+            reader = FakeReader(b'{"title":"Track"}\n')
             writer = FakeWriter()
             with patch("app.main.asyncio.open_connection", new=AsyncMock(return_value=(reader, writer))):
                 result = await read_tcp_input({
