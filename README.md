@@ -109,7 +109,8 @@ Radio Metadata currently includes **26 input connector types**:
 22. **RCS Zetta** — Zetta Lite XML over a dedicated TCP listener.
 23. **Rivendell** — native Program Associated Data (PAD) JSON feed over TCP, with automatic reconnection.
 24. **SAM Broadcaster PRO** — dedicated XML reader for SAM's HTML Output / Now Playing file.
-25. **Scott Studio SS32** — Type-E XML now-playing over a dedicated TCP listener.\n26. **BSI Simian Pro 2.3** — Dynamic HTML `MetaNow` XML file polling.
+25. **Scott Studio SS32** — Type-E XML now-playing over a dedicated TCP listener.
+26. **BSI Simian Pro 2.3** — Dynamic HTML `MetaNow` XML file polling.
 
 Connector availability means the application contains an input implementation; it does **not** imply vendor certification or live interoperability testing. Where live vendor testing has not been performed, automated tests use representative fixtures and the setup guide describes the expected input format. File-based inputs must be readable by the Radio Metadata service account; for Windows playout systems feeding a Linux server, this commonly requires a shared folder mounted on the server.
 
@@ -129,7 +130,9 @@ Dedicated setup guides:
 - [RCS Zetta](docs/RCS_ZETTA.md) — dedicated Zetta Lite XML TCP push receiver.
 - [Rivendell](docs/RIVENDELL.md) — native PAD JSON TCP feed, including standard and extended feed ports.
 - [SAM Broadcaster PRO](docs/SAM_BROADCASTER.md) — SAM HTML Output XML template and file-based now-playing reader.
-- [Scott Studio SS32](docs/SCOTT_STUDIO_SS32.md) — Type-E XML now-playing over TCP; SS32 connects to Radio Metadata.\n- [BSI Simian Pro 2.3](docs/SIMIAN_PRO_23.md) — Dynamic HTML `MetaNow` XML file polling.
+- [Scott Studio SS32](docs/SCOTT_STUDIO_SS32.md) — Type-E XML now-playing over TCP; SS32 connects to Radio Metadata.
+- [BSI Simian Pro 2.3](docs/SIMIAN_PRO_23.md) — Dynamic HTML `MetaNow` XML file polling.
+- [BSI Simian Pro 2.3](docs/SIMIAN_PRO_23.md) — Dynamic HTML `MetaNow` XML file polling.
 - [StationPlaylist Studio](docs/STATIONPLAYLIST_STUDIO.md)
 
 Generic HTTP, file, TCP, RSS/Atom, and Icecast inputs are configured directly in the dashboard.
