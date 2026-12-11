@@ -94,6 +94,8 @@ Initial adapters:
 
 - Implemented: Zeno.FM live metadata input. A persistent SSE subscriber connects to the per-station Zeno metadata endpoint, parses the `streamTitle` event field, splits `Artist - Title`, and dispatches changed metadata. Automated tests cover mount validation, event parsing, history recording, and dispatch. The vendor help page documents the endpoint but not its event JSON schema; `streamTitle` is based on a public community client. Live station verification remains outstanding.
 
+- Implemented: WideOrbit Radio Automation input for WO Automation for Radio. Supports the documented Start Play `<nowplaying>` XML format via file polling or TCP push, with optional Stack Change upcoming-title input through a second file or port. Maps artist, title, duration (milliseconds to seconds), media type/category, and cart context. Automated fixture tests cover XML parsing, file mode, history/dispatch, and upcoming-track updates. Live station interoperability remains outstanding.
+
 Additional candidate inputs from the supplied compatibility reference: Aeron Studio, Arrakis Apex, AudioVault, AxelTech DJPro, BSI/OpX, Breakaway, DJB Automation, Genesys, iMediaTouch, MegaSeg, NPR Composer/PRSS, OtsAV, RadioBOSS, Radio.Cloud, Skylla, Spinitron, Westwood One, Xdevel X-Automation, Zeno.fm, Zenon Media, Live365, Icecast metadata, OpenWeather, ACRCloud, and other documented sources.
 
 Each vendor entry must be tracked as **planned**, **in development**, **implemented**, or **verified with test equipment/service**. Protocol documentation and a test fixture are required before marking implemented.
