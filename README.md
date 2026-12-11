@@ -61,6 +61,21 @@ sudo bash install.sh
 
 The installer creates the `radiometa` service account, Python virtual environment, systemd service, and persistent database directory at `/var/lib/radio-metadata`.
 
+**Fresh-install note:** the `radiometa` system account may have default shell startup files in `/opt/radio-metadata` if it was created with that directory as its home. If the first install stops because the Git clone destination is not empty, inspect the directory first:
+
+```bash
+sudo ls -lah /opt/radio-metadata
+```
+
+If it contains only the default `.bash_logout`, `.bashrc`, and `.profile` files (and no application data), remove those files and rerun the installer:
+
+```bash
+sudo rm -f /opt/radio-metadata/.bash_logout /opt/radio-metadata/.bashrc /opt/radio-metadata/.profile
+sudo bash install.sh
+```
+
+Do not remove other files or an existing `.git` directory. This cleanup is only for a fresh installation that has not yet cloned the application.
+
 The installer configures Nginx to serve the dashboard at `http://SERVER-IP` on standard port **80**. The FastAPI/Uvicorn process listens only on `127.0.0.1` at its internal application port; users do not need to enter `:8000`.
 
 ### Optional free HTTPS (Let's Encrypt)
