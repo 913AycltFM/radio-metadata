@@ -3047,9 +3047,22 @@ async def read_station(client: httpx.AsyncClient, source: dict[str, Any], *, rec
         "online": False,
     }
     try:
-        response = await client.get(endpoint)
-        response.raise_for_status()
-        data = response.json()
+        async with client.stream("GET", endpoint) as response:
+            response.raise_for_status()
+            chunks: list[bytes] = []
+            total_bytes = 0
+            async for chunk in response.aiter_bytes():
+                total_bytes += len(chunk)
+                if total_bytes > 1048576:
+                    raise ValueError("AzuraCast now-playing response exceeds 1 MiB.")
+                chunks.append(chunk)
+            bounded_response = httpx.Response(
+                response.status_code,
+                headers=response.headers,
+                content=b"".join(chunks),
+                request=response.request,
+            )
+        data = bounded_response.json()
         if not isinstance(data, dict):
             raise ValueError("AzuraCast now-playing response must be a JSON object.")
         current = data.get("now_playing") or {}
