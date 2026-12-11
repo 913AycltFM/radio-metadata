@@ -32,22 +32,24 @@ class XdevelInputTests(unittest.IsolatedAsyncioTestCase):
         udp = self.source()
         udp["id"] = "xdevel-udp"
         udp["input_config"] = json.dumps({"xdevel_protocol": "udp"})
-        with patch("app.main.list_inputs", return_value=[malformed, non_object, valid_tcp, udp]):
-            with self.assertLogs("app.main", level="WARNING") as logs:
-                tcp_inputs = main._configured_xdevel_inputs("tcp")
-                udp_inputs = main._configured_xdevel_inputs("udp")
+        with patch("app.main.list_inputs", return_value=[malformed, non_object, valid_tcp, udp]), \
+             patch("app.main.logger.warning") as warning:
+            tcp_inputs = main._configured_xdevel_inputs("tcp")
+            udp_inputs = main._configured_xdevel_inputs("udp")
         self.assertEqual([item["id"] for item in tcp_inputs], ["xdevel-main"])
         self.assertEqual([item["id"] for item in udp_inputs], ["xdevel-udp"])
-        self.assertTrue(any("xdevel-bad-json" in line for line in logs.output))
-        self.assertTrue(any("xdevel-non-object" in line for line in logs.output))
+        warning_text = " ".join(str(call) for call in warning.call_args_list)
+        self.assertIn("xdevel-bad-json", warning_text)
+        self.assertIn("xdevel-non-object", warning_text)
 
     def test_listener_config_filter_skips_unknown_protocol(self):
         invalid = self.source()
         invalid["input_config"] = json.dumps({"xdevel_protocol": "sctp"})
-        with patch("app.main.list_inputs", return_value=[invalid]):
-            with self.assertLogs("app.main", level="WARNING"):
-                self.assertEqual(main._configured_xdevel_inputs("tcp"), [])
-                self.assertEqual(main._configured_xdevel_inputs("udp"), [])
+        with patch("app.main.list_inputs", return_value=[invalid]), \
+             patch("app.main.logger.warning") as warning:
+            self.assertEqual(main._configured_xdevel_inputs("tcp"), [])
+            self.assertEqual(main._configured_xdevel_inputs("udp"), [])
+        warning.assert_called()
 
     def test_configuration_requires_station_id(self):
         with self.assertRaises(Exception):
