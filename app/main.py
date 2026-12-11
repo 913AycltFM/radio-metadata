@@ -195,6 +195,7 @@ class InputCreate(BaseModel):
     playitlive_path: str = Field(default="", max_length=2048)
     playitlive_separator: str = Field(default="|||", min_length=1, max_length=30)
     playoutone_port: int = Field(default=3601, ge=1024, le=65535)
+    megaseg_tcp_port: int = Field(default=9001, ge=1024, le=65535)
     rcszetta_port: int = Field(default=3602, ge=1024, le=65535)
     rivendell_host: str = Field(default="", max_length=253)
     rivendell_port: int = Field(default=34289, ge=1, le=65535)
@@ -858,7 +859,7 @@ def input_payload(
         "station_shortcode": item.zenofm_mount_point.strip() if item.input_type == "zenofm" else item.station_shortcode.strip(),
         "station_id": item.station_id.strip(),
         "webhook_secret_hash": webhook_secret_hash,
-        "input_config": json.dumps({"request_method":item.request_method,"response_format":item.response_format,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"audiovault_host":item.audiovault_host.strip(),"audiovault_port":item.audiovault_port,"audiovault_version":item.audiovault_version,"icecast_mountpoint":item.icecast_mountpoint.strip(),"radiodj_separator":item.radiodj_separator,"playitlive_path":item.playitlive_path.strip(),"playitlive_separator":item.playitlive_separator,"playoutone_standard_path":item.playoutone_standard_path.strip(),"playoutone_standard_separator":item.playoutone_standard_separator,"proppfrexx_path":item.proppfrexx_path.strip(),"proppfrexx_separator":item.proppfrexx_separator,"file_path":item.file_path,"sambroadcaster_path":item.sambroadcaster_path.strip(),"simian_path":item.simian_path.strip(),"zararadio_path":item.zararadio_path.strip(),"zararadio_format":item.zararadio_format,"zararadio_separator":item.zararadio_separator,"zenon_item_path":item.zenon_item_path.strip(),"zenofm_mount_point":item.zenofm_mount_point.strip(),"wideorbit_mode":item.wideorbit_mode,"wideorbit_nowplaying_path":item.wideorbit_nowplaying_path.strip(),"wideorbit_upcoming_path":item.wideorbit_upcoming_path.strip(),"wideorbit_nowplaying_port":item.wideorbit_nowplaying_port,"wideorbit_upcoming_port":item.wideorbit_upcoming_port,"xdevel_port":item.xdevel_port,"xdevel_separator":item.xdevel_separator,"xdevel_framing":item.xdevel_framing,"djb_format":item.djb_format,"file_format":("xml" if item.input_type in {"stationplaylist", "aeron", "myriadocp", "omniplayer", "axeltech", "dalet51e", "encodad", "imediatech"} else item.file_format),"field_mapping":item.field_mapping,"acrcloud_host":item.acrcloud_host.strip(),"acrcloud_access_key":item.acrcloud_access_key.strip(),"acrcloud_access_secret":item.acrcloud_access_secret,"acrcloud_sample_seconds":item.acrcloud_sample_seconds,"metapub_service_id":item.metapub_service_id.strip(),"metapub_api_key":item.metapub_api_key.strip(),"metapub_timezone":item.metapub_timezone.strip(),"weather_api_key":item.weather_api_key.strip(),"weather_location":item.weather_location.strip(),"weather_latitude":item.weather_latitude,"weather_longitude":item.weather_longitude,"weather_units":item.weather_units,"weather_language":item.weather_language.strip(),"otsav_path":item.otsav_path.strip(),"otsav_format":item.otsav_format,"otsav_csv_has_header":item.otsav_csv_has_header,"otsav_csv_delimiter":item.otsav_csv_delimiter,"otsav_csv_mapping":item.otsav_csv_mapping,"otsav_text_pattern":item.otsav_text_pattern.strip(),"otsav_timezone":item.otsav_timezone.strip(),"playoutone_port":item.playoutone_port,"playoutone_mapping":item.playoutone_mapping,"rcszetta_port":item.rcszetta_port,"rivendell_host":item.rivendell_host.strip(),"rivendell_port":item.rivendell_port,"rivendell_extended":item.rivendell_extended,"scottstudio_port":item.scottstudio_port}),
+        "input_config": json.dumps({"request_method":item.request_method,"response_format":item.response_format,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"audiovault_host":item.audiovault_host.strip(),"audiovault_port":item.audiovault_port,"audiovault_version":item.audiovault_version,"icecast_mountpoint":item.icecast_mountpoint.strip(),"radiodj_separator":item.radiodj_separator,"playitlive_path":item.playitlive_path.strip(),"playitlive_separator":item.playitlive_separator,"playoutone_standard_path":item.playoutone_standard_path.strip(),"playoutone_standard_separator":item.playoutone_standard_separator,"proppfrexx_path":item.proppfrexx_path.strip(),"proppfrexx_separator":item.proppfrexx_separator,"file_path":item.file_path,"sambroadcaster_path":item.sambroadcaster_path.strip(),"simian_path":item.simian_path.strip(),"zararadio_path":item.zararadio_path.strip(),"zararadio_format":item.zararadio_format,"zararadio_separator":item.zararadio_separator,"zenon_item_path":item.zenon_item_path.strip(),"zenofm_mount_point":item.zenofm_mount_point.strip(),"wideorbit_mode":item.wideorbit_mode,"wideorbit_nowplaying_path":item.wideorbit_nowplaying_path.strip(),"wideorbit_upcoming_path":item.wideorbit_upcoming_path.strip(),"wideorbit_nowplaying_port":item.wideorbit_nowplaying_port,"wideorbit_upcoming_port":item.wideorbit_upcoming_port,"xdevel_port":item.xdevel_port,"xdevel_separator":item.xdevel_separator,"xdevel_framing":item.xdevel_framing,"djb_format":item.djb_format,"file_format":("xml" if item.input_type in {"stationplaylist", "aeron", "myriadocp", "omniplayer", "axeltech", "dalet51e", "encodad", "imediatech"} else item.file_format),"field_mapping":item.field_mapping,"acrcloud_host":item.acrcloud_host.strip(),"acrcloud_access_key":item.acrcloud_access_key.strip(),"acrcloud_access_secret":item.acrcloud_access_secret,"acrcloud_sample_seconds":item.acrcloud_sample_seconds,"metapub_service_id":item.metapub_service_id.strip(),"metapub_api_key":item.metapub_api_key.strip(),"metapub_timezone":item.metapub_timezone.strip(),"weather_api_key":item.weather_api_key.strip(),"weather_location":item.weather_location.strip(),"weather_latitude":item.weather_latitude,"weather_longitude":item.weather_longitude,"weather_units":item.weather_units,"weather_language":item.weather_language.strip(),"otsav_path":item.otsav_path.strip(),"otsav_format":item.otsav_format,"otsav_csv_has_header":item.otsav_csv_has_header,"otsav_csv_delimiter":item.otsav_csv_delimiter,"otsav_csv_mapping":item.otsav_csv_mapping,"otsav_text_pattern":item.otsav_text_pattern.strip(),"otsav_timezone":item.otsav_timezone.strip(),"playoutone_port":item.playoutone_port,"playoutone_mapping":item.playoutone_mapping,"rcszetta_port":item.rcszetta_port,"rivendell_host":item.rivendell_host.strip(),"rivendell_port":item.rivendell_port,"rivendell_extended":item.rivendell_extended,"scottstudio_port":item.scottstudio_port,"megaseg_tcp_port":item.megaseg_tcp_port}),
         "enabled": item.enabled,
         "poll_interval_seconds": item.poll_interval_seconds,
     }
@@ -2341,6 +2342,8 @@ zenofm_tasks: dict[str, asyncio.Task] = {}
 zenofm_task_configs: dict[str, str] = {}
 audiovault_tasks: dict[str, asyncio.Task] = {}
 audiovault_task_configs: dict[str, str] = {}
+megaseg_servers: dict[str, asyncio.AbstractServer] = {}
+megaseg_server_configs: dict[str, str] = {}
 
 playoutone_servers: dict[str, asyncio.AbstractServer] = {}
 playoutone_server_configs: dict[str, str] = {}
@@ -3585,6 +3588,7 @@ async def lifespan(_: FastAPI):
     xdevel_task = asyncio.create_task(xdevel_listener_loop(), name="radio-metadata-xdevel-listeners")
     zenofm_task = asyncio.create_task(zenofm_connection_manager(), name="radio-metadata-zenofm-sse")
     audiovault_task = asyncio.create_task(audiovault_connection_manager(), name="radio-metadata-audiovault-tcp")
+    megaseg_task = asyncio.create_task(megaseg_listener_loop(), name="radio-metadata-megaseg-tcp-json")
     yield
     schedule_task.cancel()
     with suppress(asyncio.CancelledError):
@@ -3598,6 +3602,14 @@ async def lifespan(_: FastAPI):
     rcszetta_task.cancel()
     with suppress(asyncio.CancelledError):
         await rcszetta_task
+    megaseg_task.cancel()
+    with suppress(asyncio.CancelledError):
+        await megaseg_task
+    for server in list(megaseg_servers.values()):
+        server.close()
+        await server.wait_closed()
+    megaseg_servers.clear()
+    megaseg_server_configs.clear()
     audiovault_task.cancel()
     with suppress(asyncio.CancelledError):
         await audiovault_task
@@ -3898,6 +3910,10 @@ async def health() -> dict[str, str]:
 @app.get("/api/inputs")
 async def inputs() -> dict[str, Any]:
     items = list_inputs()
+    for item in items:
+        if item.get("input_type") == "megaseg":
+            config = json.loads(item.get("input_config") or "{}")
+            item["megaseg_tcp_port"] = int(config.get("megaseg_tcp_port") or 9001)
     return {"count": len(items), "inputs": items}
 
 
@@ -3979,6 +3995,8 @@ async def update_input(input_id: str, item: InputUpdate) -> dict[str, Any]:
     if not existing:
         raise HTTPException(status_code=404, detail="Input not found")
     payload = input_payload(item, input_id)
+    if item.input_type == "megaseg" and existing.get("input_type") == "megaseg":
+        payload["webhook_secret_hash"] = existing.get("webhook_secret_hash")
     if item.input_type in {"http", "acrcloud", "nprmetapub", "openweather"} and existing.get("input_config"):
         previous_config = json.loads(existing["input_config"] or "{}")
         next_config = json.loads(payload["input_config"])
@@ -4466,37 +4484,10 @@ async def rotate_megaseg_token(input_id: str) -> dict[str, Any]:
     return {"input": saved, "megaseg_token": token, "megaseg_url": f"/api/megaseg/{input_id}"}
 
 
-@app.api_route("/api/megaseg/{input_id}", methods=["GET", "POST"])
-async def receive_megaseg_now_playing(input_id: str, request: Request) -> dict[str, Any]:
-    source = get_megaseg_input(input_id)
-    if not source or not source["enabled"]:
-        raise HTTPException(status_code=404, detail="MegaSeg input not found or disabled")
-    values = {str(key): str(value) for key, value in request.query_params.items()}
-    authorization = request.headers.get("authorization", "")
-    bearer = authorization[7:].strip() if authorization.lower().startswith("bearer ") else ""
-    if request.method == "POST":
-        raw = await request.body()
-        if len(raw) > 65536:
-            raise HTTPException(status_code=413, detail="MegaSeg notification exceeds 64 KiB")
-        content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
-        try:
-            if content_type == "application/json":
-                body = json.loads(raw.decode("utf-8"))
-                if not isinstance(body, dict):
-                    raise ValueError("JSON body must be an object")
-                values.update({str(key): str(value) for key, value in body.items() if value is not None})
-            elif content_type == "multipart/form-data":
-                form = await request.form()
-                values.update({str(key): str(value) for key, value in form.multi_items() if isinstance(value, str)})
-            elif content_type in {"application/x-www-form-urlencoded", "text/plain", ""}:
-                parsed = parse_qs(raw.decode("utf-8"), keep_blank_values=True)
-                values.update({key: entries[-1] for key, entries in parsed.items() if entries})
-            else:
-                raise HTTPException(status_code=415, detail="Unsupported MegaSeg notification content type")
-        except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
-            raise HTTPException(status_code=422, detail="Invalid MegaSeg notification payload") from exc
-    normalized = {key.strip().lower(): value.strip() for key, value in values.items()}
-    supplied = request.query_params.get("token", "") or bearer or normalized.pop("token", "")
+async def process_megaseg_values(source: dict[str, Any], values: dict[str, Any], supplied_token: str = "") -> dict[str, Any]:
+    """Authenticate and dispatch one MegaSeg metadata object from HTTP or TCP."""
+    normalized = {str(key).strip().lower(): str(value).strip() for key, value in values.items() if value is not None}
+    supplied = supplied_token or normalized.pop("token", "")
     expected = source.get("webhook_secret_hash") or ""
     actual = hashlib.sha256(supplied.encode("utf-8")).hexdigest() if supplied else ""
     if not supplied or not hmac.compare_digest(actual, expected):
@@ -4557,6 +4548,120 @@ async def receive_megaseg_now_playing(input_id: str, request: Request) -> dict[s
     if changed:
         await dispatch_metadata(metadata)
     return {"accepted": True, "metadata_changed": changed, "station_id": station_id}
+
+
+async def handle_megaseg_client(reader: asyncio.StreamReader, writer: asyncio.StreamWriter, source: dict[str, Any]) -> None:
+    """Receive one MegaSeg 6.3+ JSON-over-TCP metadata object (\json mode)."""
+    raw = bytearray()
+    try:
+        while len(raw) <= 65536:
+            try:
+                chunk = await asyncio.wait_for(reader.read(4096), timeout=3.0)
+            except asyncio.TimeoutError:
+                if raw:
+                    break
+                raise ValueError("No MegaSeg JSON data received before timeout.")
+            if not chunk:
+                break
+            raw.extend(chunk)
+            if len(raw) > 65536:
+                raise ValueError("MegaSeg TCP JSON message exceeds 64 KiB.")
+        if not raw:
+            raise ValueError("MegaSeg sent an empty TCP metadata message.")
+        payload = json.loads(bytes(raw).decode("utf-8").strip())
+        if not isinstance(payload, dict):
+            raise ValueError("MegaSeg TCP payload must be a JSON object.")
+        await process_megaseg_values(source, payload)
+    except asyncio.CancelledError:
+        raise
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError, TypeError, HTTPException) as exc:
+        logger.warning("MegaSeg TCP input %s rejected a metadata message: %s", source.get("id"), exc)
+    finally:
+        writer.close()
+        with suppress(Exception):
+            await writer.wait_closed()
+
+
+async def megaseg_listener_loop() -> None:
+    """Maintain one TCP JSON listener per enabled MegaSeg input."""
+    while True:
+        try:
+            configured = [item for item in list_inputs() if item.get("input_type") == "megaseg" and item.get("enabled")]
+            desired = {str(item["id"]): item for item in configured}
+            for input_id, server in list(megaseg_servers.items()):
+                source = desired.get(input_id)
+                config = json.loads(source.get("input_config") or "{}") if source else {}
+                port = int(config.get("megaseg_tcp_port") or 9001) if source else None
+                signature = json.dumps(source.get("input_config") or "{}", sort_keys=True) if source else ""
+                if not source or megaseg_server_configs.get(input_id) != signature or (server.sockets and server.sockets[0].getsockname()[1] != port):
+                    server.close()
+                    await server.wait_closed()
+                    megaseg_servers.pop(input_id, None)
+                    megaseg_server_configs.pop(input_id, None)
+            occupied = {
+                sock.getsockname()[1]
+                for servers in (megaseg_servers, playoutone_servers, rcszetta_servers, scottstudio_servers, xdevel_servers, wideorbit_servers)
+                for server in servers.values()
+                for sock in (server.sockets or [])
+            }
+            for input_id, source in desired.items():
+                if input_id in megaseg_servers:
+                    continue
+                config = json.loads(source.get("input_config") or "{}")
+                port = int(config.get("megaseg_tcp_port") or 9001)
+                if port in occupied:
+                    logger.error("MegaSeg input %s cannot bind TCP port %s because it is already in use.", input_id, port)
+                    continue
+                try:
+                    server = await asyncio.start_server(
+                        lambda reader, writer, current=source: handle_megaseg_client(reader, writer, current),
+                        host=os.getenv("RADIO_METADATA_BIND_HOST", "0.0.0.0"),
+                        port=port,
+                        limit=65536,
+                    )
+                    megaseg_servers[input_id] = server
+                    megaseg_server_configs[input_id] = json.dumps(source.get("input_config") or "{}", sort_keys=True)
+                    occupied.add(port)
+                    logger.info("MegaSeg JSON TCP input %s listening on port %s.", input_id, port)
+                except OSError as exc:
+                    logger.error("Unable to start MegaSeg input %s on TCP port %s: %s", input_id, port, exc)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("MegaSeg TCP listener manager failed")
+        await asyncio.sleep(5)
+
+
+@app.api_route("/api/megaseg/{input_id}", methods=["GET", "POST"])
+async def receive_megaseg_now_playing(input_id: str, request: Request) -> dict[str, Any]:
+    source = get_megaseg_input(input_id)
+    if not source or not source["enabled"]:
+        raise HTTPException(status_code=404, detail="MegaSeg input not found or disabled")
+    values = {str(key): str(value) for key, value in request.query_params.items()}
+    authorization = request.headers.get("authorization", "")
+    bearer = authorization[7:].strip() if authorization.lower().startswith("bearer ") else ""
+    if request.method == "POST":
+        raw = await request.body()
+        if len(raw) > 65536:
+            raise HTTPException(status_code=413, detail="MegaSeg notification exceeds 64 KiB")
+        content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
+        try:
+            if content_type == "application/json":
+                body = json.loads(raw.decode("utf-8"))
+                if not isinstance(body, dict):
+                    raise ValueError("JSON body must be an object")
+                values.update({str(key): str(value) for key, value in body.items() if value is not None})
+            elif content_type == "multipart/form-data":
+                form = await request.form()
+                values.update({str(key): str(value) for key, value in form.multi_items() if isinstance(value, str)})
+            elif content_type in {"application/x-www-form-urlencoded", "text/plain", ""}:
+                parsed = parse_qs(raw.decode("utf-8"), keep_blank_values=True)
+                values.update({key: entries[-1] for key, entries in parsed.items() if entries})
+            else:
+                raise HTTPException(status_code=415, detail="Unsupported MegaSeg notification content type")
+        except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail="Invalid MegaSeg notification payload") from exc
+    return await process_megaseg_values(source, values, request.query_params.get("token", "") or bearer)
 
 
 @app.delete("/api/inputs/{input_id}", status_code=204)
