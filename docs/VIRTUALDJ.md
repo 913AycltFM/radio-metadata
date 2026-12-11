@@ -15,7 +15,7 @@ VirtualDJ also has a `historyDelay` setting that controls how long a song must p
 
 In **Inputs → Add metadata input**, choose **VirtualDJ Track History M3U file** and enter the absolute path to the active M3U history file as seen by the Radio Metadata server. The service account must be able to read it.
 
-Radio Metadata reads the newest non-comment M3U entry. If the entry includes an `#EXTINF` label, it uses that label; otherwise it derives the track label from the media filename. Labels in `Artist - Title` form are split into artist and title. Other labels are treated as the title.
+Radio Metadata reads the newest non-comment M3U entry. If the entry includes an `#EXTINF` label, it uses that label and reads the duration from the `#EXTINF` value when it is a valid non-negative number of seconds; otherwise it derives the track label from the media filename. Labels in `Artist - Title` form are split into artist and title. Other labels are treated as the title. Windows-style media paths are normalized when extracting the filename, while the original media path is retained as the playout ID.
 
 ## Limitations
 
