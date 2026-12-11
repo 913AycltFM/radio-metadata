@@ -7,6 +7,8 @@ import socket
 import xml.etree.ElementTree as ET
 from typing import Any
 from pathlib import Path
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 from urllib.parse import quote, quote_plus
 
 import httpx
@@ -76,8 +78,112 @@ async def check_streaming_server(destination: dict[str, Any]) -> dict[str, Any]:
         }
 
 
+async def deliver_npr_cadence(
+    destination: dict[str, Any],
+    metadata: dict[str, Any],
+    client: httpx.AsyncClient,
+) -> dict[str, Any]:
+    """Append one play to the matching on-air NPR Cadence episode."""
+    base_url = str(destination.get("cadence_base_url") or "https://cadence.nprstations.org").rstrip("/")
+    channel_id = str(destination.get("cadence_channel_id") or "").strip()
+    client_id = str(destination.get("cadence_client_id") or "").strip()
+    client_secret = str(destination.get("cadence_client_secret") or "")
+    timezone_name = str(destination.get("cadence_timezone") or "America/Chicago").strip()
+    title = str(metadata.get("title") or "").strip()
+    artist = str(metadata.get("artist") or "").strip()
+    if not all((channel_id, client_id, client_secret, title, artist)):
+        return {"success": False, "status_code": None, "message": "NPR Cadence requires Channel ID, API credentials, artist, and title."}
+    try:
+        zone = ZoneInfo(timezone_name)
+        played_value = metadata.get("played_at") or metadata.get("received_at")
+        played_at = datetime.fromisoformat(str(played_value).replace("Z", "+00:00"))
+        if played_at.tzinfo is None:
+            played_at = played_at.replace(tzinfo=timezone.utc)
+        local_start = played_at.astimezone(zone)
+        duration_seconds = float(metadata.get("duration") or 0)
+        if not 0 < duration_seconds <= 86400:
+            return {"success": False, "status_code": None, "message": "NPR Cadence requires a valid track duration in seconds; no metadata was sent."}
+    except (ValueError, TypeError, KeyError) as exc:
+        return {"success": False, "status_code": None, "message": f"Invalid NPR Cadence time, duration, or timezone: {str(exc)[:180]}"}
+
+    async def request(method: str, path: str, *, token: str | None = None, body: dict[str, Any] | None = None) -> httpx.Response:
+        headers = {"Accept": "application/json", "Content-Type": "application/json"}
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+        response = await client.request(method, base_url + path, headers=headers, json=body)
+        if not response.is_success:
+            raise _CadenceRequestError(response.status_code, path)
+        return response
+
+    try:
+        token_response = await request(
+            "POST", "/api/cadence/auth/token",
+            body={"clientId": client_id, "clientSecret": client_secret},
+        )
+        token_data = token_response.json()
+        token = str(token_data.get("access_token") or "") if isinstance(token_data, dict) else ""
+        if not token:
+            return {"success": False, "status_code": token_response.status_code, "message": "NPR Cadence authentication response did not contain an access token."}
+
+        date_key = local_start.date().isoformat()
+        episode_response = await request(
+            "POST", "/api/cadence/episode", token=token,
+            body={"channelId": channel_id, "startDate": date_key, "endDate": date_key, "size": 100, "sort": "start:asc"},
+        )
+        episode_data = episode_response.json()
+        rows = episode_data.get("episodes", []) if isinstance(episode_data, dict) else []
+        selected = None
+        for row in rows if isinstance(rows, list) else []:
+            episode = row.get("episode") if isinstance(row, dict) else None
+            if not isinstance(episode, dict):
+                continue
+            start_utc = (episode.get("start") or {}).get("utc")
+            end_utc = (episode.get("end") or {}).get("utc")
+            if not episode.get("episodeId") or not start_utc or not end_utc:
+                continue
+            start_dt = datetime.fromisoformat(str(start_utc).replace("Z", "+00:00"))
+            end_dt = datetime.fromisoformat(str(end_utc).replace("Z", "+00:00"))
+            if start_dt <= played_at.astimezone(timezone.utc) < end_dt:
+                selected = str(episode["episodeId"])
+                break
+        if not selected:
+            return {"success": False, "status_code": episode_response.status_code, "message": "NPR Cadence returned no on-air episode covering the track start time."}
+
+        song: dict[str, Any] = {
+            "title": title,
+            "artist": [artist],
+            "start": local_start.isoformat(timespec="seconds"),
+            "duration": round(duration_seconds * 1000),
+        }
+        album = str(metadata.get("album") or "").strip()
+        label = str(metadata.get("label") or "").strip()
+        artwork = str(metadata.get("artwork_url") or metadata.get("art") or "").strip()
+        if album:
+            song["album"] = album
+        if label:
+            song["label"] = label
+        if artwork:
+            song["artworkUrl"] = artwork
+        sent = await request("PUT", f"/api/cadence/episode/{quote(selected, safe='')}/add-now", token=token, body=song)
+        return {"success": True, "status_code": sent.status_code, "message": f"NPR Cadence accepted '{title}' into episode {selected}."}
+    except _CadenceRequestError as exc:
+        return {"success": False, "status_code": exc.status_code, "message": f"NPR Cadence returned HTTP {exc.status_code} for {exc.path}."}
+    except (httpx.HTTPError, ValueError, TypeError) as exc:
+        return {"success": False, "status_code": None, "message": f"NPR Cadence request failed: {str(exc)[:250]}"}
+
+
+class _CadenceRequestError(Exception):
+    def __init__(self, status_code: int, path: str):
+        self.status_code = status_code
+        self.path = path
+        super().__init__(f"Cadence HTTP {status_code}")
+
+
 async def deliver_output(destination: dict[str, Any], metadata: dict[str, Any]) -> dict[str, Any]:
     transport = str(destination.get("transport") or "http").lower()
+    if transport == "nprcadence":
+        async with httpx.AsyncClient(timeout=httpx.Timeout(15.0, connect=5.0), follow_redirects=False) as client:
+            return await deliver_npr_cadence(destination, metadata, client)
     body_template = destination.get("payload_template") or DEFAULT_TEMPLATE
     content_type = destination.get("content_type") or "application/json"
     body = render_template(
