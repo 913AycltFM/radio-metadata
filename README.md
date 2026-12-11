@@ -133,7 +133,7 @@ Radio Metadata currently includes **51 input connector choices**, listed alphabe
 36. **RCS NexGen** — configurable XML over a dedicated TCP listener, plus Generic File XML fallback; HTTP Export and Standard TCP modes remain future work. See [RCS NexGen setup](docs/RCS_NEXGEN.md).
 37. **RCS Zetta Lite** — XML over a dedicated TCP listener.
 38. **Rivendell** — native Program Associated Data (PAD) JSON feed over TCP, with automatic reconnection.
-39. **RSS / Atom** — feed polling.
+39. **RSS / Atom** — RSS 2.0, RSS 1.0/RDF, and Atom feed polling; newest dated entry selection, author fallback, and enclosure/media artwork extraction. See [RSS / Atom setup](docs/RSS_ATOM.md).
 40. **SAM Broadcaster PRO** — XML file from SAM's HTML Output / Now Playing.
 41. **Scott Studio SS32** — Type-E XML now-playing over a dedicated TCP listener.
 42. **Smarts Broadcast Systems Skylla** — XML now-playing push over TCP; field paths require a real sample. See [Skylla integration](docs/SKYLLA.md).
