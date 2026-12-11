@@ -13,9 +13,19 @@ def _duration_seconds(value: Any) -> int | None:
     try:
         if re.fullmatch(r"\d{1,2}:\d{2}(?::\d{2})?", raw):
             parts = [int(part) for part in raw.split(":")]
-            total = parts[0] * 60 + parts[1] if len(parts) == 2 else parts[0] * 3600 + parts[1] * 60 + parts[2]
+            if len(parts) == 2:
+                if parts[1] >= 60:
+                    return None
+                total = parts[0] * 60 + parts[1]
+            else:
+                if parts[1] >= 60 or parts[2] >= 60:
+                    return None
+                total = parts[0] * 3600 + parts[1] * 60 + parts[2]
         else:
-            total = int(float(raw))
+            numeric = float(raw)
+            if not numeric.is_integer():
+                return None
+            total = int(numeric)
         return total if 0 <= total <= 86400 else None
     except (TypeError, ValueError):
         return None
@@ -36,7 +46,10 @@ def parse_westwoodone_datagram(
         raise ValueError("WestwoodOne UDP datagram is empty or exceeds 8 KiB.")
     mode = "dps" if format_mode == "auto" and text[:4].upper() == "DPS=" else ("delimited" if format_mode == "auto" else format_mode)
     if mode == "dps":
-        match = re.search(dps_pattern, text, flags=re.IGNORECASE | re.DOTALL)
+        try:
+            match = re.search(dps_pattern, text, flags=re.IGNORECASE | re.DOTALL)
+        except re.error as exc:
+            raise ValueError("WestwoodOne DPS pattern is invalid. Correct the configured regular expression.") from exc
         if not match:
             raise ValueError("WestwoodOne DPS datagram did not match the configured named-group pattern. Check the DPS template and regex.")
         values = match.groupdict()
