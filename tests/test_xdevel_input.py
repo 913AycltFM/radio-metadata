@@ -71,15 +71,15 @@ class XdevelInputTests(unittest.IsolatedAsyncioTestCase):
 
     def test_rejects_oversized_bytes_before_attempting_utf8_decode(self):
         with self.assertRaisesRegex(ValueError, "exceeds 64 KiB"):
-            main.parse_xdevel_line(b"\\xff" * 65537)
+            main.parse_xdevel_line(b"\xff" * 65537)
 
     def test_rejects_embedded_control_characters(self):
-        for value in ("Artist\\x00 - Song", "Artist - So\\x01ng", "Artist - Song\\x7f"):
+        for value in ("Artist\x00 - Song", "Artist - So\x01ng", "Artist - Song\x7f"):
             with self.subTest(value=value), self.assertRaisesRegex(ValueError, "control character"):
                 main.parse_xdevel_line(value)
 
     def test_rejects_blank_or_control_character_separator(self):
-        for separator in ("   ", "\\t", " -\\x00 "):
+        for separator in ("   ", "\t", " -\x00 "):
             with self.subTest(separator=separator), self.assertRaises(ValueError):
                 main.InputCreate(
                     name="Xdevel", input_type="xdevel", station_id="main_fm",
