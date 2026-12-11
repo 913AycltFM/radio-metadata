@@ -12,12 +12,12 @@ function authMessage(detail){
    if(!item||typeof item!=="object")return String(item);
    const field=Array.isArray(item.loc)?item.loc.filter(x=>x!=="body").join(" → "):"";
    const label=field==="username"?"Username":field==="password"?"Password":field||"Sign-in details";
-   let message=String(item.msg||item.message||"Check this value.").replace(/^Value error,\\s*/i,"");
+   let message=String(item.msg||item.message||"Check this value.").replace(/^Value error,\s*/i,"");
    if(message.toLowerCase()==="field required")message="This field is required.";
-   if(message.toLowerCase().includes("at least"))message=message.replace(/at least (\\d+)/i,"must contain at least $1");
+   if(message.toLowerCase().includes("at least"))message=message.replace(/at least (\d+)/i,"must contain at least $1");
    return label+": "+message;
   });
-  return messages.length?"Please correct the following:\\n• "+messages.join("\\n• "):"Check your sign-in details and try again.";
+  return messages.length?"Please correct the following:\n• "+messages.join("\n• "):"Check your sign-in details and try again.";
  }
  if(detail&&typeof detail==="object"){
   if(detail.detail!=null)return authMessage(detail.detail);
