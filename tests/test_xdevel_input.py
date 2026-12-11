@@ -42,6 +42,20 @@ class XdevelInputTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("xdevel-bad-json", warning_text)
         self.assertIn("xdevel-non-object", warning_text)
 
+    def test_listener_config_filter_skips_invalid_ports_without_blocking_valid_peer(self):
+        valid = self.source()
+        invalid_json_number = self.source()
+        invalid_json_number["id"] = "xdevel-bad-port"
+        invalid_json_number["input_config"] = json.dumps({"xdevel_protocol": "tcp", "xdevel_port": "not-a-port"})
+        out_of_range = self.source()
+        out_of_range["id"] = "xdevel-out-of-range"
+        out_of_range["input_config"] = json.dumps({"xdevel_protocol": "udp", "xdevel_port": 70000})
+        with patch("app.main.list_inputs", return_value=[invalid_json_number, out_of_range, valid]), \
+             patch("app.main.logger.warning") as warning:
+            self.assertEqual([item["id"] for item in main._configured_xdevel_inputs("tcp")], ["xdevel-main"])
+            self.assertEqual(main._configured_xdevel_inputs("udp"), [])
+        self.assertGreaterEqual(warning.call_count, 2)
+
     def test_listener_config_filter_skips_unknown_protocol(self):
         invalid = self.source()
         invalid["input_config"] = json.dumps({"xdevel_protocol": "sctp"})
