@@ -72,6 +72,13 @@ class SpinitronInputTests(unittest.TestCase):
         self.assertFalse(result["online"])
         self.assertIn("missing its song title or artist", result["error"])
 
+    def test_rejects_oversized_response_while_streaming(self):
+        result = self.run_reader(
+            lambda request: httpx.Response(200, content=b" " * 524289)
+        )
+        self.assertFalse(result["online"])
+        self.assertIn("exceeds 512 KiB", result["error"])
+
     def test_rejects_unexpected_response_shape(self):
         result = self.run_reader(lambda request: httpx.Response(200, json={"spins": []}))
         self.assertFalse(result["online"])
