@@ -3805,24 +3805,49 @@ async def xdevel_listener_loop() -> None:
         await asyncio.sleep(5)
 
 
+class XdevelUDPReceiver(asyncio.DatagramProtocol):
+    """Queue UDP packets in arrival order and bound work under burst traffic."""
+
+    def __init__(self, source: dict[str, Any], queue_limit: int = 128):
+        self.source = source
+        self.queue: asyncio.Queue[tuple[bytes, tuple[str, int]]] = asyncio.Queue(maxsize=queue_limit)
+        self.worker: asyncio.Task | None = None
+
+    def connection_made(self, transport: asyncio.BaseTransport) -> None:
+        self.worker = asyncio.create_task(self._process_queue())
+
+    def datagram_received(self, data: bytes, addr: tuple[str, int]) -> None:
+        if len(data) > 65507:
+            logger.warning("Xdevel input %s dropped oversized UDP datagram from %s", self.source.get("id"), addr[0])
+            return
+        try:
+            self.queue.put_nowait((bytes(data), addr))
+        except asyncio.QueueFull:
+            logger.warning("Xdevel input %s dropped UDP datagram from %s because its processing queue is full", self.source.get("id"), addr[0])
+
+    async def _process_queue(self) -> None:
+        while True:
+            data, addr = await self.queue.get()
+            try:
+                await process_xdevel_record(self.source, data)
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                logger.warning("Xdevel input %s rejected/failed UDP datagram from %s: %s", self.source.get("id"), addr[0], exc)
+            finally:
+                self.queue.task_done()
+
+    def error_received(self, exc: Exception) -> None:
+        logger.warning("Xdevel UDP input %s socket error: %s", self.source.get("id"), exc)
+
+    def connection_lost(self, exc: Exception | None) -> None:
+        if self.worker and not self.worker.done():
+            self.worker.cancel()
+
+
 async def xdevel_udp_listener_loop() -> None:
     """Maintain UDP listeners for Xdevel/Xuploader configurations selecting UDP."""
     loop = asyncio.get_running_loop()
-    class Receiver(asyncio.DatagramProtocol):
-        def __init__(self, source: dict[str, Any]):
-            self.source = source
-        def datagram_received(self, data: bytes, addr: tuple[str, int]) -> None:
-            if len(data) > 65536:
-                logger.warning("Xdevel input %s dropped oversized UDP datagram from %s", self.source.get("id"), addr[0])
-                return
-            asyncio.create_task(self.process(data, addr))
-        async def process(self, data: bytes, addr: tuple[str, int]) -> None:
-            try:
-                await process_xdevel_record(self.source, data)
-            except (UnicodeDecodeError, ValueError, TypeError) as exc:
-                logger.warning("Xdevel input %s rejected UDP datagram from %s: %s", self.source.get("id"), addr[0], exc)
-        def error_received(self, exc: Exception) -> None:
-            logger.warning("Xdevel UDP input %s socket error: %s", self.source.get("id"), exc)
     while True:
         try:
             configured = [item for item in list_inputs() if item.get("input_type") == "xdevel" and item.get("enabled")
@@ -3847,7 +3872,7 @@ async def xdevel_udp_listener_loop() -> None:
                     continue
                 try:
                     transport, _ = await loop.create_datagram_endpoint(
-                        lambda current=source: Receiver(current),
+                        lambda current=source: XdevelUDPReceiver(current),
                         local_addr=(os.getenv("RADIO_METADATA_BIND_HOST", "0.0.0.0"), port))
                     xdevel_udp_transports[input_id] = transport
                     xdevel_udp_configs[input_id] = json.dumps({"input_config": source.get("input_config"), "station_id": source.get("station_id")}, sort_keys=True)
