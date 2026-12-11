@@ -77,6 +77,33 @@ class ScottStudioInputTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(received["title"], "Current Track")
         self.assertEqual(received["artist"], "Artist")
 
+    async def test_rejects_feed_when_all_ss32_events_are_invalid(self):
+        source = self.source()
+        xml = """<NowPlaying><Events>
+        <SS32Event pos="0" valid="false"><Title>Stale Track</Title><Artist>Old Artist</Artist></SS32Event>
+        <SS32Event pos="1" valid="false"><Title>Queued Track</Title><Artist>Next Artist</Artist></SS32Event>
+        </Events></NowPlaying>"""
+        with patch("app.main.record_now_playing") as record, patch(
+            "app.main.dispatch_metadata", new_callable=AsyncMock
+        ) as dispatch:
+            with self.assertRaisesRegex(ValueError, "no valid SS32Event"):
+                await main.process_scottstudio_xml(source, xml)
+        record.assert_not_called()
+        dispatch.assert_not_awaited()
+
+    async def test_valid_flag_whitespace_is_accepted(self):
+        source = self.source()
+        xml = """<NowPlaying><Events>
+        <SS32Event pos="0" valid=" false "><Title>Invalid</Title></SS32Event>
+        <SS32Event pos="1" valid=" true "><Title>Current Track</Title><Artist>Artist</Artist></SS32Event>
+        </Events></NowPlaying>"""
+        with patch("app.main.record_now_playing", return_value=True), patch(
+            "app.main.dispatch_metadata", new_callable=AsyncMock
+        ):
+            await main.process_scottstudio_xml(source, xml)
+        received = next(item for item in main.latest_stations if item["id"] == source["id"])
+        self.assertEqual(received["title"], "Current Track")
+
     async def test_rejects_wrong_root_missing_events_and_empty_current_title(self):
         source = self.source()
         with self.assertRaisesRegex(ValueError, "NowPlaying"):
