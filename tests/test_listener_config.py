@@ -90,8 +90,7 @@ class ListenerConfigurationTests(unittest.TestCase):
             "input_config": json.dumps({"wideorbit_mode": "tcp", "wideorbit_nowplaying_port": 12352,
                                         "wideorbit_upcoming_port": None}),
         }
-        with patch("app.main.list_inputs", return_value=[file_mode, bad_json, bad_port, valid]), \\
-             patch("app.main.logger.warning") as warning:
+        with patch("app.main.list_inputs", return_value=[file_mode, bad_json, bad_port, valid]) as _inputs, patch("app.main.logger.warning") as warning:
             result = main._configured_wideorbit_inputs()
         self.assertEqual([(item["id"], now, upcoming) for item, now, upcoming in result],
                          [("wideorbit-valid", 12352, None)])
@@ -107,8 +106,7 @@ class ListenerConfigurationTests(unittest.TestCase):
             "id": "wideorbit-range", "input_type": "wideorbit", "enabled": True,
             "input_config": json.dumps({"wideorbit_mode": "tcp", "wideorbit_nowplaying_port": 99999}),
         }
-        with patch("app.main.list_inputs", return_value=[duplicate, out_of_range]), \\
-             patch("app.main.logger.warning") as warning:
+        with patch("app.main.list_inputs", return_value=[duplicate, out_of_range]) as _inputs, patch("app.main.logger.warning") as warning:
             self.assertEqual(main._configured_wideorbit_inputs(), [])
         self.assertEqual(warning.call_count, 2)
 
