@@ -2500,12 +2500,27 @@ async def read_spinitron_input(client: httpx.AsyncClient, source: dict[str, Any]
         parsed = urlsplit(base_url)
         if parsed.scheme != "https" or parsed.hostname != "spinitron.com" or parsed.path not in {"", "/api"} or parsed.query or parsed.fragment:
             raise ValueError("Spinitron API URL must be https://spinitron.com/api.")
-        response = await client.get(f"{base_url}/spins", params={"count": 1},
-            headers={"Authorization": f"Bearer {api_key}", "Accept": "application/json"})
-        response.raise_for_status()
-        if len(response.content) > 524288:
-            raise ValueError("Spinitron response exceeds 512 KiB.")
-        data = response.json()
+        async with client.stream(
+            "GET",
+            f"{base_url}/spins",
+            params={"count": 1},
+            headers={"Authorization": f"Bearer {api_key}", "Accept": "application/json"},
+        ) as response:
+            response.raise_for_status()
+            chunks: list[bytes] = []
+            total_bytes = 0
+            async for chunk in response.aiter_bytes():
+                total_bytes += len(chunk)
+                if total_bytes > 524288:
+                    raise ValueError("Spinitron response exceeds 512 KiB.")
+                chunks.append(chunk)
+            bounded_response = httpx.Response(
+                response.status_code,
+                headers=response.headers,
+                content=b"".join(chunks),
+                request=response.request,
+            )
+        data = bounded_response.json()
         if not isinstance(data, dict) or not isinstance(data.get("items"), list):
             raise ValueError("Spinitron response did not contain the expected spins items list.")
         if not data["items"]:
