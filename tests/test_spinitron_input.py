@@ -8,6 +8,18 @@ from app.main import InputCreate, read_spinitron_input
 
 
 class SpinitronInputTests(unittest.TestCase):
+    def test_invalid_json_configuration_returns_offline_error(self):
+        source = dict(self.source, input_config="{invalid")
+        result = self.run_reader(lambda request: httpx.Response(200, json={"items": []}), source)
+        self.assertFalse(result["online"])
+        self.assertIn("invalid JSON", result["error"])
+
+    def test_non_object_configuration_returns_clear_error(self):
+        source = dict(self.source, input_config="[]")
+        result = self.run_reader(lambda request: httpx.Response(200, json={"items": []}), source)
+        self.assertFalse(result["online"])
+        self.assertIn("JSON object", result["error"])
+
     def setUp(self):
         self.source = {
             "id": "spinitron-main",
