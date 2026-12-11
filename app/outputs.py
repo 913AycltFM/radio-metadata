@@ -78,6 +78,30 @@ async def check_streaming_server(destination: dict[str, Any]) -> dict[str, Any]:
         }
 
 
+async def check_npr_cadence(destination: dict[str, Any], client: httpx.AsyncClient) -> dict[str, Any]:
+    """Verify Cadence credentials without inserting or changing playlist entries."""
+    base_url = str(destination.get("cadence_base_url") or "https://cadence.nprstations.org").rstrip("/")
+    client_id = str(destination.get("cadence_client_id") or "").strip()
+    client_secret = str(destination.get("cadence_client_secret") or "")
+    channel_id = str(destination.get("cadence_channel_id") or "").strip()
+    if not all((client_id, client_secret, channel_id)):
+        return {"success": False, "reachable": False, "status_code": None, "message": "NPR Cadence Channel ID and API credentials are required."}
+    try:
+        response = await client.post(
+            base_url + "/api/cadence/auth/token",
+            json={"clientId": client_id, "clientSecret": client_secret},
+            headers={"Accept": "application/json"},
+        )
+        if not response.is_success:
+            return {"success": False, "reachable": True, "status_code": response.status_code, "message": f"NPR Cadence authentication returned HTTP {response.status_code}."}
+        data = response.json()
+        if not isinstance(data, dict) or not data.get("access_token"):
+            return {"success": False, "reachable": True, "status_code": response.status_code, "message": "NPR Cadence responded but did not provide an access token."}
+        return {"success": True, "reachable": True, "status_code": response.status_code, "message": "NPR Cadence authentication succeeded. No playlist entry was created."}
+    except (httpx.HTTPError, ValueError) as exc:
+        return {"success": False, "reachable": False, "status_code": None, "message": f"NPR Cadence connection check failed: {str(exc)[:200]}"}
+
+
 async def deliver_npr_cadence(
     destination: dict[str, Any],
     metadata: dict[str, Any],
