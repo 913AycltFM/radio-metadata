@@ -935,7 +935,7 @@ class DataRulePreview(BaseModel):
 
 class OutputCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    output_type: str = Field(default="custom_http", min_length=2, max_length=80, pattern=r"^[a-z][a-z0-9_]*$")
+    output_type: str = Field(default="custom_http", min_length=2, max_length=80, pattern=r"^[a-z0-9][a-z0-9_]*$")
     transport: Literal["http", "tcp", "udp", "icecast", "shoutcast", "file", "nprcadence"] = "http"
     method: Literal["GET", "POST"] = "POST"
     url: str = Field(default="", max_length=2048)
