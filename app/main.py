@@ -151,7 +151,7 @@ class LetsEncryptRequest(BaseModel):
 
 class InputCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "acrcloud", "icecast", "radiodj", "radioboss", "mairlist", "megaseg", "myriadocp", "nextkast", "nprcomposer", "nprmetapub", "omniplayer", "openweather", "otsav", "playitlive", "playoutone", "playoutone_standard", "proppfrexx", "rcszetta", "rivendell", "sambroadcaster", "scottstudio"] = "azuracast"
+    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "acrcloud", "icecast", "radiodj", "radioboss", "mairlist", "megaseg", "myriadocp", "nextkast", "nprcomposer", "nprmetapub", "omniplayer", "openweather", "otsav", "playitlive", "playoutone", "playoutone_standard", "proppfrexx", "rcszetta", "rivendell", "sambroadcaster", "scottstudio", "simian"] = "azuracast"
     base_url: HttpUrl | None = None
     request_method: Literal["GET", "POST"] = "GET"
     response_format: Literal["json", "xml"] = "json"
@@ -164,6 +164,7 @@ class InputCreate(BaseModel):
     tcp_port: int | None = Field(default=None, ge=1, le=65535)
     file_path: str = Field(default="", max_length=2048)
     sambroadcaster_path: str = Field(default="", max_length=2048)
+    simian_path: str = Field(default="", max_length=2048)
     scottstudio_port: int = Field(default=5005, ge=1024, le=65535)
     file_format: Literal["json", "xml"] = "json"
     field_mapping: dict[str, str] = Field(default_factory=lambda: {"artist":"artist","title":"title","album":"album","art":"artwork_url"})
@@ -296,6 +297,11 @@ class InputCreate(BaseModel):
         elif self.input_type == "scottstudio":
             if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", self.station_id.strip()):
                 raise ValueError("Scott Studio SS32 requires a destination station ID.")
+        elif self.input_type == "simian":
+            if not self.simian_path.strip() or not Path(self.simian_path).is_absolute():
+                raise ValueError("Simian Pro 2.3 requires an absolute path to its Dynamic HTML XML output file.")
+            if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", self.station_id.strip()):
+                raise ValueError("Simian Pro 2.3 requires a destination station ID.")
         elif self.input_type == "playoutone_standard":
             if not self.playoutone_standard_path.strip() or not Path(self.playoutone_standard_path).is_absolute():
                 raise ValueError("PlayoutONE Standard requires an absolute path to the Monitor Text File output.")
@@ -788,11 +794,11 @@ def input_payload(
         "id": safe_id,
         "name": item.name.strip(),
         "input_type": item.input_type,
-        "base_url": (f"tcp://0.0.0.0:{item.scottstudio_port}" if item.input_type == "scottstudio" else f"tcp://{item.tcp_host.strip()}:{item.tcp_port}" if item.input_type == "tcp" else item.sambroadcaster_path.strip() if item.input_type == "sambroadcaster" else item.file_path.strip() if item.input_type in {"file", "stationplaylist", "radiodj", "myriadocp", "omniplayer"} else item.playitlive_path.strip() if item.input_type == "playitlive" else item.playoutone_standard_path.strip() if item.input_type == "playoutone_standard" else item.proppfrexx_path.strip() if item.input_type == "proppfrexx" else f"tcp://0.0.0.0:{item.playoutone_port}" if item.input_type == "playoutone" else f"tcp://{item.rivendell_host.strip()}:{item.rivendell_port}" if item.input_type == "rivendell" else f"tcp://0.0.0.0:{item.rcszetta_port}" if item.input_type == "rcszetta" else item.otsav_path.strip() if item.input_type == "otsav" else str(item.audio_url).rstrip("/") if item.input_type == "acrcloud" and item.audio_url else str(item.base_url).rstrip("/") if item.base_url else "https://contentdepot.prss.org" if item.input_type == "nprmetapub" else "https://api.openweathermap.org/data/2.5/weather" if item.input_type == "openweather" else ""),
+        "base_url": (f"tcp://0.0.0.0:{item.scottstudio_port}" if item.input_type == "scottstudio" else f"tcp://{item.tcp_host.strip()}:{item.tcp_port}" if item.input_type == "tcp" else item.sambroadcaster_path.strip() if item.input_type == "sambroadcaster" else item.file_path.strip() if item.input_type in {"file", "stationplaylist", "radiodj", "myriadocp", "omniplayer"} else item.playitlive_path.strip() if item.input_type == "playitlive" else item.playoutone_standard_path.strip() if item.input_type == "playoutone_standard" else item.proppfrexx_path.strip() if item.input_type == "proppfrexx" else f"tcp://0.0.0.0:{item.playoutone_port}" if item.input_type == "playoutone" else f"tcp://{item.rivendell_host.strip()}:{item.rivendell_port}" if item.input_type == "rivendell" else f"tcp://0.0.0.0:{item.rcszetta_port}" if item.input_type == "rcszetta" else item.simian_path.strip() if item.input_type == "simian" else item.otsav_path.strip() if item.input_type == "otsav" else str(item.audio_url).rstrip("/") if item.input_type == "acrcloud" and item.audio_url else str(item.base_url).rstrip("/") if item.base_url else "https://contentdepot.prss.org" if item.input_type == "nprmetapub" else "https://api.openweathermap.org/data/2.5/weather" if item.input_type == "openweather" else ""),
         "station_shortcode": item.station_shortcode.strip(),
         "station_id": item.station_id.strip(),
         "webhook_secret_hash": webhook_secret_hash,
-        "input_config": json.dumps({"request_method":item.request_method,"response_format":item.response_format,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"icecast_mountpoint":item.icecast_mountpoint.strip(),"radiodj_separator":item.radiodj_separator,"playitlive_path":item.playitlive_path.strip(),"playitlive_separator":item.playitlive_separator,"playoutone_standard_path":item.playoutone_standard_path.strip(),"playoutone_standard_separator":item.playoutone_standard_separator,"proppfrexx_path":item.proppfrexx_path.strip(),"proppfrexx_separator":item.proppfrexx_separator,"file_path":item.file_path,"sambroadcaster_path":item.sambroadcaster_path.strip(),"file_format":("xml" if item.input_type in {"stationplaylist", "myriadocp", "omniplayer"} else item.file_format),"field_mapping":item.field_mapping,"acrcloud_host":item.acrcloud_host.strip(),"acrcloud_access_key":item.acrcloud_access_key.strip(),"acrcloud_access_secret":item.acrcloud_access_secret,"acrcloud_sample_seconds":item.acrcloud_sample_seconds,"metapub_service_id":item.metapub_service_id.strip(),"metapub_api_key":item.metapub_api_key.strip(),"metapub_timezone":item.metapub_timezone.strip(),"weather_api_key":item.weather_api_key.strip(),"weather_location":item.weather_location.strip(),"weather_latitude":item.weather_latitude,"weather_longitude":item.weather_longitude,"weather_units":item.weather_units,"weather_language":item.weather_language.strip(),"otsav_path":item.otsav_path.strip(),"otsav_format":item.otsav_format,"otsav_csv_has_header":item.otsav_csv_has_header,"otsav_csv_delimiter":item.otsav_csv_delimiter,"otsav_csv_mapping":item.otsav_csv_mapping,"otsav_text_pattern":item.otsav_text_pattern.strip(),"otsav_timezone":item.otsav_timezone.strip(),"playoutone_port":item.playoutone_port,"playoutone_mapping":item.playoutone_mapping,"rcszetta_port":item.rcszetta_port,"rivendell_host":item.rivendell_host.strip(),"rivendell_port":item.rivendell_port,"rivendell_extended":item.rivendell_extended,"scottstudio_port":item.scottstudio_port}),
+        "input_config": json.dumps({"request_method":item.request_method,"response_format":item.response_format,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"icecast_mountpoint":item.icecast_mountpoint.strip(),"radiodj_separator":item.radiodj_separator,"playitlive_path":item.playitlive_path.strip(),"playitlive_separator":item.playitlive_separator,"playoutone_standard_path":item.playoutone_standard_path.strip(),"playoutone_standard_separator":item.playoutone_standard_separator,"proppfrexx_path":item.proppfrexx_path.strip(),"proppfrexx_separator":item.proppfrexx_separator,"file_path":item.file_path,"sambroadcaster_path":item.sambroadcaster_path.strip(),"simian_path":item.simian_path.strip(),"file_format":("xml" if item.input_type in {"stationplaylist", "myriadocp", "omniplayer"} else item.file_format),"field_mapping":item.field_mapping,"acrcloud_host":item.acrcloud_host.strip(),"acrcloud_access_key":item.acrcloud_access_key.strip(),"acrcloud_access_secret":item.acrcloud_access_secret,"acrcloud_sample_seconds":item.acrcloud_sample_seconds,"metapub_service_id":item.metapub_service_id.strip(),"metapub_api_key":item.metapub_api_key.strip(),"metapub_timezone":item.metapub_timezone.strip(),"weather_api_key":item.weather_api_key.strip(),"weather_location":item.weather_location.strip(),"weather_latitude":item.weather_latitude,"weather_longitude":item.weather_longitude,"weather_units":item.weather_units,"weather_language":item.weather_language.strip(),"otsav_path":item.otsav_path.strip(),"otsav_format":item.otsav_format,"otsav_csv_has_header":item.otsav_csv_has_header,"otsav_csv_delimiter":item.otsav_csv_delimiter,"otsav_csv_mapping":item.otsav_csv_mapping,"otsav_text_pattern":item.otsav_text_pattern.strip(),"otsav_timezone":item.otsav_timezone.strip(),"playoutone_port":item.playoutone_port,"playoutone_mapping":item.playoutone_mapping,"rcszetta_port":item.rcszetta_port,"rivendell_host":item.rivendell_host.strip(),"rivendell_port":item.rivendell_port,"rivendell_extended":item.rivendell_extended,"scottstudio_port":item.scottstudio_port}),
         "enabled": item.enabled,
         "poll_interval_seconds": item.poll_interval_seconds,
     }
@@ -1100,6 +1106,51 @@ def _sam_timestamp(value: Any, fallback: str) -> str:
             except ValueError:
                 continue
     return fallback
+
+
+
+async def read_simian_input(source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
+    """Read BSI Simian Pro 2.3's documented Dynamic HTML XML export."""
+    config = json.loads(source.get("input_config") or "{}")
+    path = str(config.get("simian_path") or source.get("base_url") or "").strip()
+    station_id = str(source.get("station_id") or source["id"])
+    result: dict[str, Any] = {
+        "id": source["id"], "name": source["name"], "shortcode": station_id,
+        "station_id": station_id, "input_type": "simian", "online": False,
+    }
+    try:
+        if not path or not Path(path).is_absolute():
+            raise ValueError("An absolute Simian Dynamic HTML XML output path is required.")
+        content = await asyncio.to_thread(Path(path).read_bytes)
+        if len(content) > 262144:
+            raise ValueError("Simian Dynamic HTML XML file exceeds 256 KiB.")
+        root = ET.fromstring(content.decode("utf-8-sig"))
+        if root.tag.rsplit("}", 1)[-1].casefold() != "metanow":
+            raise ValueError('Expected Simian XML root element "MetaNow".')
+        values = {
+            key: _read_xml_path(root, key)
+            for key in ("Type", "StartTimestamp", "Duration", "Title", "Artist", "Album", "Filename")
+        }
+        title = str(values.get("Title") or "").strip()
+        if not title:
+            raise ValueError("Simian XML Title is empty; check the Dynamic HTML template.")
+        received_at = datetime.now(timezone.utc).isoformat()
+        metadata = {
+            **result, "online": True,
+            "title": title, "artist": str(values.get("Artist") or "").strip(),
+            "album": str(values.get("Album") or "").strip(),
+            "duration": _playoutone_duration(values.get("Duration")),
+            "asset_type": str(values.get("Type") or "").strip() or "Music",
+            "filename": str(values.get("Filename") or "").strip(),
+            "played_at_text": str(values.get("StartTimestamp") or "").strip(),
+            "received_at": received_at,
+        }
+        if record_history:
+            metadata["metadata_changed"] = record_now_playing(metadata, received_at)
+        result.update(metadata)
+    except (OSError, UnicodeDecodeError, ValueError, TypeError, ET.ParseError, json.JSONDecodeError) as exc:
+        result["error"] = str(exc)
+    return result
 
 
 async def read_sambroadcaster_input(source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
@@ -1841,6 +1892,8 @@ async def read_otsav_input(source: dict[str, Any], *, record_history: bool = Tru
 
 
 async def read_station(client: httpx.AsyncClient, source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
+    if source.get("input_type") == "simian":
+        return await read_simian_input(source, record_history=record_history)
     if source.get("input_type") == "otsav":
         return await read_otsav_input(source, record_history=record_history)
     if source.get("input_type") == "playitlive":
@@ -1920,7 +1973,7 @@ async def poll_sources(due_only: bool = False) -> list[dict[str, Any]]:
     global latest_stations, last_polled
     async with poll_lock:
         all_enabled_inputs = [item for item in list_inputs() if item["enabled"]]
-        sources = [item for item in all_enabled_inputs if item["input_type"] in {"azuracast", "http", "rss", "tcp", "file", "stationplaylist", "myriadocp", "omniplayer", "sambroadcaster", "icecast", "radiodj", "nprcomposer", "nprmetapub", "openweather", "otsav", "playitlive", "playoutone_standard", "proppfrexx"}]
+        sources = [item for item in all_enabled_inputs if item["input_type"] in {"azuracast", "http", "rss", "tcp", "file", "stationplaylist", "myriadocp", "omniplayer", "sambroadcaster", "icecast", "radiodj", "nprcomposer", "nprmetapub", "openweather", "otsav", "playitlive", "playoutone_standard", "proppfrexx", "simian"}]
         active_ids = {item["id"] for item in all_enabled_inputs}
         latest_by_id = {item["id"]: item for item in latest_stations if item["id"] in active_ids}
         now = asyncio.get_running_loop().time()
