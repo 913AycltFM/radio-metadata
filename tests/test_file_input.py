@@ -119,5 +119,54 @@ class FileInputTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(result.get("error"))
 
 
+    async def test_aeron_studio_xml_connector_reads_mapped_export(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "MetaRadio.xml"
+            path.write_text("""<?xml version="1.0" encoding="UTF-8"?>
+<MetaRadio>
+  <CurrentItem>
+    <Artist>Aeron Artist</Artist>
+    <Title>Aeron Track</Title>
+    <Album>Aeron Album</Album>
+    <Duration>214</Duration>
+  </CurrentItem>
+</MetaRadio>""")
+            result = await read_file_input({
+                "id": "aeron-source", "name": "Aeron Studio", "input_type": "aeron",
+                "input_config": json.dumps({
+                    "file_path": str(path), "file_format": "xml",
+                    "field_mapping": {
+                        "artist": "CurrentItem/Artist",
+                        "title": "CurrentItem/Title",
+                        "album": "CurrentItem/Album",
+                        "duration": "CurrentItem/Duration",
+                    },
+                }),
+            }, record_history=False)
+        self.assertTrue(result["online"])
+        self.assertEqual(result["input_type"], "aeron")
+        self.assertEqual(result["artist"], "Aeron Artist")
+        self.assertEqual(result["title"], "Aeron Track")
+        self.assertEqual(result["album"], "Aeron Album")
+        self.assertEqual(result["duration"], 214)
+
+    def test_aeron_studio_input_is_saved_as_xml_file_connector(self):
+        item = InputCreate(
+            name="Aeron Studio",
+            input_type="aeron",
+            file_path="/mnt/aeron/Export/Target/MetaRadio.xml",
+            field_mapping={
+                "artist": "CurrentItem/Artist",
+                "title": "CurrentItem/Title",
+                "album": "CurrentItem/Album",
+            },
+        )
+        payload = input_payload(item)
+        config = json.loads(payload["input_config"])
+        self.assertEqual(payload["base_url"], "/mnt/aeron/Export/Target/MetaRadio.xml")
+        self.assertEqual(config["file_format"], "xml")
+        self.assertEqual(config["field_mapping"]["title"], "CurrentItem/Title")
+
+
 if __name__ == "__main__":
     unittest.main()
