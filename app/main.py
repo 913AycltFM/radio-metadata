@@ -3001,11 +3001,26 @@ async def read_station(client: httpx.AsyncClient, source: dict[str, Any], *, rec
         response = await client.get(endpoint)
         response.raise_for_status()
         data = response.json()
+        if not isinstance(data, dict):
+            raise ValueError("AzuraCast now-playing response must be a JSON object.")
         current = data.get("now_playing") or {}
+        if not isinstance(current, dict):
+            raise ValueError("AzuraCast now_playing data must be a JSON object.")
         song = current.get("song") or {}
+        if not isinstance(song, dict):
+            raise ValueError("AzuraCast current song data must be a JSON object.")
         live = data.get("live") or {}
+        if not isinstance(live, dict):
+            raise ValueError("AzuraCast live data must be a JSON object.")
         listeners = data.get("listeners") or {}
-        upcoming = (data.get("playing_next") or {}).get("song") or {}
+        if not isinstance(listeners, dict):
+            raise ValueError("AzuraCast listeners data must be a JSON object.")
+        playing_next = data.get("playing_next") or {}
+        if not isinstance(playing_next, dict):
+            raise ValueError("AzuraCast playing_next data must be a JSON object.")
+        upcoming = playing_next.get("song") or {}
+        if not isinstance(upcoming, dict):
+            raise ValueError("AzuraCast upcoming song data must be a JSON object.")
         result.update({
             "online": bool(data.get("is_online", True)),
             "title": song.get("title") or "Unknown title",
