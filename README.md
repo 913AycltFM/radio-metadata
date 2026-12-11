@@ -23,6 +23,7 @@ Playout and automation systems can provide metadata to either workflow. FM encod
 
 - FastAPI dashboard and JSON API.
 - 50 input connector choices, with connector-specific setup and parsing documented below; configurations are stored persistently in SQLite.
+- Configurable vendor integration profiles for Arrakis APEX, Dalet Galaxy, Genesys, iAutomate Radio, Live365, and Radio.Cloud using station-configured JSON/XML files, documented HTTP/HTTPS endpoints, or newline-delimited TCP JSON feeds; these are transport adapters and are not represented as verified native vendor protocols. See [vendor integration profiles](docs/VENDOR_PROFILES.md).
 - Configurable BreakawayCD MQTT JSON subscription with broker, exact topic, TLS, QoS, optional credentials, and nested JSON field mapping; the vendor's exact topic/payload schema remains station-configured until verified against a real installation.
 - Dedicated PlayoutONE Pro MetaRadio TCP/XML push listener with configurable port and XML field mapping; see [PlayoutONE Pro integration](docs/PLAYOUTONE_PRO.md).
 - Dedicated Spinitron v2 API polling input for recent spins using station-scoped Bearer authentication; see [Spinitron integration](docs/SPINITRON.md).
