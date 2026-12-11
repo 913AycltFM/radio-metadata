@@ -106,16 +106,16 @@ class ZenonInputTests(unittest.IsolatedAsyncioTestCase):
         boundary = "zenon-boundary"
         xml = "<Playlist><Current><Title>Multipart Track</Title></Current></Playlist>"
         body = (
-            f"--{boundary}\\r\\n"
-            'Content-Disposition: form-data; name="playlist"\\r\\n'
-            "Content-Type: application/xml\\r\\n\\r\\n"
-            f"{xml}\\r\\n"
-            f"--{boundary}--\\r\\n"
+            f"--{boundary}\r\n"
+            'Content-Disposition: form-data; name="playlist"\r\n'
+            "Content-Type: application/xml\r\n\r\n"
+            f"{xml}\r\n"
+            f"--{boundary}--\r\n"
         ).encode()
         request = self.request(body, content_type=f"multipart/form-data; boundary={boundary}", token=self.token)
-        with patch("app.main.get_zenon_input", return_value=self.source()), \\
-             patch("app.main.record_now_playing", return_value=True), \\
-             patch("app.main.dispatch_metadata", new_callable=AsyncMock):
+        with patch("app.main.get_zenon_input", return_value=self.source()), patch(
+            "app.main.record_now_playing", return_value=True
+        ), patch("app.main.dispatch_metadata", new_callable=AsyncMock):
             result = await main.receive_zenon_metadata("zenon-main", request)
         self.assertTrue(result["accepted"])
 
