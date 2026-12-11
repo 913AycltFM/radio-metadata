@@ -73,6 +73,26 @@ class PlayoutONEProInputTests(unittest.IsolatedAsyncioTestCase):
             await server.wait_closed()
         record.assert_not_called()
 
+    async def test_handler_rejects_invalid_mapping_configuration(self):
+        for config in ([], {"playoutone_mapping": []}, {"playoutone_mapping": {"artist": ["artist"], "title": "title"}}):
+            source = self.source()
+            source["input_config"] = json.dumps(config)
+            with self.subTest(config=config), patch("app.main.record_now_playing") as record:
+                server = await asyncio.start_server(
+                    lambda reader, writer: main.handle_playoutone_client(reader, writer, source),
+                    host="127.0.0.1", port=0,
+                )
+                port = server.sockets[0].getsockname()[1]
+                _, writer = await asyncio.open_connection("127.0.0.1", port)
+                writer.write(b"<nowplaying><title>Track</title></nowplaying>")
+                await writer.drain()
+                writer.close()
+                await writer.wait_closed()
+                await asyncio.sleep(0.05)
+                server.close()
+                await server.wait_closed()
+            record.assert_not_called()
+
     async def test_create_saves_listener_and_mapping_configuration(self):
         with patch("app.main.list_inputs", return_value=[]), patch(
             "app.main.save_input", side_effect=lambda payload: payload
