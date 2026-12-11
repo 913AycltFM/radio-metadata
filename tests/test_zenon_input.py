@@ -63,9 +63,9 @@ class ZenonInputTests(unittest.IsolatedAsyncioTestCase):
         <Album>Tropico</Album><Duration>03:25</Duration><Artwork>https://example.test/art.jpg</Artwork>
         <Type>Music</Type><Presenter>DJ Example</Presenter><NextTitle>Next Track</NextTitle>
         </Current><Upcoming><Title>Next Track</Title></Upcoming></Playlist>"""
-        with patch("app.main.get_zenon_input", return_value=self.source()), patch("app.main.record_now_playing", return_value=True), patch("app.main.dispatch_metadata", new_callable=AsyncMock):
-             patch("app.main.record_now_playing", return_value=True) as record, \
-             patch("app.main.dispatch_metadata", new_callable=AsyncMock) as dispatch:
+        with patch("app.main.get_zenon_input", return_value=self.source()), patch(
+            "app.main.record_now_playing", return_value=True
+        ) as record, patch("app.main.dispatch_metadata", new_callable=AsyncMock) as dispatch:
             result = await main.receive_zenon_metadata("zenon-main", self.request(xml, token=self.token))
         self.assertTrue(result["accepted"])
         self.assertEqual(result["station_id"], "main_fm")
