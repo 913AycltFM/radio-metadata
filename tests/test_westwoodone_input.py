@@ -92,6 +92,26 @@ class WestwoodOneParserTests(unittest.TestCase):
                 )
 
 
+class WestwoodOneDatagramConfigurationTests(unittest.IsolatedAsyncioTestCase):
+    async def test_rejects_non_object_configuration(self):
+        for input_config in ("{", "[]"):
+            source = {
+                "id": "westwood-main", "name": "Westwood Main",
+                "station_id": "main_fm", "input_config": input_config,
+            }
+            with self.subTest(input_config=input_config), self.assertRaises(ValueError):
+                await main.process_westwoodone_datagram(source, b"Rodeo,Garth Brooks")
+
+    async def test_rejects_non_object_field_mapping(self):
+        source = {
+            "id": "westwood-main", "name": "Westwood Main",
+            "station_id": "main_fm",
+            "input_config": json.dumps({"westwoodone_mapping": []}),
+        }
+        with self.assertRaisesRegex(ValueError, "field mapping must be a JSON object"):
+            await main.process_westwoodone_datagram(source, b"Rodeo,Garth Brooks")
+
+
 class WestwoodOneInputConfigurationTests(unittest.TestCase):
     def test_create_input_requires_station_and_persists_udp_settings(self):
         with patch("app.main.list_inputs", return_value=[]), patch(
