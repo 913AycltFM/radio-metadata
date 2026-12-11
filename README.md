@@ -20,7 +20,7 @@ Playout and automation systems can provide metadata to either workflow. FM encod
 ## Current capabilities
 
 - FastAPI dashboard and JSON API.
-- 31 implemented input connector types, with connector-specific setup and parsing documented below; configurations are stored persistently in SQLite.
+- 32 implemented input connector types, with connector-specific setup and parsing documented below; configurations are stored persistently in SQLite.
 - Dedicated PlayoutONE Pro MetaRadio TCP/XML push listener with configurable port and XML field mapping; see [PlayoutONE Pro integration](docs/PLAYOUTONE_PRO.md).
 - Dedicated MegaSeg JSON-over-TCP metadata listener for MegaSeg 6.3+ with a configurable port and authenticated payloads; see [MegaSeg integration](docs/MEGASEG.md).
 - Dedicated Myriad OCP Pro TCP/IP XML receiver using the MetaRadioNow OCP template, alongside Myriad Playout Billboard XML file polling; see [Myriad OCP integration](docs/MYRIAD_OCP.md).
@@ -88,7 +88,7 @@ HTTPS requires a public DNS domain name; do not enter a bare IP address. If HTTP
 
 ## Input connectors
 
-Radio Metadata currently includes **31 input connector types**:
+Radio Metadata currently includes **32 input connector types**:
 
 1. **AzuraCast** — API polling.
 2. **Generic HTTP/HTTPS** — configurable JSON/XML requests, authentication, headers, and field mapping.
@@ -98,29 +98,30 @@ Radio Metadata currently includes **31 input connector types**:
 6. **ACRCloud** — music fingerprinting from captured audio.
 7. **Icecast** — status JSON polling.
 8. **StationPlaylist Studio** — XML file input.
-9. **RadioDJ** — Now Playing Info text file.
-10. **RadioBOSS** — authenticated HTTP metadata notifications.
-11. **Myriad OCP** — OCP Pro TCP/IP XML template push, plus the Myriad Playout Billboard XML file option.
-12. **NextKast OnAir** — HTTP metadata receiver.
-13. **MegaSeg** — authenticated HTTP GET/POST and JSON-over-TCP metadata input (MegaSeg 6.3+).
-14. **NPR Composer 2** — legacy widget API.
-15. **NPR PRSS MetaPub** — National RadioDNS Program Information XML feed.
-16. **OmniPlayer** — configurable Now Playing XML file.
-17. **OpenWeather** — current weather API.
-18. **OtsAV Radio** — daily CSV/TXT play logs.
-19. **PlayIt Live** — Now Playing text file.
-20. **PlayoutONE Pro** — MetaRadio TCP/XML push.
-21. **PlayoutONE Standard (free)** — Monitor Text File output.
-22. **ProppFrexx OnAir** — event-driven text-file export using EXEC_WRITE_FILE.
-23. **RCS Zetta** — Zetta Lite XML over a dedicated TCP listener.
-24. **Rivendell** — native Program Associated Data (PAD) JSON feed over TCP, with automatic reconnection.
-25. **SAM Broadcaster PRO** — dedicated XML reader for SAM's HTML Output / Now Playing file.
-26. **Scott Studio SS32** — Type-E XML now-playing over a dedicated TCP listener.
-27. **BSI Simian Pro 2.3** — Dynamic HTML `MetaNow` XML file polling.
-28. **ZaraRadio 1.6.2** — `CurrentSong.txt` polling with ID3 or filename-based artist/title parsing.
-29. **Zeno.FM** — live now-playing metadata through Zeno's Server-Sent Events subscription API.
-30. **Zenon Media** — Nowplaying Playlist Export using authenticated XML Web POST with configurable item and field paths.
-31. **WideOrbit Radio Automation** — Start Play XML metadata via file polling or TCP push, with optional Stack Change upcoming-track data.
+10. **AerOn Studio** — dedicated XML OnAir file reader for the documented `ExchangeFormat` structure, including current and next track data.
+10. **RadioDJ** — Now Playing Info text file.
+11. **RadioBOSS** — authenticated HTTP metadata notifications.
+12. **Myriad OCP** — OCP Pro TCP/IP XML template push, plus the Myriad Playout Billboard XML file option.
+13. **NextKast OnAir** — HTTP metadata receiver.
+14. **MegaSeg** — authenticated HTTP GET/POST and JSON-over-TCP metadata input (MegaSeg 6.3+).
+15. **NPR Composer 2** — legacy widget API.
+16. **NPR PRSS MetaPub** — National RadioDNS Program Information XML feed.
+17. **OmniPlayer** — configurable Now Playing XML file.
+18. **OpenWeather** — current weather API.
+19. **OtsAV Radio** — daily CSV/TXT play logs.
+20. **PlayIt Live** — Now Playing text file.
+21. **PlayoutONE Pro** — MetaRadio TCP/XML push.
+22. **PlayoutONE Standard (free)** — Monitor Text File output.
+23. **ProppFrexx OnAir** — event-driven text-file export using EXEC_WRITE_FILE.
+24. **RCS Zetta** — Zetta Lite XML over a dedicated TCP listener.
+25. **Rivendell** — native Program Associated Data (PAD) JSON feed over TCP, with automatic reconnection.
+26. **SAM Broadcaster PRO** — dedicated XML reader for SAM's HTML Output / Now Playing file.
+27. **Scott Studio SS32** — Type-E XML now-playing over a dedicated TCP listener.
+28. **BSI Simian Pro 2.3** — Dynamic HTML `MetaNow` XML file polling.
+29. **ZaraRadio 1.6.2** — `CurrentSong.txt` polling with ID3 or filename-based artist/title parsing.
+30. **Zeno.FM** — live now-playing metadata through Zeno's Server-Sent Events subscription API.
+31. **Zenon Media** — Nowplaying Playlist Export using authenticated XML Web POST with configurable item and field paths.
+32. **WideOrbit Radio Automation** — Start Play XML metadata via file polling or TCP push, with optional Stack Change upcoming-track data.
 
 Connector availability means the application contains an input implementation; it does **not** imply vendor certification or live interoperability testing. Where live vendor testing has not been performed, automated tests use representative fixtures and the setup guide describes the expected input format. File-based inputs must be readable by the Radio Metadata service account; for Windows playout systems feeding a Linux server, this commonly requires a shared folder mounted on the server.
 
@@ -150,6 +151,7 @@ Dedicated setup guides:
 - [BSI Simian Pro 2.3](docs/SIMIAN_PRO_23.md) — Dynamic HTML `MetaNow` XML file polling.
 - [ZaraRadio 1.6.2](docs/ZARARADIO_1_6_2.md) — `CurrentSong.txt` file input, ID3 tags, and filename formats.
 - [StationPlaylist Studio](docs/STATIONPLAYLIST_STUDIO.md)
+- [AerOn Studio](docs/AERON_STUDIO.md) — native parser for AerOn's XML OnAir file export.
 
 Generic HTTP, file, TCP, RSS/Atom, and Icecast inputs are configured directly in the dashboard.
 
