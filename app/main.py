@@ -1150,6 +1150,27 @@ def _read_json_path(data: Any, path: str) -> Any:
     return value
 
 
+def _validated_field_mapping(
+    config: Any,
+    mapping_key: str,
+    vendor: str,
+) -> dict[str, str]:
+    """Validate generic JSON/XML field mappings before reading metadata."""
+    if not isinstance(config, dict):
+        raise ValueError(f"{vendor} input configuration must be a JSON object.")
+    mapping = config.get(mapping_key)
+    if mapping is None or mapping == {}:
+        return {}
+    if not isinstance(mapping, dict):
+        raise ValueError(f"{vendor} field mapping must be a JSON object.")
+    if "title" not in mapping or not isinstance(mapping["title"], str) or not mapping["title"].strip():
+        raise ValueError(f"{vendor} field mapping must include a non-empty title path.")
+    if any(not isinstance(field, str) or not field.strip() or not isinstance(path, str) or not path.strip()
+           for field, path in mapping.items()):
+        raise ValueError(f"{vendor} field mapping names and paths must be non-empty strings.")
+    return mapping
+
+
 def _validated_xml_field_mapping(
     config: Any,
     mapping_key: str,
@@ -1225,7 +1246,7 @@ async def read_http_input(client: httpx.AsyncClient, source: dict[str, Any], *, 
                     raise ValueError("Metadata response exceeds 256 KiB.")
                 response_bytes.extend(chunk)
         content = bytes(response_bytes)
-        mapping = config.get("field_mapping", {})
+        mapping = _validated_field_mapping(config, "field_mapping", "HTTP")
         if response_format == "xml":
             root = ET.fromstring(content)
             values = {key: _read_xml_path(root, path) for key, path in mapping.items()}
@@ -1401,7 +1422,7 @@ async def read_tcp_input(source: dict[str, Any], *, record_history: bool = True)
         data = json.loads(line.decode("utf-8-sig").strip())
         if not isinstance(data, dict):
             raise ValueError("TCP metadata message must be a JSON object.")
-        mapping = config.get("field_mapping", {})
+        mapping = _validated_field_mapping(config, "field_mapping", "TCP")
         values = {key: _read_json_path(data, path) for key, path in mapping.items()}
         title = str(values.get("title") or "").strip()
         if not title:
@@ -1992,15 +2013,16 @@ async def read_file_input(source: dict[str, Any], *, record_history: bool = True
             elif source.get("input_type") == "jazler":
                 values = _read_jazler_xml(root)
             elif source.get("input_type") == "stationplaylist":
-                values = _read_stationplaylist_xml(root, config.get("field_mapping") or {})
+                mapping = _validated_field_mapping(config, "field_mapping", "StationPlaylist")
+                values = _read_stationplaylist_xml(root, mapping)
             else:
-                mapping = config.get("field_mapping", {})
-                values = {key: _read_xml_path(root, str(field_path)) for key, field_path in mapping.items()}
+                mapping = _validated_field_mapping(config, "field_mapping", "Metadata file")
+                values = {key: _read_xml_path(root, field_path) for key, field_path in mapping.items()}
         elif file_format == "json":
             data = json.loads(text_content)
             if not isinstance(data, dict):
                 raise ValueError("Metadata file must contain a JSON object.")
-            mapping = config.get("field_mapping", {})
+            mapping = _validated_field_mapping(config, "field_mapping", "Metadata file")
             values = {key: _read_json_path(data, field_path) for key, field_path in mapping.items()}
         else:
             raise ValueError("Metadata file format must be JSON or XML.")
@@ -2834,7 +2856,9 @@ async def read_bsiopx_file_input(source: dict[str, Any], *, record_history: bool
         if len(content) > 65536:
             raise ValueError("BSI OpX XML metadata file exceeds 64 KiB.")
         root = ET.fromstring(content)
-        mapping = config.get("bsiopx_mapping") or {"artist":"artist","title":"title"}
+        mapping = _validated_field_mapping(config, "bsiopx_mapping", "BSI OpX")
+        if not mapping:
+            mapping = {"artist": "artist", "title": "title"}
         values = {field: _read_xml_path(root, element_path) for field, element_path in mapping.items()}
         title = str(values.get("title") or "").strip()
         if not title:
