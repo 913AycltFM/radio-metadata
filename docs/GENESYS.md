@@ -82,3 +82,23 @@ Additional evidence reviewed:
 - [Genesys Cloud Audio Connector](https://help.genesys.cloud/articles/audio-connector-overview/) — contact-center voice-bot audio integration, not radio playout metadata.
 
 **Next implementation requirement:** obtain the Genesys radio automation product/version and one sample of its actual live output (file contents or captured network/serial message), plus the configured transport details. With that evidence, the native connector can be implemented and fixture-tested against real data.
+
+
+## Protocol boundary review — 2026-12-11
+
+The additional standards and capture references reinforce why a generic transport cannot be treated as a Genesys protocol:
+
+- The NRSC-G304 guidance explains that playout systems do not share a standardized generated-metadata format. Some use proprietary formats and some only write a now-playing file. This is industry context, not a Genesys specification.
+- Arctic Palm's capture guide describes IP, serial, and file as general ways its CSRDS product can receive automation metadata. It explicitly separates the communication method from the selected system-specific format and filtering rules. Its Genesys entry does not identify which method or record layout applies.
+- Arctic Palm's CSRDS overview likewise lists Genesys as a supported source but does not publish a Genesys-specific setup or payload. The page also states that Arctic Palm support ended in 2022, so it should be treated as historical compatibility evidence, not current vendor setup guidance.
+- MetaRadio's current public catalogue still lists Genesys, but does not expose a public Genesys setup guide or payload specification.
+
+**Implementation boundary:** Radio Metadata may accept a Genesys feed through the existing configurable vendor profile only when a station has a documented, working file, HTTP, or TCP export and supplies the actual field mapping. The profile's generic transport support is not evidence that Genesys itself natively provides any of those transports. Do not add default ports, guessed endpoints, guessed XML/JSON paths, or a Genesys-specific listener.
+
+References reviewed:
+- [NRSC-G304: Guidelines for the Implementation of the NRSC-5 Digital Radio Broadcasting Standard](https://www.nrscstandards.org/standards-and-guidelines/documents/guidelines/nrsc-g304.pdf) — explains that playout-generated metadata formats are not standardized and may be proprietary.
+- [Arctic Palm: CSRDS](https://arcticpalmapps.com/csrds/) — historical supported-system listing and general capture/output capabilities; no Genesys-specific wire format.
+- [Arctic Palm: Capturing Automation/Satellite Metadata](https://arcticpalmapps.com/csl-capturing-automation-satellite-metadata/) — distinguishes transport, format, and event filtering; no Genesys-specific transport selection.
+- [MetaRadio supported input catalogue](https://www.mediarealm.com.au/metaradio/) — lists Genesys without a public protocol specification.
+
+**Status remains research pending.** A vendor-supported outbound now-playing setup guide or a real station export/capture with product version and transport details is still required before implementing a native Genesys parser.
