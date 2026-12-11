@@ -2600,7 +2600,7 @@ async def poll_sources(due_only: bool = False) -> list[dict[str, Any]]:
     global latest_stations, last_polled
     async with poll_lock:
         all_enabled_inputs = [item for item in list_inputs() if item["enabled"]]
-        sources = [item for item in all_enabled_inputs if item["input_type"] in {"azuracast", "http", "rss", "tcp", "file", "stationplaylist", "aeron", "bsiopx", "myriadocp", "omniplayer", "virtualdj", "sambroadcaster", "icecast", "radiodj", "nprcomposer", "nprmetapub", "spinitron", "openweather", "otsav", "playitlive", "playoutone_standard", "proppfrexx", "simian", "dalet51e", "encodad", "djb", "imediatech", "nowplaying2"} or (item["input_type"] == "wideorbit" and item.get("wideorbit_mode", "file") == "file")]
+        sources = [item for item in all_enabled_inputs if item["input_type"] in {"azuracast", "http", "rss", "tcp", "file", "stationplaylist", "aeron", "bsiopx", "myriadocp", "omniplayer", "virtualdj", "sambroadcaster", "icecast", "radiodj", "nprcomposer", "nprmetapub", "spinitron", "openweather", "otsav", "playitlive", "playoutone_standard", "proppfrexx", "simian", "dalet51e", "encodad", "djb", "imediatech", "nowplaying2", "vendor_profile"} or (item["input_type"] == "wideorbit" and item.get("wideorbit_mode", "file") == "file")]
         active_ids = {item["id"] for item in all_enabled_inputs}
         latest_by_id = {item["id"]: item for item in latest_stations if item["id"] in active_ids}
         now = asyncio.get_running_loop().time()
@@ -4744,6 +4744,9 @@ async def inputs() -> dict[str, Any]:
             item.update({key: config.get(key) for key in ("bsiopx_path", "bsiopx_mapping")})
         elif item.get("input_type") == "skylla":
             item.update({"skylla_port": int(config.get("skylla_port") or 3605), "skylla_mapping": config.get("skylla_mapping") or {}})
+        elif item.get("input_type") == "vendor_profile":
+            item.update({key: config.get(key) for key in ("vendor_profile", "vendor_transport", "file_path", "file_format", "field_mapping", "response_format", "auth_type", "tcp_host", "tcp_port")})
+
     return {"count": len(items), "inputs": items}
 
 
