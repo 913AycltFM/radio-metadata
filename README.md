@@ -20,7 +20,7 @@ Playout and automation systems can provide metadata to either workflow. FM encod
 ## Current capabilities
 
 - FastAPI dashboard and JSON API.
-- Configurable AzuraCast, OmniPlayer Now Playing XML, NPR PRSS MetaPub RadioDNS PI, legacy NPR Composer 2, HTTP/HTTPS JSON or XML, RSS/Atom, generic TCP JSON, and local JSON/XML-file inputs, stored persistently in SQLite.
+- 21 implemented input connector types, with connector-specific setup and parsing documented below; configurations are stored persistently in SQLite.
 - Dedicated PlayoutONE Pro MetaRadio TCP/XML push listener with configurable port and XML field mapping; see [PlayoutONE Pro integration](docs/PLAYOUTONE_PRO.md).
 - Background polling, current now-playing metadata, DJ status, listener count, and next track.
 - Automatic SQLite song-history capture when an observed track changes.
@@ -81,15 +81,63 @@ sudo certbot --nginx -d metadata.example.com
 
 HTTPS requires a public DNS domain name; do not enter a bare IP address. If HTTPS is not enabled, the dashboard remains available over HTTP on port 80. Uvicorn remains bound to localhost behind Nginx in either case. Radio Metadata includes a one-time administrator setup flow and private administrator sign-in for the dashboard and management API. HTTPS encrypts the connection in transit; use it whenever credentials or station configuration cross an untrusted network. Configured incoming webhook routes are integration endpoints and should be protected by network controls or an authenticated reverse proxy when exposed beyond a trusted network.
 
+## Input connectors
+
+Radio Metadata currently includes **21 input connector types**:
+
+1. **AzuraCast** — API polling.
+2. **Generic HTTP/HTTPS** — configurable JSON/XML requests, authentication, headers, and field mapping.
+3. **Generic File** — local JSON and XML files.
+4. **Generic TCP** — newline-delimited JSON.
+5. **RSS / Atom** — feed polling.
+6. **ACRCloud** — music fingerprinting from captured audio.
+7. **Icecast** — status JSON polling.
+8. **StationPlaylist Studio** — XML file input.
+9. **RadioDJ** — Now Playing Info text file.
+10. **RadioBOSS** — authenticated HTTP metadata notifications.
+11. **Myriad OCP** — Billboard XML file.
+12. **NextKast OnAir** — HTTP metadata receiver.
+13. **NPR Composer 2** — legacy widget API.
+14. **NPR PRSS MetaPub** — National RadioDNS Program Information XML feed.
+15. **OmniPlayer** — configurable Now Playing XML file.
+16. **OpenWeather** — current weather API.
+17. **OtsAV Radio** — daily CSV/TXT play logs.
+18. **PlayIt Live** — Now Playing text file.
+19. **PlayoutONE Pro** — MetaRadio TCP/XML push.
+20. **PlayoutONE Standard (free)** — Monitor Text File output.
+21. **ProppFrexx OnAir** — event-driven text-file export using EXEC_WRITE_FILE.
+
+Connector availability means the application contains an input implementation; it does **not** imply vendor certification or live interoperability testing. Where live vendor testing has not been performed, automated tests use representative fixtures and the setup guide describes the expected input format. File-based inputs must be readable by the Radio Metadata service account; for Windows playout systems feeding a Linux server, this commonly requires a shared folder mounted on the server.
+
+Dedicated setup guides:
+
+- [ACRCloud](docs/ACRCLOUD.md)
+- [Myriad OCP](docs/MYRIAD_OCP.md)
+- [NextKast OnAir](docs/NEXTKAST_ONAIR.md)
+- [NPR Composer 2](docs/NPR_COMPOSER_2.md)
+- [NPR PRSS MetaPub](docs/NPR_PRSS_METAPUB.md)
+- [OmniPlayer](docs/OMNIPLAYER.md)
+- [OpenWeather](docs/OPENWEATHER.md)
+- [OtsAV Radio](docs/OTSAV_RADIO.md)
+- [PlayIt Live](docs/PLAYIT_LIVE.md)
+- [PlayoutONE Pro](docs/PLAYOUTONE_PRO.md)
+- [PlayoutONE Standard](docs/PLAYOUTONE_STANDARD.md)
+- [ProppFrexx OnAir](docs/PROPPFREXX_ONAIR.md)
+- [RadioBOSS](docs/RADIOBOSS.md)
+- [RadioDJ](docs/RADIODJ.md)
+- [StationPlaylist Studio](docs/STATIONPLAYLIST_STUDIO.md)
+
+Generic HTTP, file, TCP, RSS/Atom, and Icecast inputs are configured directly in the dashboard.
+
+The input list is a subset of the broader MetaRadio compatibility catalogue supplied as the project's feature-parity reference. Other automation systems and syndication sources remain on the roadmap until their protocols are researched, implemented, and tested. Radio Metadata does not transmit RF or playout audio; metadata input compatibility is separate from encoder and streaming-output compatibility.
+
 ## Configure
 
-The first-run configuration is station-neutral; no station is preconfigured. Add a supported input in the dashboard. Available polling connectors include AzuraCast, OtsAV Radio CSV/TXT play logs, PlayIt Live Now Playing text files, PlayoutONE Standard Monitor Text File outputs, ProppFrexx OnAir event-driven text-file exports, OpenWeather current conditions, OmniPlayer Now Playing XML files, NPR PRSS MetaPub National RadioDNS PI feeds, legacy NPR Composer 2 widget APIs (while existing station widgets remain accessible), StationPlaylist Studio XML files, optional ACRCloud music recognition from live audio streams, HTTP/HTTPS JSON or XML APIs, RSS/Atom feeds, newline-delimited JSON over TCP, and local JSON or XML files. ACRCloud requires an ACRCloud project and FFmpeg on the server; see [ACRCloud setup](docs/ACRCLOUD.md). HTTP and file XML inputs support configurable, namespace-tolerant element paths. PlayoutONE Standard is supported separately through PlayoutONE Monitor's Text File output using the documented Standard-compatible Artist, Title, Album, and AirtimeUTC tags (see [PlayoutONE Standard setup](docs/PLAYOUTONE_STANDARD.md)). ProppFrexx OnAir is supported through its documented Streaming.OnSongTitleChange event and EXEC_WRITE_FILE command using track macros (see [ProppFrexx OnAir setup](docs/PROPPFREXX_ONAIR.md)). PlayoutONE Pro is supported as a separate TCP/XML push input; configure the MetaRadio output in PlayoutONE Monitor and map the XML fields in Radio Metadata (see [PlayoutONE Pro setup](docs/PLAYOUTONE_PRO.md)). The StationPlaylist Studio connector reads a local XML file generated by Studio; see [StationPlaylist Studio integration](docs/STATIONPLAYLIST_STUDIO.md). The OmniPlayer connector reads the Now Playing XML file generated by OmniPlayer and uses configurable XML element paths to map fields; see [OmniPlayer integration](docs/OMNIPLAYER.md). The OpenWeather connector polls current conditions by configured coordinates and maps weather, temperature, location, humidity, wind, and condition artwork into station metadata; see [OpenWeather integration](docs/OPENWEATHER.md). The PlayIt Live connector reads the built-in Tools → Now Playing Text File target using documented placeholders; see [PlayIt Live integration](docs/PLAYIT_LIVE.md). The OtsAV connector reads the latest entry from the daily OtsAV Play Log in CSV or TXT format. CSV columns are configurable by header name or zero-based index, and TXT lines use a configurable named-group regular expression because OtsAV's public documentation does not define a universal row schema; see [OtsAV Radio integration](docs/OTSAV_RADIO.md). The NPR Composer 2 connector reads the legacy public widget API using a station UCS/widget ID; Composer 2 has been retired in favor of Cadence, so existing widget access must be confirmed. See [NPR Composer 2 integration](docs/NPR_COMPOSER_2.md). The NPR PRSS MetaPub connector reads the National RadioDNS Program Information (PI) XML feed from ContentDepot. It requires an NPR-issued RadioDNS PI API client ID, the FQDN and service ID listed in the Service Information (SI) document, and the station's timezone; see [NPR PRSS MetaPub integration](docs/NPR_PRSS_METAPUB.md). Configure HTTP, TCP/UDP, Icecast, or SHOUTcast destinations for the internet-metadata output path. Icecast requires an absolute server base URL, mountpoint, and credentials. SHOUTcast requires the DNAS base URL, stream ID, and admin password. Use HTTPS when available; SHOUTcast DNAS authentication places its password in the request query string, which may be recorded by server/proxy logs. Icecast metadata updates are subject to Icecast mount and codec support. RDS/RBDS profiles can be configured and previewed, but live encoder control is not yet available.
-
-## API
+The first-run configuration is station-neutral; no station is preconfigured. Sign in to the dashboard and add an input connector for each station or metadata source. Configure one or more destinations separately under **Outputs**. See [Input connectors](#input-connectors) for the current connector list and setup guides. A connector's presence in the application is not a claim of vendor certification or successful live testing. RDS/RBDS profiles can be configured and previewed, but live encoder transmission is not yet implemented.
 
 - `GET /api/health` — application health and version.
 - `GET /api/inputs` — list configured inputs.
-- `POST /api/inputs` — add an AzuraCast, StationPlaylist Studio XML, HTTP/HTTPS JSON or XML, RSS/Atom, generic TCP JSON, local JSON/XML-file, or webhook input.
+- `POST /api/inputs` — create a supported input connector; connector-specific fields and modes are validated by the selected input type.
 - `POST /api/inputs/test` — test a polling input without saving it.
 - `PUT /api/inputs/{input_id}` — update an input.
 - `DELETE /api/inputs/{input_id}` — delete an input.
