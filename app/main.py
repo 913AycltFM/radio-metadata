@@ -151,7 +151,7 @@ class LetsEncryptRequest(BaseModel):
 
 class InputCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "aeron", "acrcloud", "icecast", "radiodj", "radioboss", "mairlist", "megaseg", "myriadocp", "nextkast", "nprcomposer", "nprmetapub", "omniplayer", "openweather", "otsav", "playitlive", "playoutone", "playoutone_standard", "proppfrexx", "rcszetta", "rivendell", "sambroadcaster", "scottstudio", "simian", "zararadio", "zenon", "zenofm", "wideorbit", "xdevel", "audiovault", "axeltech", "dalet51e", "encodad", "djb", "imediatech"] = "azuracast"
+    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "aeron", "acrcloud", "icecast", "radiodj", "radioboss", "mairlist", "megaseg", "myriadocp", "nextkast", "nprcomposer", "nprmetapub", "omniplayer", "openweather", "otsav", "playitlive", "playoutone", "playoutone_standard", "proppfrexx", "rcszetta", "rivendell", "sambroadcaster", "scottstudio", "simian", "zararadio", "zenon", "zenofm", "wideorbit", "xdevel", "audiovault", "axeltech", "dalet51e", "encodad", "djb", "imediatech", "jazler"] = "azuracast"
     base_url: HttpUrl | None = None
     request_method: Literal["GET", "POST"] = "GET"
     response_format: Literal["json", "xml"] = "json"
@@ -390,7 +390,7 @@ class InputCreate(BaseModel):
         elif self.input_type == "sambroadcaster":
             if not self.sambroadcaster_path.strip() or not Path(self.sambroadcaster_path).is_absolute():
                 raise ValueError("SAM Broadcaster requires an absolute Now Playing XML file path.")
-        elif self.input_type in {"file", "stationplaylist", "aeron", "myriadocp", "omniplayer", "axeltech", "dalet51e", "encodad", "djb", "imediatech"}:
+        elif self.input_type in {"file", "stationplaylist", "aeron", "myriadocp", "omniplayer", "axeltech", "dalet51e", "encodad", "djb", "imediatech", "jazler"}:
             if not self.file_path.strip() or not Path(self.file_path).is_absolute():
                 raise ValueError("File inputs require an absolute path.")
             allowed = {"artist","title","album","art","duration","asset_type","dj","listeners","next_title"}
@@ -1394,6 +1394,51 @@ def _read_imediatech_xml(root: ET.Element) -> dict[str, Any]:
     }
 
 
+def _read_jazler_xml(root: ET.Element) -> dict[str, Any]:
+    """Read the current Event/Song record from Jazler RadioStar 2 or SOHO NowOnAir.xml."""
+    def local_name(node: ET.Element) -> str:
+        return node.tag.rsplit("}", 1)[-1].lower()
+
+    events = [node for node in root.iter() if local_name(node) == "event"]
+    event = next((node for node in events if (node.attrib.get("status") or "").strip().lower() == "happening"), events[0] if events else None)
+    if event is None:
+        raise ValueError("Jazler NowOnAir.xml does not contain a current Event element.")
+    song = next((node for node in event.iter() if local_name(node) == "song"), None)
+    if song is None:
+        raise ValueError("Jazler current Event does not contain a Song element.")
+    def child(parent: ET.Element, name: str) -> ET.Element | None:
+        return next((node for node in list(parent) if local_name(node) == name.lower()), None)
+    def value(node: ET.Element | None, *attributes: str) -> str:
+        if node is None:
+            return ""
+        for attribute in attributes:
+            candidate = node.attrib.get(attribute)
+            if candidate is not None and candidate.strip():
+                return candidate.strip()
+        return "".join(node.itertext()).strip()
+    artist_node = child(song, "Artist")
+    album_node = child(song, "Album")
+    media_node = next((node for node in song.iter() if local_name(node) == "media"), None)
+    title = value(song, "title") or value(child(song, "Title"))
+    artist = value(artist_node, "name", "artist")
+    album = value(album_node, "name", "title")
+    runtime = media_node.attrib.get("runTime", "") if media_node is not None else ""
+    duration = None
+    if runtime:
+        try:
+            if ":" in runtime:
+                minutes, seconds = runtime.split(":", 1)
+                duration = int(float(minutes) * 60 + float(seconds))
+            else:
+                duration = round(float(runtime))
+        except (TypeError, ValueError):
+            duration = None
+    if not title:
+        title = value(child(event, "Announcement"), "Display")
+    if not title:
+        raise ValueError("Jazler current Song does not contain a title.")
+    return {"artist": artist, "title": title, "album": album, "duration": duration, "asset_type": (event.attrib.get("eventType") or "").strip()}
+
 async def read_file_input(source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
     config = json.loads(source.get("input_config") or "{}")
     path = str(config.get("file_path") or source.get("base_url") or "")
@@ -1438,6 +1483,8 @@ async def read_file_input(source: dict[str, Any], *, record_history: bool = True
             root = ET.fromstring(text_content)
             if source.get("input_type") == "imediatech":
                 values = _read_imediatech_xml(root)
+            elif source.get("input_type") == "jazler":
+                values = _read_jazler_xml(root)
             else:
                 mapping = config.get("field_mapping", {})
                 values = {key: _read_xml_path(root, str(field_path)) for key, field_path in mapping.items()}
