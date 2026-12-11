@@ -1,52 +1,46 @@
-# BreakawayCD input connector research
+# BreakawayCD MQTT input
 
-## Result
+## Status
 
-**Status: transport confirmed; exact protocol details pending.** Radio Metadata does not yet claim a native BreakawayCD connector.
+**Implemented: configurable MQTT JSON subscriber.** This provides the transport and mapping needed to receive a JSON now-playing message from a BreakawayCD MQTT topic. It is not yet a verified plug-and-play BreakawayCD profile because the vendor's public documentation does not publish the exact topic name, JSON schema, or active-deck selection semantics.
 
-## What the official product page confirms
+## Configure in Radio Metadata
 
-The official BreakawayCD product page states that:
+1. Open **Input Systems** and add an input named for the BreakawayCD source.
+2. Select **BreakawayCD (MQTT JSON topic)**.
+3. Enter the destination station ID used by your Radio Metadata outputs.
+4. Enter the MQTT broker host, port, and exact topic from the BreakawayCD configuration. The default port shown is 1883; use the port configured by your installation.
+5. If the broker requires authentication, enter both username and password. Enable TLS when the broker is configured for TLS.
+6. Choose the subscription QoS (0, 1, or 2).
+7. Map the JSON keys to Radio Metadata fields. Nested keys use dot notation, such as `track.artist` and `track.title`. The title mapping is required.
+8. Save the input and enable it. The input becomes online after a valid mapped message is received.
 
-- Now-playing metadata is available as an MQTT data topic.
-- HTTP GET can be used in the Now Playing output.
-- BreakawayCD includes an MQTT server for external integration.
-- BreakawayCD is a three-deck CD player intended for broadcast use, and its metadata is sourced from online CD databases.
-- The product can also write files to a directory for automation-system ingestion.
+The password is stored in the private input configuration. When editing an existing input, leave the password blank to retain the saved password.
 
-This is enough to confirm that there are intended external metadata integration paths. It is not enough to implement a reliable protocol adapter.
+## Supported mapped fields
 
-## Missing protocol details
+| Radio Metadata field | Purpose |
+|---|---|
+| artist | Artist or performer |
+| title | Track title (required) |
+| album | Album |
+| art | Artwork URL |
+| duration | Duration in seconds or a supported time string |
+| asset_type | Content type; defaults to Music |
+| dj | DJ / presenter |
+| next_title | Upcoming title |
 
-The public product page and linked public API reference do not specify:
+The payload must be a UTF-8 JSON object. Each mapping value is a dot-separated path through nested JSON objects. Arrays are not currently traversed.
 
-- Exact MQTT broker host/port defaults and whether TLS is supported.
-- MQTT topic name(s), wildcard behavior, QoS, retain behavior, and client authentication.
-- Exact JSON or text payload schema and field names.
-- How deck identity and active/on-air deck are represented.
-- Whether events distinguish current, next, stopped, paused, and track-ended states.
-- Exact HTTP GET request template, URL parameter names, or request authentication.
-- Whether the HTTP GET path sends data to a configured endpoint or exposes a local endpoint to poll.
+## Protocol boundary
 
-The public GitHub API link on the product page points to a repository containing CD ripping/cataloging examples; it does not publish the missing now-playing MQTT topic/payload contract.
+The official BreakawayCD product information confirms an MQTT data topic, an integrated MQTT server, and HTTP GET now-playing output. It does not publish the actual topic name, payload schema, authentication behavior, or how the active/on-air deck is identified when multiple decks are loaded.
 
-## Implementation decision
+For that reason, Radio Metadata does not invent a BreakawayCD topic or claim that a guessed field mapping is vendor-certified. Obtain the exact topic and one representative JSON message from the installation, then enter those values in the connector. If the payload contains multiple deck states, map only the active/on-air deck's fields.
 
-Do not guess MQTT topics, JSON keys, HTTP query parameters, or deck-selection behavior. A generic MQTT subscriber or HTTP receiver can be reused once the actual message contract is known, but it must not be labeled as BreakawayCD-native until the correct payload and active-deck semantics are verified.
-
-## What is needed to proceed
-
-Please obtain one of the following from a BreakawayCD installation or its vendor documentation:
-
-1. A sample MQTT message including the topic and payload, captured while a track starts and changes.
-2. The BreakawayCD MQTT configuration screen/export showing broker settings, topics, and authentication.
-3. The Now Playing HTTP GET configuration and one example of the exact URL/request generated.
-4. Vendor confirmation of how the on-air/active deck is identified when more than one deck is loaded.
-
-With that information, implement the adapter, validation, tests, reconnection behavior, and setup guide. Until then, the generic MQTT/HTTP connectors remain the supported route where users can configure the documented details themselves.
+The MQTT connection runs continuously in the background and reconnects when the broker or input configuration changes. Keep the broker reachable from the Radio Metadata server and restrict network access to trusted systems.
 
 ## References
 
-- [BreakawayCD official product page](https://www.breakawaysoftware.com/breakawaycd) — confirms MQTT now-playing topic, HTTP GET now-playing output, built-in MQTT server, and file output for automation ingestion.
-- [BreakawayCD 3-Deck product listing](https://www.breakawaysoftware.com/store/p/breakawaycd-3-deck-professional-cd-player-r7fbx) — repeats the MQTT and custom API integration capabilities.
-- [MetaRadio March 2026 update](https://www.mediarealm.com.au/articles/metaradio-update-260-march-2026/) — confirms BreakawayCD was added as a supported input by another product, without publishing its protocol.
+- [BreakawayCD official product page](https://www.breakawaysoftware.com/breakawaycd) — documents MQTT now-playing topic, HTTP GET output, and the built-in MQTT server.
+- [BreakawayCD product listing](https://www.breakawaysoftware.com/store/p/breakawaycd-3-deck-professional-cd-player-r7fbx) — describes external metadata integration.
