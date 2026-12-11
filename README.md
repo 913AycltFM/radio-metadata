@@ -158,6 +158,7 @@ Dedicated setup guides:
 - [ACRCloud](docs/ACRCLOUD.md)
 - [Icecast metadata input](docs/ICECAST_METADATA_INPUT.md) — status JSON polling for a selected active mountpoint.
 - [iMediaTouch (OMT)](docs/IMEDIATOUCH_OMT.md) — On-Air PlayList XML file input and field reference.
+- [Jazler RadioStar 2 and SOHO](docs/JAZLER_RADIOSTAR_SOHO.md) — NowOnAir.xml file input, setup, and category handling.
 - [NPR Composer 2](docs/NPR_COMPOSER_2.md) — retired legacy input, retained for existing widgets only.\n- [NPR Cadence](docs/NPR_CADENCE.md) — initial Add to Playlist output; read-side input remains pending protocol verification.
 - [MegaSeg](docs/MEGASEG.md) — authenticated HTTP and JSON-over-TCP input.
 - [Myriad OCP](docs/MYRIAD_OCP.md) — OCP Pro TCP/IP XML template and Myriad Playout Billboard file input.
