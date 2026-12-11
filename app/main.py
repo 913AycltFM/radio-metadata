@@ -1177,6 +1177,63 @@ async def read_http_input(client: httpx.AsyncClient, source: dict[str, Any], *, 
     return result
 
 
+def _rss_local_name(tag: str) -> str:
+    return str(tag).rsplit("}", 1)[-1].split(":")[-1].lower()
+
+
+def _rss_entry_datetime(entry: ET.Element) -> datetime | None:
+    """Return the best available RSS/Atom publication or update timestamp."""
+    for node in list(entry):
+        if _rss_local_name(node.tag) not in {"updated", "published", "pubdate", "date", "issued"}:
+            continue
+        raw = "".join(node.itertext()).strip()
+        if not raw:
+            continue
+        try:
+            parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        except ValueError:
+            try:
+                from email.utils import parsedate_to_datetime
+                parsed = parsedate_to_datetime(raw)
+            except (TypeError, ValueError, OverflowError):
+                continue
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed.astimezone(timezone.utc)
+    return None
+
+
+def _rss_entry_fields(entry: ET.Element, feed_root: ET.Element) -> dict[str, str]:
+    fields: dict[str, str] = {}
+    for node in list(entry):
+        name = _rss_local_name(node.tag)
+        value = "".join(node.itertext()).strip()
+        if value and name not in fields:
+            fields[name] = value
+        # RSS enclosures, Media RSS thumbnails/content, and Atom enclosure links
+        # commonly carry artwork/audio URLs in attributes rather than text.
+        url = str(node.attrib.get("url") or node.attrib.get("href") or node.attrib.get("src") or "").strip()
+        if url and (name in {"enclosure", "thumbnail", "content", "image"} or (name == "link" and node.attrib.get("rel") == "enclosure")):
+            fields.setdefault("image", url)
+            fields.setdefault("enclosure", url)
+    # Atom permits a feed-level author to apply to entries without their own author.
+    if not fields.get("author"):
+        for node in list(feed_root):
+            if _rss_local_name(node.tag) == "author":
+                author = "".join(node.itertext()).strip()
+                if author:
+                    fields["author"] = author
+                    break
+    # Common Dublin Core feeds call the author field dc:creator.
+    if not fields.get("author") and fields.get("creator"):
+        fields["author"] = fields["creator"]
+    if not fields.get("summary") and fields.get("description"):
+        fields["summary"] = fields["description"]
+    if not fields.get("image"):
+        fields["image"] = fields.get("thumbnail") or fields.get("enclosure") or ""
+    return fields
+
+
 async def read_rss_input(client: httpx.AsyncClient, source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
     config = json.loads(source.get("input_config") or "{}")
     result = {"id": source["id"], "name": source["name"], "shortcode": source["id"], "input_type": "rss", "online": False}
@@ -1186,18 +1243,35 @@ async def read_rss_input(client: httpx.AsyncClient, source: dict[str, Any], *, r
         if len(response.content) > 262144:
             raise ValueError("RSS response exceeds 256 KiB.")
         root = ET.fromstring(response.content)
-        entries = [node for node in root.iter() if node.tag.rsplit("}", 1)[-1].lower() in {"item", "entry"}]
+        root_name = _rss_local_name(root.tag)
+        if root_name == "feed":
+            entries = [node for node in list(root) if _rss_local_name(node.tag) == "entry"]
+            feed_root = root
+        elif root_name == "rss":
+            channel = next((node for node in list(root) if _rss_local_name(node.tag) == "channel"), root)
+            entries = [node for node in list(channel) if _rss_local_name(node.tag) == "item"]
+            feed_root = channel
+        else:
+            # RSS 1.0/RDF and compatible feeds place item elements below the root.
+            entries = [node for node in root.iter() if _rss_local_name(node.tag) in {"item", "entry"}]
+            feed_root = root
         if not entries:
             raise ValueError("The feed contains no RSS items or Atom entries.")
-        entry = entries[0]
-        fields = {}
-        for node in list(entry):
-            name = node.tag.rsplit("}", 1)[-1].lower()
-            value = "".join(node.itertext()).strip()
-            if value and name not in fields:
-                fields[name] = value
+        # Atom does not define entry order; use the newest published/updated entry
+        # when dates are available. Preserve publisher order if no entry has a date.
+        dated_entries = [(stamp, index, node) for index, node in enumerate(entries) if (stamp := _rss_entry_datetime(node)) is not None]
+        entry = max(dated_entries, key=lambda item: (item[0], -item[1]))[2] if dated_entries else entries[0]
+        fields = _rss_entry_fields(entry, feed_root)
         mapping = config.get("field_mapping") or {"title": "title"}
-        values = {key: fields.get(str(path).rsplit(".", 1)[-1].lower(), "") for key, path in mapping.items()}
+        values = {}
+        for key, path in mapping.items():
+            field_name = str(path).rsplit(".", 1)[-1].split(":")[-1].lower()
+            value = fields.get(field_name, "")
+            if not value and field_name == "author":
+                value = fields.get("creator", "")
+            if not value and field_name in {"art", "artwork", "artwork_url"}:
+                value = fields.get("image", "")
+            values[key] = value
         title = str(values.get("title") or "").strip()
         if not title:
             raise ValueError("Mapped RSS Title field is empty or missing.")
