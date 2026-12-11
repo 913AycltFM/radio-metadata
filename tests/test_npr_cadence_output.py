@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 import httpx
 
-from app.outputs import deliver_npr_cadence
+from app.outputs import check_npr_cadence, deliver_npr_cadence
 from app.main import OutputCreate
 
 
@@ -45,8 +45,8 @@ class NPRCadenceOutputTests(unittest.TestCase):
                 return httpx.Response(200, json={"episodes": [{
                     "episode": {
                         "episodeId": "episode-123",
-                        "start": {"utc": "2026-12-10T23:00:00Z"},
-                        "end": {"utc": "2026-12-11T03:00:00Z"},
+                        "start": {"utc": "2026-12-10T17:00:00Z"},
+                        "end": {"utc": "2026-12-10T21:00:00Z"},
                     }
                 }]})
             if request.url.path == "/api/cadence/episode/episode-123/add-now":
@@ -98,6 +98,20 @@ class NPRCadenceOutputTests(unittest.TestCase):
         self.assertFalse(result["success"])
         self.assertEqual(result["status_code"], 401)
         self.assertNotIn("test-secret", result["message"])
+
+
+    def test_connection_check_authenticates_without_writing_playlist(self):
+        paths = []
+        def handler(request):
+            paths.append(request.url.path)
+            return httpx.Response(200, json={"access_token": "access-token"})
+        async def run():
+            async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+                return await check_npr_cadence(self.destination, client)
+        result = asyncio.run(run())
+        self.assertTrue(result["success"])
+        self.assertIn("No playlist entry", result["message"])
+        self.assertEqual(paths, ["/api/cadence/auth/token"])
 
     def test_validates_channel_id_and_timezone(self):
         with self.assertRaises(ValueError):
