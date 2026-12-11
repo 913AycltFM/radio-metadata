@@ -2580,11 +2580,21 @@ async def read_npr_metapub_input(client: httpx.AsyncClient, source: dict[str, An
         guide_date = now.astimezone(zone).strftime('%Y%m%d')
         base_url = str(source.get('base_url') or 'https://contentdepot.prss.org').rstrip('/')
         endpoint = f'{base_url}/radiodns/spi/3.1/id/{fqdn}/{service_id}/{guide_date}_PI.xml'
-        response = await client.get(endpoint, headers={'Accept': 'application/xml', 'x-radiodnsspi-api-key': api_key})
-        response.raise_for_status()
-        if len(response.content) > 2097152:
-            raise ValueError('NPR MetaPub PI document exceeds 2 MiB.')
-        root = ET.fromstring(response.content)
+        async with client.stream(
+            'GET',
+            endpoint,
+            headers={'Accept': 'application/xml', 'x-radiodnsspi-api-key': api_key},
+        ) as response:
+            response.raise_for_status()
+            chunks: list[bytes] = []
+            total_bytes = 0
+            async for chunk in response.aiter_bytes():
+                total_bytes += len(chunk)
+                if total_bytes > 2097152:
+                    raise ValueError('NPR MetaPub PI document exceeds 2 MiB.')
+                chunks.append(chunk)
+            document = b''.join(chunks)
+        root = ET.fromstring(document)
         programmes = [node for node in root.iter() if _spi_local_name(node.tag) == 'programme']
         active = []
         for programme in programmes:
