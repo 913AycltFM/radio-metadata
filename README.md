@@ -112,8 +112,6 @@ Connector availability means the application contains an input implementation; i
 Dedicated setup guides:
 
 - [ACRCloud](docs/ACRCLOUD.md)
-- [Myriad OCP](docs/MYRIAD_OCP.md)
-- [NextKast OnAir](docs/NEXTKAST_ONAIR.md)
 - [NPR Composer 2](docs/NPR_COMPOSER_2.md)
 - [NPR PRSS MetaPub](docs/NPR_PRSS_METAPUB.md)
 - [OmniPlayer](docs/OMNIPLAYER.md)
@@ -123,8 +121,6 @@ Dedicated setup guides:
 - [PlayoutONE Pro](docs/PLAYOUTONE_PRO.md)
 - [PlayoutONE Standard](docs/PLAYOUTONE_STANDARD.md)
 - [ProppFrexx OnAir](docs/PROPPFREXX_ONAIR.md)
-- [RadioBOSS](docs/RADIOBOSS.md)
-- [RadioDJ](docs/RADIODJ.md)
 - [StationPlaylist Studio](docs/STATIONPLAYLIST_STUDIO.md)
 
 Generic HTTP, file, TCP, RSS/Atom, and Icecast inputs are configured directly in the dashboard.
