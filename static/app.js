@@ -184,7 +184,7 @@ async function saveArtwork(e){
   if(file&&file.size){
    if(file.size>8*1024*1024)throw new Error("Artwork images must be 8 MB or smaller.");
    const uploaded=await fetch("/api/artwork/upload",{method:"POST",headers:{"Content-Type":file.type},body:file});
-   if(!uploaded.ok){let detail="Image upload failed (HTTP "+uploaded.status+").";try{detail=(await uploaded.json()).detail||detail}catch{}throw new Error(detail)}
+   if(!uploaded.ok){let detail="Image upload failed (HTTP "+uploaded.status+").";try{detail=userError((await uploaded.json()).detail,detail)}catch{}throw new Error(detail)}
    artworkUrl=(await uploaded.json()).artwork_url;
   }
   if(!artworkUrl)throw new Error("Choose an image file or enter an artwork image URL.");
