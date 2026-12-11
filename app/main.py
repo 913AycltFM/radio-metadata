@@ -5376,11 +5376,18 @@ async def receive_zenon_metadata(input_id: str, request: Request) -> dict[str, A
         raw = xml_text.encode("utf-8")
     elif content_type not in {"application/xml", "text/xml", ""}:
         raise HTTPException(status_code=415, detail="Zenon input requires application/xml, text/xml, or multipart/form-data")
+    if re.search(br"<!\\s*(?:DOCTYPE|ENTITY)\\b", raw, re.IGNORECASE):
+        raise HTTPException(status_code=422, detail="Zenon XML document types and entity declarations are not accepted")
     try:
         root = ET.fromstring(raw)
     except (ET.ParseError, ValueError) as exc:
         raise HTTPException(status_code=422, detail="Invalid Zenon XML document") from exc
-    config = json.loads(source.get("input_config") or "{}")
+    try:
+        config = json.loads(source.get("input_config") or "{}")
+    except (TypeError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=422, detail="Zenon input configuration is invalid; review the XML item path and field mapping") from exc
+    if not isinstance(config, dict):
+        raise HTTPException(status_code=422, detail="Zenon input configuration must be a JSON object")
     item_path = str(config.get("zenon_item_path") or ".").strip()
     try:
         item = root if item_path == "." else root.find(item_path)
