@@ -41,6 +41,21 @@ class TcpInputTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(result["online"])
         self.assertIn("JSON object", result["error"])
 
+    async def test_rejects_invalid_field_mapping_shapes(self):
+        for mapping in ([], {"artist": ["artist"], "title": "title"}, {"artist": "artist"}):
+            reader = FakeReader(b'{"title":"Track"}\\n')
+            writer = FakeWriter()
+            with patch("app.main.asyncio.open_connection", new=AsyncMock(return_value=(reader, writer))):
+                result = await read_tcp_input({
+                    "id": "tcp-source", "name": "TCP Source",
+                    "input_config": json.dumps({
+                        "tcp_host": "127.0.0.1", "tcp_port": 5000,
+                        "field_mapping": mapping,
+                    }),
+                }, record_history=False)
+            self.assertFalse(result["online"])
+            self.assertIn("field mapping", result["error"].lower())
+
     async def test_reads_newline_delimited_json_and_maps_metadata(self):
         reader = FakeReader(b'{"now_playing":{"artist":"Example Artist","title":"Example Track"}}\n')
         writer = FakeWriter()
