@@ -2568,6 +2568,7 @@ async def read_openweather_input(client: httpx.AsyncClient, source: dict[str, An
         "station_id": source.get("station_id") or source["id"],
         "input_type": "openweather", "online": False,
     }
+    api_key = ""
     try:
         try:
             config = json.loads(source.get("input_config") or "{}")
