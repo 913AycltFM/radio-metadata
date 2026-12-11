@@ -4082,6 +4082,9 @@ async def _rivendell_feed_worker(source: dict[str, Any]) -> None:
                         if len(buffer.encode("utf-8")) > 65536:
                             raise ValueError("Rivendell PAD JSON document exceeds 64 KiB.")
                         break
+                    document_text = stripped[:end]
+                    if len(document_text.encode("utf-8")) > 65536:
+                        raise ValueError("Rivendell PAD JSON document exceeds 64 KiB.")
                     buffer = stripped[end:]
                     if not isinstance(document, dict):
                         raise ValueError("Rivendell PAD message must be a JSON object.")
