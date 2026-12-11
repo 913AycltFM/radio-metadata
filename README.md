@@ -140,7 +140,7 @@ Radio Metadata currently includes **50 input connector choices**, listed alphabe
 44. **VirtualDJ** — latest played-track entry from Track History M3U; history-delay based, not deck-aware live output.
 45. **WideOrbit Radio Automation** — Start Play XML via file polling or TCP push, with optional Stack Change upcoming-track data.
 46. **WestwoodOne Satellite** — configurable UDP listener supporting DPS= text with a station-defined regex or delimited/CSV packets with configurable separator and column mapping; live receiver packet verification remains outstanding. See [WestwoodOne integration](docs/WESTWOODONE.md).
-47. **Xdevel X-Automation** — candidate Xuploader TCP text input; framing and payload still require a representative capture before native compatibility is claimed.
+47. **Xdevel X-Automation** — configurable Xuploader TCP/UDP text input; TCP supports selectable framing and UDP accepts one record per datagram, with configurable Artist–Title separator. Live transport/framing verification remains outstanding. See [Xdevel integration](docs/XDEVEL_XAUTOMATION.md).
 48. **ZaraRadio 1.6.2** — `CurrentSong.txt` polling with ID3 or filename-based artist/title parsing.
 49. **Zeno.FM** — live now-playing metadata through Zeno's Server-Sent Events subscription API.
 50. **Zenon Media** — Nowplaying Playlist Export using authenticated XML Web POST with configurable item and field paths.
@@ -171,7 +171,7 @@ Dedicated setup guides:
 - [Zenon Media](docs/ZENON_MEDIA.md) — Nowplaying Playlist Export XML over authenticated Web POST receiver.
 - [WestwoodOne Satellite](docs/WESTWOODONE.md) — UDP DPS= and delimited input with configurable packet parsing.
 - [WideOrbit Radio Automation](docs/WIDEORBIT_RADIO_AUTOMATION.md) — Start Play XML file or TCP input, with optional Stack Change upcoming-track data.
-- [Xdevel X-Automation](docs/XDEVEL_XAUTOMATION.md) — Xuploader TCP integration research; waiting for a raw payload capture or vendor framing specification.
+- [Xdevel X-Automation](docs/XDEVEL_XAUTOMATION.md) — Xuploader TCP/UDP text input, configurable separator and TCP framing; live transport verification pending.
 - [Rivendell](docs/RIVENDELL.md) — native PAD JSON TCP feed, including standard and extended feed ports.
 - [SAM Broadcaster PRO](docs/SAM_BROADCASTER.md) — SAM HTML Output XML template and file-based now-playing reader.
 - [Scott Studio SS32](docs/SCOTT_STUDIO_SS32.md) — Type-E XML now-playing over TCP; SS32 connects to Radio Metadata.
