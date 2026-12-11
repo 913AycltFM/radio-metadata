@@ -52,3 +52,9 @@ Once the interface is confirmed, implement the correct reader/listener, configur
 - [MetaRadio March 2026 update](https://www.mediarealm.com.au/articles/metaradio-update-260-march-2026/) — confirms Arrakis APEX was added as an input integration, without publishing the protocol.
 - [Arrakis legacy streaming data format notes](https://www.arrakis-systems.com/ftp/pub/Automation/Training/Streaming%20Services%20notes/Streaming%20Service%20Data%20Format%20Notes.pdf) — describes file formats 1–6 and optional RS-232 output for New~Wave, Digilink-Xtreme, and Digilink-HD, not APEX.
 - [MetaRadio v2.6 release notes](https://www.mediarealm.com.au/articles/metaradio-update-260-march-2026/) — announces Arrakis APEX as a new MetaRadio input but does not publish its transport or payload.
+
+## Follow-up review — 2026-12-11
+
+Arrakis's current [APEX product page](https://www.arrakis-systems.com/arrakis---apex.html) confirms that APEX Cloud pairs a browser-based interface with a local Automation Engine, displays current/next playout status, and can send title/artist metadata to supported streaming providers. It still does not publish an external consumer API, webhook, file export, or network payload. The March 2026 MetaRadio release note confirms that MetaRadio added Arrakis Apex support, but does not expose its implementation method. This strengthens the evidence that an integration exists elsewhere, not the technical basis for a native Radio Metadata adapter.
+
+**Decision unchanged:** no connector code until Arrakis supplies the APEX-specific export method or a real output capture. Do not repurpose New~Wave/Digilink formats.
