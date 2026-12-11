@@ -1589,7 +1589,9 @@ async def read_sambroadcaster_input(source: dict[str, Any], *, record_history: b
         })
         if record_history:
             result["metadata_changed"] = record_now_playing(result, played_at)
-    except (OSError, UnicodeDecodeError, ValueError, ET.ParseError, json.JSONDecodeError) as exc:
+    except json.JSONDecodeError:
+        result["error"] = "SAM Broadcaster input configuration is invalid JSON."
+    except (OSError, UnicodeDecodeError, ValueError, ET.ParseError) as exc:
         result["error"] = str(exc)
     return result
 
