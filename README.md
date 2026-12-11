@@ -99,7 +99,7 @@ Radio Metadata currently includes **31 input connector types**:
 8. **StationPlaylist Studio** — XML file input.
 9. **RadioDJ** — Now Playing Info text file.
 10. **RadioBOSS** — authenticated HTTP metadata notifications.
-11. **Myriad OCP** — Billboard XML file.
+11. **Myriad OCP** — OCP Pro TCP/IP XML template push, plus the Myriad Playout Billboard XML file option.
 12. **NextKast OnAir** — HTTP metadata receiver.
 13. **MegaSeg** — authenticated HTTP GET/POST and JSON-over-TCP metadata input (MegaSeg 6.3+).
 14. **NPR Composer 2** — legacy widget API.
