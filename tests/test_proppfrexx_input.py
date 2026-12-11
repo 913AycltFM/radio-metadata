@@ -8,6 +8,20 @@ from app import main
 
 
 class ProppFrexxInputTests(unittest.IsolatedAsyncioTestCase):
+    async def test_invalid_json_configuration_returns_offline_error(self):
+        source = self.source(Path('/tmp/unused'))
+        source["input_config"] = "{invalid"
+        result = await main.read_proppfrexx_input(source, record_history=False)
+        self.assertFalse(result["online"])
+        self.assertIn("invalid JSON", result["error"])
+
+    async def test_non_object_configuration_returns_clear_error(self):
+        source = self.source(Path('/tmp/unused'))
+        source["input_config"] = "[]"
+        result = await main.read_proppfrexx_input(source, record_history=False)
+        self.assertFalse(result["online"])
+        self.assertIn("JSON object", result["error"])
+
     def source(self, path, separator="|||"):
         return {
             "id": "proppfrexx-main",
