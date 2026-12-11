@@ -204,6 +204,10 @@ class OutputProfileTests(unittest.TestCase):
             self.assertEqual(saved["output_type"], "omnia9_rds")
             self.assertEqual(database.get_output("omnia-rds")["output_type"], "omnia9_rds")
 
+    def test_numbered_vendor_output_profile_is_valid(self):
+        item = OutputCreate(name="2wcom C02", output_type="2wcom_c02_rds", transport="http", url="https://example.invalid")
+        self.assertEqual(item.output_type, "2wcom_c02_rds")
+
     def test_output_profile_rejects_invalid_identifier(self):
         with self.assertRaises(ValueError):
             OutputCreate(name="Bad profile", output_type="Not A Profile", transport="http", url="https://example.invalid")
