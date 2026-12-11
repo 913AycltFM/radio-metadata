@@ -2197,10 +2197,15 @@ async def read_proppfrexx_input(source: dict[str, Any], *, record_history: bool 
     return result
 
 async def read_icecast_input(client: httpx.AsyncClient, source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
-    config = json.loads(source.get("input_config") or "{}")
-    mountpoint = str(config.get("icecast_mountpoint") or "").strip()
     result = {"id": source["id"], "name": source["name"], "shortcode": source["id"], "input_type": "icecast", "online": False}
     try:
+        try:
+            config = json.loads(source.get("input_config") or "{}")
+        except json.JSONDecodeError as exc:
+            raise ValueError("Icecast input configuration is invalid JSON.") from exc
+        if not isinstance(config, dict):
+            raise ValueError("Icecast input configuration must be a JSON object.")
+        mountpoint = str(config.get("icecast_mountpoint") or "").strip()
         if not mountpoint.startswith("/"):
             raise ValueError("An Icecast mountpoint beginning with / is required.")
         chunks: list[bytes] = []
@@ -2638,9 +2643,6 @@ async def read_otsav_input(source: dict[str, Any], *, record_history: bool = Tru
     OtsAV's published documentation does not define a stable public column/line
     schema, so CSV columns and TXT named capture groups are configured by users.
     """
-    config = json.loads(source.get("input_config") or "{}")
-    configured_path = str(config.get("otsav_path") or source.get("base_url") or "").strip()
-    file_format = str(config.get("otsav_format") or "auto").lower()
     result: dict[str, Any] = {
         "id": source["id"], "name": source["name"],
         "shortcode": source.get("station_id") or source["id"],
@@ -2648,6 +2650,14 @@ async def read_otsav_input(source: dict[str, Any], *, record_history: bool = Tru
         "input_type": "otsav", "online": False,
     }
     try:
+        try:
+            config = json.loads(source.get("input_config") or "{}")
+        except json.JSONDecodeError as exc:
+            raise ValueError("OtsAV input configuration is invalid JSON.") from exc
+        if not isinstance(config, dict):
+            raise ValueError("OtsAV input configuration must be a JSON object.")
+        configured_path = str(config.get("otsav_path") or source.get("base_url") or "").strip()
+        file_format = str(config.get("otsav_format") or "auto").lower()
         if not configured_path or not Path(configured_path).is_absolute():
             raise ValueError("An absolute OtsAV play-log file path or log directory is required.")
         today = datetime.now().strftime("%Y-%m-%d")
@@ -2760,10 +2770,15 @@ async def read_otsav_input(source: dict[str, Any], *, record_history: bool = Tru
 
 async def read_bsiopx_file_input(source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
     """Poll a BSI OpX XML metadata export file using configurable element paths."""
-    config = json.loads(source.get("input_config") or "{}")
-    path = str(config.get("bsiopx_path") or source.get("base_url") or "").strip()
     result = {"id": source["id"], "name": source["name"], "shortcode": source.get("station_id") or source["id"], "station_id": source.get("station_id") or source["id"], "input_type": "bsiopx", "online": False}
     try:
+        try:
+            config = json.loads(source.get("input_config") or "{}")
+        except json.JSONDecodeError as exc:
+            raise ValueError("BSI OpX input configuration is invalid JSON.") from exc
+        if not isinstance(config, dict):
+            raise ValueError("BSI OpX input configuration must be a JSON object.")
+        path = str(config.get("bsiopx_path") or source.get("base_url") or "").strip()
         if not path or not Path(path).is_absolute():
             raise ValueError("An absolute BSI OpX XML metadata file path is required.")
         source_file = Path(path)
