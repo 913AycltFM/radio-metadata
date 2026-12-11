@@ -2689,7 +2689,11 @@ async def read_bsiopx_file_input(source: dict[str, Any], *, record_history: bool
         source_file = Path(path)
         if not source_file.is_file():
             raise ValueError(f"BSI OpX XML metadata file was not found: {path}")
-        content = await asyncio.to_thread(source_file.read_bytes)
+        def read_limited_file() -> bytes:
+            with source_file.open("rb") as handle:
+                return handle.read(65537)
+
+        content = await asyncio.to_thread(read_limited_file)
         if len(content) > 65536:
             raise ValueError("BSI OpX XML metadata file exceeds 64 KiB.")
         root = ET.fromstring(content)
