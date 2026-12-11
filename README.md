@@ -83,7 +83,7 @@ HTTPS requires a public DNS domain name; do not enter a bare IP address. If HTTP
 
 ## Input connectors
 
-Radio Metadata currently includes **21 input connector types**:
+Radio Metadata currently includes **22 input connector types**:
 
 1. **AzuraCast** — API polling.
 2. **Generic HTTP/HTTPS** — configurable JSON/XML requests, authentication, headers, and field mapping.
@@ -106,6 +106,7 @@ Radio Metadata currently includes **21 input connector types**:
 19. **PlayoutONE Pro** — MetaRadio TCP/XML push.
 20. **PlayoutONE Standard (free)** — Monitor Text File output.
 21. **ProppFrexx OnAir** — event-driven text-file export using EXEC_WRITE_FILE.
+22. **RCS Zetta** — Zetta Lite XML over a dedicated TCP listener.
 
 Connector availability means the application contains an input implementation; it does **not** imply vendor certification or live interoperability testing. Where live vendor testing has not been performed, automated tests use representative fixtures and the setup guide describes the expected input format. File-based inputs must be readable by the Radio Metadata service account; for Windows playout systems feeding a Linux server, this commonly requires a shared folder mounted on the server.
 
@@ -127,7 +128,7 @@ Dedicated setup guides:
 
 Generic HTTP, file, TCP, RSS/Atom, and Icecast inputs are configured directly in the dashboard.
 
-**Radio.Cloud compatibility research:** MetaRadio lists Radio.Cloud as an input, but the publicly accessible vendor material located so far does not document a supported metadata export format, endpoint, authentication method, or push protocol for a third-party receiver. Radio.Cloud is therefore still a compatibility target, not one of the 21 implemented connectors. We will add a dedicated connector only after the vendor interface or a real sample feed is available; we will not guess at a private API.
+**Radio.Cloud compatibility research:** MetaRadio lists Radio.Cloud as an input, but the publicly accessible vendor material located so far does not document a supported metadata export format, endpoint, authentication method, or push protocol for a third-party receiver. Radio.Cloud is therefore still a compatibility target, not one of the 22 implemented connectors. We will add a dedicated connector only after the vendor interface or a real sample feed is available; we will not guess at a private API.
 
 The input list is a subset of the broader MetaRadio compatibility catalogue supplied as the project's feature-parity reference. Other automation systems and syndication sources remain on the roadmap until their protocols are researched, implemented, and tested. Radio Metadata does not transmit RF or playout audio; metadata input compatibility is separate from encoder and streaming-output compatibility.
 
