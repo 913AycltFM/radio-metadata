@@ -11,7 +11,7 @@ PAD = {
         "dateTime": "2026-12-10T14:30:00-06:00",
         "hostName": "rdairplay-1",
         "machine": 1,
-        "onAirFlag": True,
+        "onairFlag": True,
         "mode": "Automatic",
         "service": {"name": "Main FM", "description": "Main log"},
         "log": {"name": "Weekday"},
@@ -183,6 +183,62 @@ class RivendellInputTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(received["on_air"])
         self.assertIsNotNone(received["received_at"])
         dispatch.assert_not_awaited()
+
+
+    async def test_accepts_legacy_camel_case_on_air_flag_alias(self):
+        source = self.source()
+        update = {
+            "padUpdate": {
+                "onAirFlag": True,
+                "now": {"title": "Alias Test", "artist": "Artist"},
+            }
+        }
+        with patch("app.main.record_now_playing", return_value=False), patch(
+            "app.main.dispatch_metadata", new_callable=AsyncMock
+        ):
+            await main.process_rivendell_pad(source, update)
+        received = next(item for item in main.latest_stations if item["id"] == source["id"])
+        self.assertTrue(received["on_air"])
+
+    async def test_processes_consecutive_pad_documents(self):
+        source = self.source()
+        first = {"padUpdate": {"now": {"title": "First Track", "artist": "A"}}}
+        second = {"padUpdate": {"now": {"title": "Second Track", "artist": "B"}}}
+        payload = (json.dumps(first) + json.dumps(second)).encode("utf-8")
+        accepted = asyncio.Event()
+
+        async def client(reader, writer):
+            writer.write(payload)
+            await writer.drain()
+            accepted.set()
+            writer.close()
+            await writer.wait_closed()
+
+        server = await asyncio.start_server(client, "127.0.0.1", 0)
+        port = server.sockets[0].getsockname()[1]
+        source["input_config"] = json.dumps({
+            "rivendell_host": "127.0.0.1", "rivendell_port": port, "rivendell_extended": False
+        })
+        with patch("app.main.record_now_playing", return_value=True), patch(
+            "app.main.dispatch_metadata", new_callable=AsyncMock
+        ) as dispatch:
+            worker = asyncio.create_task(main._rivendell_feed_worker(source))
+            try:
+                await asyncio.wait_for(accepted.wait(), timeout=2)
+                for _ in range(40):
+                    received = next((item for item in main.latest_stations if item.get("id") == source["id"]), None)
+                    if received and received.get("title") == "Second Track":
+                        break
+                    await asyncio.sleep(0.01)
+            finally:
+                worker.cancel()
+                with self.assertRaises(asyncio.CancelledError):
+                    await worker
+                server.close()
+                await server.wait_closed()
+        self.assertEqual(received["title"], "Second Track")
+        self.assertEqual(dispatch.await_count, 2)
+
 
 
 if __name__ == "__main__":
