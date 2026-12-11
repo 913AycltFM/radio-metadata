@@ -151,7 +151,7 @@ class LetsEncryptRequest(BaseModel):
 
 class InputCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "aeron", "acrcloud", "icecast", "radiodj", "radioboss", "mairlist", "megaseg", "myriadocp", "myriadocp_tcp", "nextkast", "nprcomposer", "nprmetapub", "omniplayer", "openweather", "otsav", "playitlive", "playoutone", "playoutone_standard", "proppfrexx", "rcszetta", "rivendell", "sambroadcaster", "scottstudio", "simian", "zararadio", "zenon", "zenofm", "wideorbit", "xdevel", "audiovault", "axeltech", "dalet51e", "encodad", "djb", "imediatech", "jazler"] = "azuracast"
+    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "aeron", "acrcloud", "icecast", "radiodj", "radioboss", "mairlist", "megaseg", "myriadocp", "myriadocp_tcp", "nextkast", "nprcomposer", "nprmetapub", "spinitron", "omniplayer", "openweather", "otsav", "playitlive", "playoutone", "playoutone_standard", "proppfrexx", "rcszetta", "rivendell", "sambroadcaster", "scottstudio", "simian", "zararadio", "zenon", "zenofm", "wideorbit", "xdevel", "audiovault", "axeltech", "dalet51e", "encodad", "djb", "imediatech", "jazler"] = "azuracast"
     base_url: HttpUrl | None = None
     request_method: Literal["GET", "POST"] = "GET"
     response_format: Literal["json", "xml"] = "json"
@@ -210,6 +210,7 @@ class InputCreate(BaseModel):
     station_id: str = Field(default="", max_length=120)
     metapub_service_id: str = Field(default="streams", max_length=80)
     metapub_api_key: str = Field(default="", max_length=512)
+    spinitron_api_key: str = Field(default="", max_length=512)
     metapub_timezone: str = Field(default="America/Chicago", max_length=80)
     weather_api_key: str = Field(default="", max_length=512)
     weather_location: str = Field(default="", max_length=160)
@@ -232,6 +233,11 @@ class InputCreate(BaseModel):
         if self.input_type == "azuracast":
             if self.base_url is None or not self.station_shortcode.strip():
                 raise ValueError("AzuraCast inputs require a server URL and station shortcode.")
+        elif self.input_type == "spinitron":
+            if not re.fullmatch(r"[A-Za-z0-9._~-]{12,512}", self.spinitron_api_key.strip()):
+                raise ValueError("Spinitron requires the station API key from Admin → Automation & API.")
+            if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", self.station_id.strip()):
+                raise ValueError("Spinitron requires a destination station ID using letters, numbers, dots, underscores, or hyphens.")
         elif self.input_type == "nprmetapub":
             fqdn = self.station_shortcode.strip().lower()
             if not re.fullmatch(r"(?=.{1,253}$)[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?", fqdn) or ".." in fqdn:
@@ -880,11 +886,11 @@ def input_payload(
         "id": safe_id,
         "name": item.name.strip(),
         "input_type": item.input_type,
-        "base_url": (f"tcp://0.0.0.0:{item.scottstudio_port}" if item.input_type == "scottstudio" else f"tcp://{item.audiovault_host.strip()}:{item.audiovault_port}" if item.input_type == "audiovault" else f"tcp://{item.tcp_host.strip()}:{item.tcp_port}" if item.input_type == "tcp" else item.sambroadcaster_path.strip() if item.input_type == "sambroadcaster" else f"tcp://0.0.0.0:{item.myriadocp_tcp_port}" if item.input_type == "myriadocp_tcp" else item.file_path.strip() if item.input_type in {"file", "stationplaylist", "aeron", "radiodj", "myriadocp", "omniplayer", "axeltech", "dalet51e", "encodad", "djb", "imediatech", "jazler"} else item.playitlive_path.strip() if item.input_type == "playitlive" else item.playoutone_standard_path.strip() if item.input_type == "playoutone_standard" else item.proppfrexx_path.strip() if item.input_type == "proppfrexx" else f"tcp://0.0.0.0:{item.playoutone_port}" if item.input_type == "playoutone" else f"tcp://{item.rivendell_host.strip()}:{item.rivendell_port}" if item.input_type == "rivendell" else f"tcp://0.0.0.0:{item.rcszetta_port}" if item.input_type == "rcszetta" else item.zararadio_path.strip() if item.input_type == "zararadio" else item.wideorbit_nowplaying_path.strip() if item.input_type == "wideorbit" and item.wideorbit_mode == "file" else f"tcp://0.0.0.0:{item.wideorbit_nowplaying_port}" if item.input_type == "wideorbit" else f"https://api.zeno.fm/mounts/metadata/subscribe/{item.zenofm_mount_point.strip()}" if item.input_type == "zenofm" else f"tcp://0.0.0.0:{item.xdevel_port}" if item.input_type == "xdevel" else f"/api/zenon/{safe_id}" if item.input_type == "zenon" else item.simian_path.strip() if item.input_type == "simian" else item.otsav_path.strip() if item.input_type == "otsav" else str(item.audio_url).rstrip("/") if item.input_type == "acrcloud" and item.audio_url else str(item.base_url).rstrip("/") if item.base_url else "https://contentdepot.prss.org" if item.input_type == "nprmetapub" else "https://api.openweathermap.org/data/2.5/weather" if item.input_type == "openweather" else ""),
+        "base_url": (f"tcp://0.0.0.0:{item.scottstudio_port}" if item.input_type == "scottstudio" else f"tcp://{item.audiovault_host.strip()}:{item.audiovault_port}" if item.input_type == "audiovault" else f"tcp://{item.tcp_host.strip()}:{item.tcp_port}" if item.input_type == "tcp" else item.sambroadcaster_path.strip() if item.input_type == "sambroadcaster" else f"tcp://0.0.0.0:{item.myriadocp_tcp_port}" if item.input_type == "myriadocp_tcp" else item.file_path.strip() if item.input_type in {"file", "stationplaylist", "aeron", "radiodj", "myriadocp", "omniplayer", "axeltech", "dalet51e", "encodad", "djb", "imediatech", "jazler"} else item.playitlive_path.strip() if item.input_type == "playitlive" else item.playoutone_standard_path.strip() if item.input_type == "playoutone_standard" else item.proppfrexx_path.strip() if item.input_type == "proppfrexx" else f"tcp://0.0.0.0:{item.playoutone_port}" if item.input_type == "playoutone" else f"tcp://{item.rivendell_host.strip()}:{item.rivendell_port}" if item.input_type == "rivendell" else f"tcp://0.0.0.0:{item.rcszetta_port}" if item.input_type == "rcszetta" else item.zararadio_path.strip() if item.input_type == "zararadio" else item.wideorbit_nowplaying_path.strip() if item.input_type == "wideorbit" and item.wideorbit_mode == "file" else f"tcp://0.0.0.0:{item.wideorbit_nowplaying_port}" if item.input_type == "wideorbit" else f"https://api.zeno.fm/mounts/metadata/subscribe/{item.zenofm_mount_point.strip()}" if item.input_type == "zenofm" else f"tcp://0.0.0.0:{item.xdevel_port}" if item.input_type == "xdevel" else f"/api/zenon/{safe_id}" if item.input_type == "zenon" else item.simian_path.strip() if item.input_type == "simian" else item.otsav_path.strip() if item.input_type == "otsav" else str(item.audio_url).rstrip("/") if item.input_type == "acrcloud" and item.audio_url else str(item.base_url).rstrip("/") if item.base_url else "https://contentdepot.prss.org" if item.input_type == "nprmetapub" else "https://spinitron.com/api" if item.input_type == "spinitron" else "https://api.openweathermap.org/data/2.5/weather" if item.input_type == "openweather" else ""),
         "station_shortcode": item.zenofm_mount_point.strip() if item.input_type == "zenofm" else item.station_shortcode.strip(),
         "station_id": item.station_id.strip(),
         "webhook_secret_hash": webhook_secret_hash,
-        "input_config": json.dumps({"request_method":item.request_method,"response_format":item.response_format,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"audiovault_host":item.audiovault_host.strip(),"audiovault_port":item.audiovault_port,"audiovault_version":item.audiovault_version,"icecast_mountpoint":item.icecast_mountpoint.strip(),"radiodj_separator":item.radiodj_separator,"playitlive_path":item.playitlive_path.strip(),"playitlive_separator":item.playitlive_separator,"playoutone_standard_path":item.playoutone_standard_path.strip(),"playoutone_standard_separator":item.playoutone_standard_separator,"proppfrexx_path":item.proppfrexx_path.strip(),"proppfrexx_separator":item.proppfrexx_separator,"file_path":item.file_path,"sambroadcaster_path":item.sambroadcaster_path.strip(),"simian_path":item.simian_path.strip(),"zararadio_path":item.zararadio_path.strip(),"zararadio_format":item.zararadio_format,"zararadio_separator":item.zararadio_separator,"zenon_item_path":item.zenon_item_path.strip(),"zenofm_mount_point":item.zenofm_mount_point.strip(),"wideorbit_mode":item.wideorbit_mode,"wideorbit_nowplaying_path":item.wideorbit_nowplaying_path.strip(),"wideorbit_upcoming_path":item.wideorbit_upcoming_path.strip(),"wideorbit_nowplaying_port":item.wideorbit_nowplaying_port,"wideorbit_upcoming_port":item.wideorbit_upcoming_port,"xdevel_port":item.xdevel_port,"xdevel_separator":item.xdevel_separator,"xdevel_framing":item.xdevel_framing,"djb_format":item.djb_format,"file_format":("xml" if item.input_type in {"stationplaylist", "aeron", "myriadocp", "omniplayer", "axeltech", "dalet51e", "encodad", "imediatech"} else item.file_format),"field_mapping":item.field_mapping,"acrcloud_host":item.acrcloud_host.strip(),"acrcloud_access_key":item.acrcloud_access_key.strip(),"acrcloud_access_secret":item.acrcloud_access_secret,"acrcloud_sample_seconds":item.acrcloud_sample_seconds,"metapub_service_id":item.metapub_service_id.strip(),"metapub_api_key":item.metapub_api_key.strip(),"metapub_timezone":item.metapub_timezone.strip(),"weather_api_key":item.weather_api_key.strip(),"weather_location":item.weather_location.strip(),"weather_latitude":item.weather_latitude,"weather_longitude":item.weather_longitude,"weather_units":item.weather_units,"weather_language":item.weather_language.strip(),"otsav_path":item.otsav_path.strip(),"otsav_format":item.otsav_format,"otsav_csv_has_header":item.otsav_csv_has_header,"otsav_csv_delimiter":item.otsav_csv_delimiter,"otsav_csv_mapping":item.otsav_csv_mapping,"otsav_text_pattern":item.otsav_text_pattern.strip(),"otsav_timezone":item.otsav_timezone.strip(),"playoutone_port":item.playoutone_port,"playoutone_mapping":item.playoutone_mapping,"rcszetta_port":item.rcszetta_port,"rivendell_host":item.rivendell_host.strip(),"rivendell_port":item.rivendell_port,"rivendell_extended":item.rivendell_extended,"scottstudio_port":item.scottstudio_port,"megaseg_tcp_port":item.megaseg_tcp_port,"myriadocp_tcp_port":item.myriadocp_tcp_port}),
+        "input_config": json.dumps({"request_method":item.request_method,"response_format":item.response_format,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"audiovault_host":item.audiovault_host.strip(),"audiovault_port":item.audiovault_port,"audiovault_version":item.audiovault_version,"icecast_mountpoint":item.icecast_mountpoint.strip(),"radiodj_separator":item.radiodj_separator,"playitlive_path":item.playitlive_path.strip(),"playitlive_separator":item.playitlive_separator,"playoutone_standard_path":item.playoutone_standard_path.strip(),"playoutone_standard_separator":item.playoutone_standard_separator,"proppfrexx_path":item.proppfrexx_path.strip(),"proppfrexx_separator":item.proppfrexx_separator,"file_path":item.file_path,"sambroadcaster_path":item.sambroadcaster_path.strip(),"simian_path":item.simian_path.strip(),"zararadio_path":item.zararadio_path.strip(),"zararadio_format":item.zararadio_format,"zararadio_separator":item.zararadio_separator,"zenon_item_path":item.zenon_item_path.strip(),"zenofm_mount_point":item.zenofm_mount_point.strip(),"wideorbit_mode":item.wideorbit_mode,"wideorbit_nowplaying_path":item.wideorbit_nowplaying_path.strip(),"wideorbit_upcoming_path":item.wideorbit_upcoming_path.strip(),"wideorbit_nowplaying_port":item.wideorbit_nowplaying_port,"wideorbit_upcoming_port":item.wideorbit_upcoming_port,"xdevel_port":item.xdevel_port,"xdevel_separator":item.xdevel_separator,"xdevel_framing":item.xdevel_framing,"djb_format":item.djb_format,"file_format":("xml" if item.input_type in {"stationplaylist", "aeron", "myriadocp", "omniplayer", "axeltech", "dalet51e", "encodad", "imediatech"} else item.file_format),"field_mapping":item.field_mapping,"acrcloud_host":item.acrcloud_host.strip(),"acrcloud_access_key":item.acrcloud_access_key.strip(),"acrcloud_access_secret":item.acrcloud_access_secret,"acrcloud_sample_seconds":item.acrcloud_sample_seconds,"metapub_service_id":item.metapub_service_id.strip(),"metapub_api_key":item.metapub_api_key.strip(),"spinitron_api_key":item.spinitron_api_key.strip(),"metapub_timezone":item.metapub_timezone.strip(),"weather_api_key":item.weather_api_key.strip(),"weather_location":item.weather_location.strip(),"weather_latitude":item.weather_latitude,"weather_longitude":item.weather_longitude,"weather_units":item.weather_units,"weather_language":item.weather_language.strip(),"otsav_path":item.otsav_path.strip(),"otsav_format":item.otsav_format,"otsav_csv_has_header":item.otsav_csv_has_header,"otsav_csv_delimiter":item.otsav_csv_delimiter,"otsav_csv_mapping":item.otsav_csv_mapping,"otsav_text_pattern":item.otsav_text_pattern.strip(),"otsav_timezone":item.otsav_timezone.strip(),"playoutone_port":item.playoutone_port,"playoutone_mapping":item.playoutone_mapping,"rcszetta_port":item.rcszetta_port,"rivendell_host":item.rivendell_host.strip(),"rivendell_port":item.rivendell_port,"rivendell_extended":item.rivendell_extended,"scottstudio_port":item.scottstudio_port,"megaseg_tcp_port":item.megaseg_tcp_port,"myriadocp_tcp_port":item.myriadocp_tcp_port}),
         "enabled": item.enabled,
         "poll_interval_seconds": item.poll_interval_seconds,
     }
@@ -1967,6 +1973,61 @@ def _spi_event_window(event: ET.Element, programme_start: datetime) -> tuple[dat
     return None, None
 
 
+async def read_spinitron_input(client: httpx.AsyncClient, source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
+    """Read the latest station spin from the Spinitron v2 API."""
+    config = json.loads(source.get("input_config") or "{}")
+    api_key = str(config.get("spinitron_api_key") or "").strip()
+    station_id = str(source.get("station_id") or source["id"])
+    result: dict[str, Any] = {
+        "id": source["id"], "name": source["name"], "shortcode": station_id,
+        "station_id": station_id, "input_type": "spinitron", "online": False,
+    }
+    try:
+        if not api_key:
+            raise ValueError("Spinitron station API key is missing. Add it from Admin → Automation & API.")
+        base_url = str(source.get("base_url") or "https://spinitron.com/api").rstrip("/")
+        parsed = urlsplit(base_url)
+        if parsed.scheme != "https" or parsed.hostname != "spinitron.com" or parsed.path not in {"", "/api"} or parsed.query or parsed.fragment:
+            raise ValueError("Spinitron API URL must be https://spinitron.com/api.")
+        response = await client.get(f"{base_url}/spins", params={"count": 1},
+            headers={"Authorization": f"Bearer {api_key}", "Accept": "application/json"})
+        response.raise_for_status()
+        if len(response.content) > 524288:
+            raise ValueError("Spinitron response exceeds 512 KiB.")
+        data = response.json()
+        if not isinstance(data, dict) or not isinstance(data.get("items"), list):
+            raise ValueError("Spinitron response did not contain the expected spins items list.")
+        if not data["items"]:
+            raise ValueError("Spinitron returned no recent spins for this station.")
+        spin = data["items"][0]
+        if not isinstance(spin, dict):
+            raise ValueError("Spinitron returned an invalid spin record.")
+        title, artist = str(spin.get("song") or "").strip(), str(spin.get("artist") or "").strip()
+        if not title or not artist:
+            raise ValueError("The latest Spinitron spin is missing its song title or artist.")
+        started = _spi_datetime(str(spin.get("start") or ""))
+        timezone_name = str(spin.get("timezone") or "America/New_York")
+        try:
+            zone = ZoneInfo(timezone_name)
+        except ZoneInfoNotFoundError:
+            zone = ZoneInfo("America/New_York")
+        result.update({"online": True, "title": title, "artist": artist,
+            "album": str(spin.get("release") or "").strip(),
+            "genre": str(spin.get("genre") or "").strip(),
+            "label": str(spin.get("label") or "").strip(),
+            "composer": str(spin.get("composer") or "").strip(),
+            "played_at": started.isoformat() if started else None,
+            "spin_id": spin.get("id"), "spin_timezone": timezone_name,
+            "received_at": datetime.now(timezone.utc).isoformat()})
+        if started:
+            result["spin_start_local"] = started.astimezone(zone).isoformat()
+        if record_history:
+            result["metadata_changed"] = record_now_playing(result, result["received_at"])
+    except (httpx.HTTPError, ValueError, TypeError, KeyError) as exc:
+        result["error"] = str(exc)
+    return result
+
+
 async def read_npr_metapub_input(client: httpx.AsyncClient, source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
     '''Read NPR PRSS National MetaPub RadioDNS Program Information (PI).'''
     config = json.loads(source.get('input_config') or '{}')
@@ -2294,6 +2355,8 @@ async def read_station(client: httpx.AsyncClient, source: dict[str, Any], *, rec
         return await read_openweather_input(client, source, record_history=record_history)
     if source.get("input_type") == "nprmetapub":
         return await read_npr_metapub_input(client, source, record_history=record_history)
+    if source.get("input_type") == "spinitron":
+        return await read_spinitron_input(client, source, record_history=record_history)
     if source.get("input_type") == "nprcomposer":
         return await read_npr_composer_input(client, source, record_history=record_history)
     if source.get("input_type") == "radiodj":
@@ -2353,7 +2416,7 @@ async def poll_sources(due_only: bool = False) -> list[dict[str, Any]]:
     global latest_stations, last_polled
     async with poll_lock:
         all_enabled_inputs = [item for item in list_inputs() if item["enabled"]]
-        sources = [item for item in all_enabled_inputs if item["input_type"] in {"azuracast", "http", "rss", "tcp", "file", "stationplaylist", "aeron", "myriadocp", "omniplayer", "sambroadcaster", "icecast", "radiodj", "nprcomposer", "nprmetapub", "openweather", "otsav", "playitlive", "playoutone_standard", "proppfrexx", "simian", "dalet51e", "encodad", "djb", "imediatech"} or (item["input_type"] == "wideorbit" and item.get("wideorbit_mode", "file") == "file")]
+        sources = [item for item in all_enabled_inputs if item["input_type"] in {"azuracast", "http", "rss", "tcp", "file", "stationplaylist", "aeron", "myriadocp", "omniplayer", "sambroadcaster", "icecast", "radiodj", "nprcomposer", "nprmetapub", "spinitron", "openweather", "otsav", "playitlive", "playoutone_standard", "proppfrexx", "simian", "dalet51e", "encodad", "djb", "imediatech"} or (item["input_type"] == "wideorbit" and item.get("wideorbit_mode", "file") == "file")]
         active_ids = {item["id"] for item in all_enabled_inputs}
         latest_by_id = {item["id"]: item for item in latest_stations if item["id"] in active_ids}
         now = asyncio.get_running_loop().time()
@@ -4203,6 +4266,8 @@ async def test_saved_input_connection(input_id: str) -> dict[str, Any]:
 async def create_input(item: InputCreate) -> dict[str, Any]:
     if item.input_type == "acrcloud" and (not item.acrcloud_access_key.strip() or not item.acrcloud_access_secret.strip()):
         raise HTTPException(status_code=422, detail="ACRCloud access key and access secret are required.")
+    if item.input_type == "spinitron" and not item.spinitron_api_key.strip():
+        raise HTTPException(status_code=422, detail="Spinitron station API key is required.")
     if item.input_type == "nprmetapub" and not item.metapub_api_key.strip():
         raise HTTPException(status_code=422, detail="NPR PRSS MetaPub National PI requires the API client ID supplied by NPR Distribution.")
     if item.input_type == "openweather" and not item.weather_api_key.strip():
@@ -4245,7 +4310,7 @@ async def update_input(input_id: str, item: InputUpdate) -> dict[str, Any]:
     payload = input_payload(item, input_id)
     if item.input_type == "megaseg" and existing.get("input_type") == "megaseg":
         payload["webhook_secret_hash"] = existing.get("webhook_secret_hash")
-    if item.input_type in {"http", "acrcloud", "nprmetapub", "openweather"} and existing.get("input_config"):
+    if item.input_type in {"http", "acrcloud", "nprmetapub", "spinitron", "openweather"} and existing.get("input_config"):
         previous_config = json.loads(existing["input_config"] or "{}")
         next_config = json.loads(payload["input_config"])
         if item.input_type == "http" and item.auth_type == previous_config.get("auth_type"):
@@ -4254,6 +4319,8 @@ async def update_input(input_id: str, item: InputUpdate) -> dict[str, Any]:
             secrets_to_keep = ("acrcloud_access_key", "acrcloud_access_secret")
         elif item.input_type == "nprmetapub":
             secrets_to_keep = ("metapub_api_key",)
+        elif item.input_type == "spinitron":
+            secrets_to_keep = ("spinitron_api_key",)
         elif item.input_type == "openweather":
             secrets_to_keep = ("weather_api_key",)
         else:
@@ -4264,6 +4331,10 @@ async def update_input(input_id: str, item: InputUpdate) -> dict[str, Any]:
         payload["input_config"] = json.dumps(next_config)
         if item.input_type == "acrcloud" and (not next_config.get("acrcloud_access_key") or not next_config.get("acrcloud_access_secret")):
             raise HTTPException(status_code=422, detail="ACRCloud access key and access secret are required.")
+    if item.input_type == "spinitron":
+        saved_config = json.loads(payload.get("input_config") or "{}")
+        if not saved_config.get("spinitron_api_key"):
+            raise HTTPException(status_code=422, detail="Spinitron station API key is required.")
     if item.input_type == "nprmetapub":
         saved_config = json.loads(payload.get("input_config") or "{}")
         if not saved_config.get("metapub_api_key"):
