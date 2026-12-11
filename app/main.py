@@ -2323,15 +2323,27 @@ async def read_npr_composer_input(client: httpx.AsyncClient, source: dict[str, A
         if not re.fullmatch(r"[A-Fa-f0-9]{24}", ucs):
             raise ValueError("NPR Composer 2 UCS / widget ID must be 24 hexadecimal characters.")
         endpoint = f"https://api.composer.nprstations.org/v1/widget/{ucs}/now"
-        response = await client.get(
+        async with client.stream(
+            "GET",
             endpoint,
             params={"format": "json", "style": "v2", "show_song": "true"},
             headers={"Accept": "application/json"},
-        )
-        response.raise_for_status()
-        if len(response.content) > 524288:
-            raise ValueError("NPR Composer response exceeds 512 KiB.")
-        data = response.json()
+        ) as response:
+            response.raise_for_status()
+            chunks: list[bytes] = []
+            total_bytes = 0
+            async for chunk in response.aiter_bytes():
+                total_bytes += len(chunk)
+                if total_bytes > 524288:
+                    raise ValueError("NPR Composer response exceeds 512 KiB.")
+                chunks.append(chunk)
+            bounded_response = httpx.Response(
+                response.status_code,
+                headers=response.headers,
+                content=b"".join(chunks),
+                request=response.request,
+            )
+        data = bounded_response.json()
         if not isinstance(data, dict):
             raise ValueError("NPR Composer response must be a JSON object.")
         on_now = data.get("onNow") or data.get("on_now") or {}
