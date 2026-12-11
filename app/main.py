@@ -2047,17 +2047,26 @@ async def read_radiodj_input(source: dict[str, Any], *, record_history: bool = T
 
 async def read_playitlive_input(source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
     """Read a PlayIt Live Tools > Now Playing text-file target."""
-    config = json.loads(source.get("input_config") or "{}")
-    path = str(config.get("playitlive_path") or source.get("base_url") or "").strip()
-    separator = str(config.get("playitlive_separator") or "|||")
     result = {"id": source["id"], "name": source["name"], "shortcode": source.get("station_id") or source["id"], "station_id": source.get("station_id") or source["id"], "input_type": "playitlive", "online": False}
     try:
+        try:
+            config = json.loads(source.get("input_config") or "{}")
+        except json.JSONDecodeError as exc:
+            raise ValueError("PlayIt Live input configuration is invalid JSON.") from exc
+        if not isinstance(config, dict):
+            raise ValueError("PlayIt Live input configuration must be a JSON object.")
+        path = str(config.get("playitlive_path") or source.get("base_url") or "").strip()
+        separator = str(config.get("playitlive_separator") or "|||")
         if not path or not Path(path).is_absolute():
             raise ValueError("An absolute PlayIt Live Now Playing text-file path is required.")
         source_file = Path(path)
         if not source_file.is_file():
             raise ValueError(f"PlayIt Live Now Playing file was not found: {path}")
-        content = await asyncio.to_thread(source_file.read_bytes)
+        def read_limited_file() -> bytes:
+            with source_file.open("rb") as handle:
+                return handle.read(65537)
+
+        content = await asyncio.to_thread(read_limited_file)
         if len(content) > 65536:
             raise ValueError("PlayIt Live Now Playing file exceeds 64 KiB.")
         lines = content.decode("utf-8-sig").strip().splitlines()
@@ -2093,17 +2102,26 @@ async def read_playitlive_input(source: dict[str, Any], *, record_history: bool 
 
 async def read_playoutone_standard_input(source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
     """Read a PlayoutONE Monitor Text File output using Standard-compatible tags."""
-    config = json.loads(source.get("input_config") or "{}")
-    path = str(config.get("playoutone_standard_path") or source.get("base_url") or "").strip()
-    separator = str(config.get("playoutone_standard_separator") or "|||")
     result = {"id": source["id"], "name": source["name"], "shortcode": source.get("station_id") or source["id"], "station_id": source.get("station_id") or source["id"], "input_type": "playoutone_standard", "online": False}
     try:
+        try:
+            config = json.loads(source.get("input_config") or "{}")
+        except json.JSONDecodeError as exc:
+            raise ValueError("PlayoutONE Standard input configuration is invalid JSON.") from exc
+        if not isinstance(config, dict):
+            raise ValueError("PlayoutONE Standard input configuration must be a JSON object.")
+        path = str(config.get("playoutone_standard_path") or source.get("base_url") or "").strip()
+        separator = str(config.get("playoutone_standard_separator") or "|||")
         if not path or not Path(path).is_absolute():
             raise ValueError("An absolute PlayoutONE Standard Monitor Text File path is required.")
         source_file = Path(path)
         if not source_file.is_file():
             raise ValueError(f"PlayoutONE Standard metadata file was not found: {path}")
-        content = await asyncio.to_thread(source_file.read_bytes)
+        def read_limited_file() -> bytes:
+            with source_file.open("rb") as handle:
+                return handle.read(65537)
+
+        content = await asyncio.to_thread(read_limited_file)
         if len(content) > 65536:
             raise ValueError("PlayoutONE Standard metadata file exceeds 64 KiB.")
         lines = content.decode("utf-8-sig").strip().splitlines()
@@ -2132,17 +2150,26 @@ async def read_playoutone_standard_input(source: dict[str, Any], *, record_histo
 
 async def read_proppfrexx_input(source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
     """Read a ProppFrexx OnAir EXEC_WRITE_FILE now-playing export."""
-    config = json.loads(source.get("input_config") or "{}")
-    path = str(config.get("proppfrexx_path") or source.get("base_url") or "").strip()
-    separator = str(config.get("proppfrexx_separator") or "|||")
     result = {"id": source["id"], "name": source["name"], "shortcode": source.get("station_id") or source["id"], "station_id": source.get("station_id") or source["id"], "input_type": "proppfrexx", "online": False}
     try:
+        try:
+            config = json.loads(source.get("input_config") or "{}")
+        except json.JSONDecodeError as exc:
+            raise ValueError("ProppFrexx input configuration is invalid JSON.") from exc
+        if not isinstance(config, dict):
+            raise ValueError("ProppFrexx input configuration must be a JSON object.")
+        path = str(config.get("proppfrexx_path") or source.get("base_url") or "").strip()
+        separator = str(config.get("proppfrexx_separator") or "|||")
         if not path or not Path(path).is_absolute():
             raise ValueError("An absolute ProppFrexx OnAir metadata file path is required.")
         source_file = Path(path)
         if not source_file.is_file():
             raise ValueError(f"ProppFrexx OnAir metadata file was not found: {path}")
-        content = await asyncio.to_thread(source_file.read_bytes)
+        def read_limited_file() -> bytes:
+            with source_file.open("rb") as handle:
+                return handle.read(65537)
+
+        content = await asyncio.to_thread(read_limited_file)
         if len(content) > 65536:
             raise ValueError("ProppFrexx OnAir metadata file exceeds 64 KiB.")
         lines = content.decode("utf-8-sig").strip().splitlines()
