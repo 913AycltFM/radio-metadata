@@ -20,7 +20,7 @@ Playout and automation systems can provide metadata to either workflow. FM encod
 ## Current capabilities
 
 - FastAPI dashboard and JSON API.
-- 26 implemented input connector types, with connector-specific setup and parsing documented below; configurations are stored persistently in SQLite.
+- 27 implemented input connector types, with connector-specific setup and parsing documented below; configurations are stored persistently in SQLite.
 - Dedicated PlayoutONE Pro MetaRadio TCP/XML push listener with configurable port and XML field mapping; see [PlayoutONE Pro integration](docs/PLAYOUTONE_PRO.md).
 - Background polling, current now-playing metadata, DJ status, listener count, and next track.
 - Automatic SQLite song-history capture when an observed track changes.
@@ -111,6 +111,7 @@ Radio Metadata currently includes **26 input connector types**:
 24. **SAM Broadcaster PRO** — dedicated XML reader for SAM's HTML Output / Now Playing file.
 25. **Scott Studio SS32** — Type-E XML now-playing over a dedicated TCP listener.
 26. **BSI Simian Pro 2.3** — Dynamic HTML `MetaNow` XML file polling.
+27. **ZaraRadio 1.6.2** — `CurrentSong.txt` polling with ID3 or filename-based artist/title parsing.
 
 Connector availability means the application contains an input implementation; it does **not** imply vendor certification or live interoperability testing. Where live vendor testing has not been performed, automated tests use representative fixtures and the setup guide describes the expected input format. File-based inputs must be readable by the Radio Metadata service account; for Windows playout systems feeding a Linux server, this commonly requires a shared folder mounted on the server.
 
@@ -132,6 +133,7 @@ Dedicated setup guides:
 - [SAM Broadcaster PRO](docs/SAM_BROADCASTER.md) — SAM HTML Output XML template and file-based now-playing reader.
 - [Scott Studio SS32](docs/SCOTT_STUDIO_SS32.md) — Type-E XML now-playing over TCP; SS32 connects to Radio Metadata.
 - [BSI Simian Pro 2.3](docs/SIMIAN_PRO_23.md) — Dynamic HTML `MetaNow` XML file polling.
+- [ZaraRadio 1.6.2](docs/ZARARADIO_1_6_2.md) — `CurrentSong.txt` file input, ID3 tags, and filename formats.
 - [BSI Simian Pro 2.3](docs/SIMIAN_PRO_23.md) — Dynamic HTML `MetaNow` XML file polling.
 - [StationPlaylist Studio](docs/STATIONPLAYLIST_STUDIO.md)
 
