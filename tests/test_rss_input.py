@@ -14,42 +14,62 @@ class FakeResponse:
 
 
 class RssInputTests(unittest.IsolatedAsyncioTestCase):
-    async def test_rss_item_maps_title_and_author(self):
-        xml = b"""<?xml version="1.0"?><rss version="2.0"><channel><item><title>Morning Show</title><author>DJ Example</author><category>Music</category></item></channel></rss>"""
+    async def _read(self, xml, mapping):
         client = type("Client", (), {"get": AsyncMock(return_value=FakeResponse(xml))})()
         source = {
-            "id": "rss-source", "name": "RSS Source", "base_url": "https://example.com/feed.xml",
-            "input_config": json.dumps({"field_mapping": {"title": "title", "artist": "author", "album": "category"}}),
+            "id": "feed-source", "name": "Feed Source",
+            "base_url": "https://example.com/feed.xml",
+            "input_config": json.dumps({"field_mapping": mapping}),
         }
         result = await read_rss_input(client, source, record_history=False)
+        client.get.assert_awaited_once()
+        return result
+
+    async def test_rss_item_maps_title_author_and_category(self):
+        xml = b"""<?xml version="1.0"?><rss version="2.0"><channel><item><title>Morning Show</title><author>DJ Example</author><category>Music</category></item></channel></rss>"""
+        result = await self._read(xml, {"title": "title", "artist": "author", "album": "category"})
         self.assertTrue(result["online"])
         self.assertEqual(result["title"], "Morning Show")
         self.assertEqual(result["artist"], "DJ Example")
         self.assertEqual(result["album"], "Music")
-        client.get.assert_awaited_once()
 
-    async def test_atom_feed_supports_namespaced_entries(self):
-        xml = b"""<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Latest Track</title><author><name>Radio DJ</name></author></entry></feed>"""
-        client = type("Client", (), {"get": AsyncMock(return_value=FakeResponse(xml))})()
-        source = {
-            "id": "atom-source", "name": "Atom Source", "base_url": "https://example.com/feed.atom",
-            "input_config": json.dumps({"field_mapping": {"title": "title", "artist": "author"}}),
-        }
-        result = await read_rss_input(client, source, record_history=False)
+    async def test_atom_feed_supports_namespaced_entries_and_feed_author(self):
+        xml = b"""<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>Station Feed</title><author><name>Radio DJ</name></author><entry><title>Latest Track</title><updated>2026-12-11T10:00:00Z</updated></entry></feed>"""
+        result = await self._read(xml, {"title": "title", "artist": "author"})
         self.assertTrue(result["online"])
         self.assertEqual(result["title"], "Latest Track")
         self.assertEqual(result["artist"], "Radio DJ")
 
+    async def test_atom_uses_newest_updated_entry_not_document_order(self):
+        xml = b"""<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Older Track</title><updated>2026-12-10T10:00:00Z</updated></entry><entry><title>Newer Track</title><updated>2026-12-11T10:00:00Z</updated></entry></feed>"""
+        result = await self._read(xml, {"title": "title"})
+        self.assertTrue(result["online"])
+        self.assertEqual(result["title"], "Newer Track")
+
+    async def test_rss_uses_newest_pubdate_and_dublin_core_creator(self):
+        xml = b"""<rss xmlns:dc="http://purl.org/dc/elements/1.1/"><channel><item><title>Older</title><pubDate>Wed, 10 Dec 2025 10:00:00 GMT</pubDate><dc:creator>Old DJ</dc:creator></item><item><title>Newer</title><pubDate>Thu, 11 Dec 2026 10:00:00 GMT</pubDate><dc:creator>Current DJ</dc:creator></item></channel></rss>"""
+        result = await self._read(xml, {"title": "title", "artist": "author"})
+        self.assertTrue(result["online"])
+        self.assertEqual(result["title"], "Newer")
+        self.assertEqual(result["artist"], "Current DJ")
+
+    async def test_rss_enclosure_url_can_map_to_artwork(self):
+        xml = b"""<rss><channel><item><title>Track</title><enclosure url="https://example.com/cover.jpg" type="image/jpeg"/></item></channel></rss>"""
+        result = await self._read(xml, {"title": "title", "art": "image"})
+        self.assertTrue(result["online"])
+        self.assertEqual(result["art"], "https://example.com/cover.jpg")
+
     async def test_feed_without_items_returns_clear_error(self):
         xml = b"<rss><channel><title>Empty feed</title></channel></rss>"
-        client = type("Client", (), {"get": AsyncMock(return_value=FakeResponse(xml))})()
-        source = {
-            "id": "rss-source", "name": "RSS Source", "base_url": "https://example.com/feed.xml",
-            "input_config": json.dumps({"field_mapping": {"title": "title"}}),
-        }
-        result = await read_rss_input(client, source, record_history=False)
+        result = await self._read(xml, {"title": "title"})
         self.assertFalse(result["online"])
         self.assertIn("no RSS items", result["error"])
+
+    async def test_oversized_feed_is_rejected(self):
+        xml = b"<rss><channel>" + (b" " * (262145)) + b"</channel></rss>"
+        result = await self._read(xml, {"title": "title"})
+        self.assertFalse(result["online"])
+        self.assertIn("exceeds 256 KiB", result["error"])
 
 
 if __name__ == "__main__":
