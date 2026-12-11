@@ -718,7 +718,7 @@ def save_output(item: dict[str, Any]) -> dict[str, Any]:
                 content_type=excluded.content_type, payload_template=excluded.payload_template,
                 server_config=excluded.server_config,
                 enabled=excluded.enabled, updated_at=CURRENT_TIMESTAMP
-        """, {**item, "transport": item.get("transport", "http"), "host": item.get("host", ""), "port": item.get("port"), "append_newline": int(bool(item.get("append_newline", True))), "server_config": json.dumps({k:item.get(k) for k in ("server_username","server_password","mount","stream_id")}), "enabled": int(bool(item["enabled"]))})
+        """, {**item, "transport": item.get("transport", "http"), "host": item.get("host", ""), "port": item.get("port"), "append_newline": int(bool(item.get("append_newline", True))), "server_config": json.dumps({k:item.get(k) for k in ("server_username","server_password","mount","stream_id","file_path")}), "enabled": int(bool(item["enabled"]))})
     return get_output(item["id"]) or item
 
 
