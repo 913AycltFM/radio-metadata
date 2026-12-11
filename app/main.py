@@ -820,7 +820,7 @@ def input_payload(
         "name": item.name.strip(),
         "input_type": item.input_type,
         "base_url": (f"tcp://0.0.0.0:{item.scottstudio_port}" if item.input_type == "scottstudio" else f"tcp://{item.tcp_host.strip()}:{item.tcp_port}" if item.input_type == "tcp" else item.sambroadcaster_path.strip() if item.input_type == "sambroadcaster" else item.file_path.strip() if item.input_type in {"file", "stationplaylist", "radiodj", "myriadocp", "omniplayer"} else item.playitlive_path.strip() if item.input_type == "playitlive" else item.playoutone_standard_path.strip() if item.input_type == "playoutone_standard" else item.proppfrexx_path.strip() if item.input_type == "proppfrexx" else f"tcp://0.0.0.0:{item.playoutone_port}" if item.input_type == "playoutone" else f"tcp://{item.rivendell_host.strip()}:{item.rivendell_port}" if item.input_type == "rivendell" else f"tcp://0.0.0.0:{item.rcszetta_port}" if item.input_type == "rcszetta" else item.zararadio_path.strip() if item.input_type == "zararadio" else f"https://api.zeno.fm/mounts/metadata/subscribe/{item.zenofm_mount_point.strip()}" if item.input_type == "zenofm" else f"/api/zenon/{safe_id}" if item.input_type == "zenon" else item.simian_path.strip() if item.input_type == "simian" else item.otsav_path.strip() if item.input_type == "otsav" else str(item.audio_url).rstrip("/") if item.input_type == "acrcloud" and item.audio_url else str(item.base_url).rstrip("/") if item.base_url else "https://contentdepot.prss.org" if item.input_type == "nprmetapub" else "https://api.openweathermap.org/data/2.5/weather" if item.input_type == "openweather" else ""),
-        "station_shortcode": item.station_shortcode.strip(),
+        "station_shortcode": item.zenofm_mount_point.strip() if item.input_type == "zenofm" else item.station_shortcode.strip(),
         "station_id": item.station_id.strip(),
         "webhook_secret_hash": webhook_secret_hash,
         "input_config": json.dumps({"request_method":item.request_method,"response_format":item.response_format,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"icecast_mountpoint":item.icecast_mountpoint.strip(),"radiodj_separator":item.radiodj_separator,"playitlive_path":item.playitlive_path.strip(),"playitlive_separator":item.playitlive_separator,"playoutone_standard_path":item.playoutone_standard_path.strip(),"playoutone_standard_separator":item.playoutone_standard_separator,"proppfrexx_path":item.proppfrexx_path.strip(),"proppfrexx_separator":item.proppfrexx_separator,"file_path":item.file_path,"sambroadcaster_path":item.sambroadcaster_path.strip(),"simian_path":item.simian_path.strip(),"zararadio_path":item.zararadio_path.strip(),"zararadio_format":item.zararadio_format,"zararadio_separator":item.zararadio_separator,"zenon_item_path":item.zenon_item_path.strip(),"zenofm_mount_point":item.zenofm_mount_point.strip(),"file_format":("xml" if item.input_type in {"stationplaylist", "myriadocp", "omniplayer"} else item.file_format),"field_mapping":item.field_mapping,"acrcloud_host":item.acrcloud_host.strip(),"acrcloud_access_key":item.acrcloud_access_key.strip(),"acrcloud_access_secret":item.acrcloud_access_secret,"acrcloud_sample_seconds":item.acrcloud_sample_seconds,"metapub_service_id":item.metapub_service_id.strip(),"metapub_api_key":item.metapub_api_key.strip(),"metapub_timezone":item.metapub_timezone.strip(),"weather_api_key":item.weather_api_key.strip(),"weather_location":item.weather_location.strip(),"weather_latitude":item.weather_latitude,"weather_longitude":item.weather_longitude,"weather_units":item.weather_units,"weather_language":item.weather_language.strip(),"otsav_path":item.otsav_path.strip(),"otsav_format":item.otsav_format,"otsav_csv_has_header":item.otsav_csv_has_header,"otsav_csv_delimiter":item.otsav_csv_delimiter,"otsav_csv_mapping":item.otsav_csv_mapping,"otsav_text_pattern":item.otsav_text_pattern.strip(),"otsav_timezone":item.otsav_timezone.strip(),"playoutone_port":item.playoutone_port,"playoutone_mapping":item.playoutone_mapping,"rcszetta_port":item.rcszetta_port,"rivendell_host":item.rivendell_host.strip(),"rivendell_port":item.rivendell_port,"rivendell_extended":item.rivendell_extended,"scottstudio_port":item.scottstudio_port}),
@@ -2711,7 +2711,7 @@ async def process_zenofm_event(source: dict[str, Any], payload: dict[str, str]) 
 async def _zenofm_feed_worker(source: dict[str, Any]) -> None:
     """Subscribe to Zeno.FM's live SSE metadata endpoint and reconnect on failure."""
     config = json.loads(source.get("input_config") or "{}")
-    mount_point = str(config.get("zenofm_mount_point") or "").strip()
+    mount_point = str(source.get("zenofm_mount_point") or config.get("zenofm_mount_point") or "").strip()
     endpoint = f"https://api.zeno.fm/mounts/metadata/subscribe/{mount_point}"
     timeout = httpx.Timeout(connect=8.0, read=None, write=8.0, pool=8.0)
     while True:
@@ -2769,7 +2769,7 @@ async def zenofm_connection_manager() -> None:
             for input_id, task in list(zenofm_tasks.items()):
                 source = desired.get(input_id)
                 signature = json.dumps(
-                    {"base_url": source.get("base_url"), "input_config": source.get("input_config"), "station_id": source.get("station_id")},
+                    {"base_url": source.get("base_url"), "zenofm_mount_point": source.get("zenofm_mount_point"), "station_id": source.get("station_id")},
                     sort_keys=True,
                 ) if source else ""
                 if not source or zenofm_task_configs.get(input_id) != signature:
@@ -2792,7 +2792,7 @@ async def zenofm_connection_manager() -> None:
                         _zenofm_feed_worker(source), name=f"radio-metadata-zenofm-{input_id}"
                     )
                     zenofm_task_configs[input_id] = json.dumps(
-                        {"base_url": source.get("base_url"), "input_config": source.get("input_config"), "station_id": source.get("station_id")},
+                        {"base_url": source.get("base_url"), "zenofm_mount_point": source.get("zenofm_mount_point"), "station_id": source.get("station_id")},
                         sort_keys=True,
                     )
         except asyncio.CancelledError:
