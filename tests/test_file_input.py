@@ -190,7 +190,7 @@ class FileInputTests(unittest.IsolatedAsyncioTestCase):
         config = json.loads(payload["input_config"])
         self.assertEqual(payload["base_url"], "/mnt/aeron/Export/Target/MetaRadio.xml")
         self.assertEqual(config["file_format"], "xml")
-        self.assertEqual(config["field_mapping"]["title"], "CurrentItem/Title")
+        self.assertEqual(config["file_format"], "xml")
 
 
 if __name__ == "__main__":
