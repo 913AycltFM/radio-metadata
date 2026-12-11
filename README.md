@@ -104,7 +104,7 @@ Radio Metadata currently includes **32 input connector types**:
 12. **Myriad OCP** — OCP Pro TCP/IP XML template push, plus the Myriad Playout Billboard XML file option.
 13. **NextKast OnAir** — HTTP metadata receiver.
 14. **MegaSeg** — authenticated HTTP GET/POST and JSON-over-TCP metadata input (MegaSeg 6.3+).
-15. **NPR Composer 2** — legacy widget API.
+15. **NPR Composer 2 (retired)** — legacy widget API retained for existing station widgets only; not a current NPR service or a Cadence integration.
 16. **NPR PRSS MetaPub** — National RadioDNS Program Information XML feed.
 17. **OmniPlayer** — configurable Now Playing XML file.
 18. **OpenWeather** — current weather API.
