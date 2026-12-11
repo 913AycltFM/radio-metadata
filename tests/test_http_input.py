@@ -52,6 +52,16 @@ class HttpInputTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(result["online"])
         self.assertIn("JSON object", result["error"])
 
+    async def test_rejects_invalid_field_mapping_shapes(self):
+        for mapping in ([], {"artist": ["artist"], "title": "title"}, {"artist": "artist"}):
+            result = await read_http_input(FakeClient(FakeResponse({})), {
+                "id": "http-source", "name": "HTTP Source",
+                "base_url": "https://example.com/metadata",
+                "input_config": json.dumps({"field_mapping": mapping}),
+            }, record_history=False)
+            self.assertFalse(result["online"])
+            self.assertIn("field mapping", result["error"].lower())
+
     async def test_rejects_invalid_custom_headers_and_methods(self):
         for config, expected in [
             ({"custom_headers": []}, "custom headers"),
