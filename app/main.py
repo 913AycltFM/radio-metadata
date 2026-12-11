@@ -827,7 +827,7 @@ class OutputCreate(BaseModel):
                 raise ValueError("Server URL must not contain credentials, query parameters, or a fragment.")
             if self.transport == "icecast" and not self.mount.strip().startswith("/"):
                 raise ValueError("Icecast mountpoint must begin with /.")
-        elif not self.host.strip() or self.port is None:
+        elif self.transport in {"tcp", "udp"} and (not self.host.strip() or self.port is None):
             raise ValueError("TCP and UDP outputs require a host and port.")
         return self
 
