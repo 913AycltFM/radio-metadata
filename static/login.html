@@ -5,7 +5,28 @@
 </style></head><body><main class="shell"><img class="logo" src="/static/logo.svg" alt="Radio MetaData"><section class="card"><div class="eyebrow">STATION CONTROL</div><h1 id="heading">Welcome back</h1><p id="intro">Sign in to manage your radio metadata platform.</p><form id="auth-form"><label for="username">Username</label><input id="username" name="username" autocomplete="username" minlength="3" maxlength="64" required><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" minlength="12" maxlength="256" required><button id="submit" type="submit">Sign in</button><div class="error" id="error" role="alert"></div></form><div class="hint" id="hint">Your account protects station connections, metadata settings, and output destinations.</div></section><div class="footer">Radio MetaData · Independent Radio Metadata Management</div></main>
 <script>
 const form=document.getElementById("auth-form"),heading=document.getElementById("heading"),intro=document.getElementById("intro"),button=document.getElementById("submit"),password=document.getElementById("password"),hint=document.getElementById("hint");let setup=false;
+function authMessage(detail){
+ if(typeof detail==="string")return detail;
+ if(Array.isArray(detail)){
+  const messages=detail.map(item=>{
+   if(!item||typeof item!=="object")return String(item);
+   const field=Array.isArray(item.loc)?item.loc.filter(x=>x!=="body").join(" → "):"";
+   const label=field==="username"?"Username":field==="password"?"Password":field||"Sign-in details";
+   let message=String(item.msg||item.message||"Check this value.").replace(/^Value error,\\s*/i,"");
+   if(message.toLowerCase()==="field required")message="This field is required.";
+   if(message.toLowerCase().includes("at least"))message=message.replace(/at least (\\d+)/i,"must contain at least $1");
+   return label+": "+message;
+  });
+  return messages.length?"Please correct the following:\\n• "+messages.join("\\n• "):"Check your sign-in details and try again.";
+ }
+ if(detail&&typeof detail==="object"){
+  if(detail.detail!=null)return authMessage(detail.detail);
+  if(typeof detail.message==="string")return detail.message;
+  return "The sign-in request was rejected. Check your username and password.";
+ }
+ return "Sign-in failed. Check your username and password.";
+}
 async function init(){try{const r=await fetch("/api/auth/status");const s=await r.json();if(s.authenticated){location.replace("/dashboard");return}setup=s.setup_required;if(setup){heading.textContent="Create administrator";intro.textContent="Set up the administrator account for this Radio MetaData installation.";button.textContent="Create account";password.autocomplete="new-password";hint.textContent="This one-time setup creates the first administrator. Choose a strong password of at least 12 characters."}}catch(e){document.getElementById("error").textContent="Unable to contact the application server."}}
-form.addEventListener("submit",async e=>{e.preventDefault();button.disabled=true;document.getElementById("error").textContent="";const payload={username:document.getElementById("username").value.trim(),password:password.value};try{const r=await fetch(setup?"/api/auth/setup":"/api/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});const data=await r.json();if(!r.ok)throw new Error(data.detail||"Sign-in failed.");location.replace("/dashboard")}catch(err){document.getElementById("error").textContent=err.message;button.disabled=false}});
+form.addEventListener("submit",async e=>{e.preventDefault();button.disabled=true;document.getElementById("error").textContent="";const payload={username:document.getElementById("username").value.trim(),password:password.value};try{const r=await fetch(setup?"/api/auth/setup":"/api/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});const data=await r.json();if(!r.ok)throw new Error(authMessage(data.detail));location.replace("/dashboard")}catch(err){document.getElementById("error").textContent=authMessage(err.message);button.disabled=false}});
 init();
 </script></body></html>
