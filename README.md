@@ -22,8 +22,7 @@ Playout and automation systems can provide metadata to either workflow. FM encod
 ## Current capabilities
 
 - FastAPI dashboard and JSON API.
-- 49 input connector choices, with connector-specific setup and parsing documented below; configurations are stored persistently in SQLite.
-- Configurable BreakawayCD MQTT JSON subscription with broker, exact topic, TLS, QoS, optional credentials, and nested JSON field mapping; the vendor's exact topic/payload schema remains station-configured until verified against a real installation.
+- 50 input connector choices, with connector-specific setup and parsing documented below; configurations are stored persistently in SQLite.
 - Configurable BreakawayCD MQTT JSON subscription with broker, exact topic, TLS, QoS, optional credentials, and nested JSON field mapping; the vendor's exact topic/payload schema remains station-configured until verified against a real installation.
 - Dedicated PlayoutONE Pro MetaRadio TCP/XML push listener with configurable port and XML field mapping; see [PlayoutONE Pro integration](docs/PLAYOUTONE_PRO.md).
 - Dedicated Spinitron v2 API polling input for recent spins using station-scoped Bearer authentication; see [Spinitron integration](docs/SPINITRON.md).
@@ -93,7 +92,7 @@ HTTPS requires a public DNS domain name; do not enter a bare IP address. If HTTP
 
 ## Input connectors
 
-Radio Metadata currently includes **49 input connector choices**, listed alphabetically:
+Radio Metadata currently includes **50 input connector choices**, listed alphabetically:
 
 1. **ACRCloud** — music fingerprinting from captured audio.
 2. **AerOn Studio** — configurable XML OnAir export file.
@@ -140,10 +139,11 @@ Radio Metadata currently includes **49 input connector choices**, listed alphabe
 43. **StationPlaylist Studio** — XML file input.
 44. **VirtualDJ** — latest played-track entry from Track History M3U; history-delay based, not deck-aware live output.
 45. **WideOrbit Radio Automation** — Start Play XML via file polling or TCP push, with optional Stack Change upcoming-track data.
-46. **Xdevel X-Automation** — candidate Xuploader TCP text input; framing and payload still require a representative capture before native compatibility is claimed.
-47. **ZaraRadio 1.6.2** — `CurrentSong.txt` polling with ID3 or filename-based artist/title parsing.
-48. **Zeno.FM** — live now-playing metadata through Zeno's Server-Sent Events subscription API.
-49. **Zenon Media** — Nowplaying Playlist Export using authenticated XML Web POST with configurable item and field paths.
+46. **WestwoodOne Satellite** — configurable UDP listener supporting DPS= text with a station-defined regex or delimited/CSV packets with configurable separator and column mapping; live receiver packet verification remains outstanding. See [WestwoodOne integration](docs/WESTWOODONE.md).
+47. **Xdevel X-Automation** — candidate Xuploader TCP text input; framing and payload still require a representative capture before native compatibility is claimed.
+48. **ZaraRadio 1.6.2** — `CurrentSong.txt` polling with ID3 or filename-based artist/title parsing.
+49. **Zeno.FM** — live now-playing metadata through Zeno's Server-Sent Events subscription API.
+50. **Zenon Media** — Nowplaying Playlist Export using authenticated XML Web POST with configurable item and field paths.
 
 Connector availability means the application contains an input implementation; it does **not** imply vendor certification or live interoperability testing. Where live vendor testing has not been performed, automated tests use representative fixtures and the setup guide describes the expected input format. File-based inputs must be readable by the Radio Metadata service account; for Windows playout systems feeding a Linux server, this commonly requires a shared folder mounted on the server.
 
@@ -169,6 +169,7 @@ Dedicated setup guides:
 - [RCS Zetta](docs/RCS_ZETTA.md) — dedicated Zetta Lite XML TCP push
 - [Zeno.FM](docs/ZENO_FM.md) — live now-playing metadata through the Zeno.FM Server-Sent Events endpoint.
 - [Zenon Media](docs/ZENON_MEDIA.md) — Nowplaying Playlist Export XML over authenticated Web POST receiver.
+- [WestwoodOne Satellite](docs/WESTWOODONE.md) — UDP DPS= and delimited input with configurable packet parsing.
 - [WideOrbit Radio Automation](docs/WIDEORBIT_RADIO_AUTOMATION.md) — Start Play XML file or TCP input, with optional Stack Change upcoming-track data.
 - [Xdevel X-Automation](docs/XDEVEL_XAUTOMATION.md) — Xuploader TCP integration research; waiting for a raw payload capture or vendor framing specification.
 - [Rivendell](docs/RIVENDELL.md) — native PAD JSON TCP feed, including standard and extended feed ports.
