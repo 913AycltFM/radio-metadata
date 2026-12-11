@@ -42,6 +42,18 @@ class XdevelInputTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(config["xdevel_port"], 3610)
         self.assertEqual(config["xdevel_framing"], "null")
 
+    def test_input_payload_persists_udp_settings(self):
+        item = main.InputCreate(name="Xdevel UDP", input_type="xdevel", station_id="main_fm", xdevel_protocol="udp", xdevel_port=3611)
+        payload = main.input_payload(item)
+        self.assertEqual(payload["base_url"], "udp://0.0.0.0:3611")
+        config = json.loads(payload["input_config"])
+        self.assertEqual(config["xdevel_protocol"], "udp")
+        self.assertEqual(config["xdevel_port"], 3611)
+
+    def test_rejects_invalid_transport(self):
+        with self.assertRaises(Exception):
+            main.InputCreate(name="Xdevel", input_type="xdevel", station_id="main_fm", xdevel_protocol="sctp")
+
     def test_parses_artist_title_and_preserves_title_hyphens(self):
         parsed = main.parse_xdevel_line("Artist Name - Song - Remastered")
         self.assertEqual(parsed, {"artist": "Artist Name", "title": "Song - Remastered"})
@@ -55,6 +67,17 @@ class XdevelInputTests(unittest.IsolatedAsyncioTestCase):
         for value in ("", "Artist only", " - Title", "Artist - "):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 main.parse_xdevel_line(value)
+
+    async def test_udp_datagram_processes_one_artist_title_record(self):
+        main.latest_stations.clear()
+        source = self.source()
+        source["input_config"] = json.dumps({"xdevel_protocol": "udp", "xdevel_separator": " - ", "xdevel_port": 3611})
+        with patch("app.main.record_now_playing", return_value=True) as record, patch("app.main.dispatch_metadata", new_callable=AsyncMock) as dispatch:
+            accepted = await main.process_xdevel_record(source, b"Artist from UDP - UDP Track")
+        self.assertTrue(accepted)
+        self.assertEqual(record.call_args.args[0]["artist"], "Artist from UDP")
+        self.assertEqual(record.call_args.args[0]["title"], "UDP Track")
+        dispatch.assert_awaited_once()
 
     async def test_records_metadata_and_dispatches(self):
         main.latest_stations.clear()
