@@ -151,7 +151,7 @@ class LetsEncryptRequest(BaseModel):
 
 class InputCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "acrcloud", "icecast", "radiodj", "radioboss", "mairlist", "megaseg", "myriadocp", "nextkast", "nprcomposer", "nprmetapub", "omniplayer", "openweather", "otsav", "playitlive", "playoutone", "playoutone_standard", "proppfrexx", "rcszetta", "rivendell"] = "azuracast"
+    input_type: Literal["azuracast", "webhook", "http", "rss", "tcp", "file", "stationplaylist", "acrcloud", "icecast", "radiodj", "radioboss", "mairlist", "megaseg", "myriadocp", "nextkast", "nprcomposer", "nprmetapub", "omniplayer", "openweather", "otsav", "playitlive", "playoutone", "playoutone_standard", "proppfrexx", "rcszetta", "rivendell", "sambroadcaster"] = "azuracast"
     base_url: HttpUrl | None = None
     request_method: Literal["GET", "POST"] = "GET"
     response_format: Literal["json", "xml"] = "json"
@@ -163,6 +163,7 @@ class InputCreate(BaseModel):
     tcp_host: str = Field(default="", max_length=253)
     tcp_port: int | None = Field(default=None, ge=1, le=65535)
     file_path: str = Field(default="", max_length=2048)
+    sambroadcaster_path: str = Field(default="", max_length=2048)
     file_format: Literal["json", "xml"] = "json"
     field_mapping: dict[str, str] = Field(default_factory=lambda: {"artist":"artist","title":"title","album":"album","art":"artwork_url"})
     acrcloud_host: str = Field(default="", max_length=253)
@@ -320,6 +321,9 @@ class InputCreate(BaseModel):
             allowed = {"artist","title","album","art","duration","asset_type","dj","listeners","next_title"}
             if set(self.field_mapping)-allowed or not self.field_mapping.get("title"):
                 raise ValueError("Map a JSON field to Title; only supported metadata fields can be mapped.")
+        elif self.input_type == "sambroadcaster":
+            if not self.sambroadcaster_path.strip() or not Path(self.sambroadcaster_path).is_absolute():
+                raise ValueError("SAM Broadcaster requires an absolute Now Playing XML file path.")
         elif self.input_type in {"file", "stationplaylist", "myriadocp", "omniplayer"}:
             if not self.file_path.strip() or not Path(self.file_path).is_absolute():
                 raise ValueError("File inputs require an absolute path.")
@@ -780,11 +784,11 @@ def input_payload(
         "id": safe_id,
         "name": item.name.strip(),
         "input_type": item.input_type,
-        "base_url": (f"tcp://{item.tcp_host.strip()}:{item.tcp_port}" if item.input_type == "tcp" else item.file_path.strip() if item.input_type in {"file", "stationplaylist", "radiodj", "myriadocp", "omniplayer"} else item.playitlive_path.strip() if item.input_type == "playitlive" else item.playoutone_standard_path.strip() if item.input_type == "playoutone_standard" else item.proppfrexx_path.strip() if item.input_type == "proppfrexx" else f"tcp://0.0.0.0:{item.playoutone_port}" if item.input_type == "playoutone" else f"tcp://{item.rivendell_host.strip()}:{item.rivendell_port}" if item.input_type == "rivendell" else f"tcp://0.0.0.0:{item.rcszetta_port}" if item.input_type == "rcszetta" else item.otsav_path.strip() if item.input_type == "otsav" else str(item.audio_url).rstrip("/") if item.input_type == "acrcloud" and item.audio_url else str(item.base_url).rstrip("/") if item.base_url else "https://contentdepot.prss.org" if item.input_type == "nprmetapub" else "https://api.openweathermap.org/data/2.5/weather" if item.input_type == "openweather" else ""),
+        "base_url": (f"tcp://{item.tcp_host.strip()}:{item.tcp_port}" if item.input_type == "tcp" else item.sambroadcaster_path.strip() if item.input_type == "sambroadcaster" else item.file_path.strip() if item.input_type in {"file", "stationplaylist", "radiodj", "myriadocp", "omniplayer"} else item.playitlive_path.strip() if item.input_type == "playitlive" else item.playoutone_standard_path.strip() if item.input_type == "playoutone_standard" else item.proppfrexx_path.strip() if item.input_type == "proppfrexx" else f"tcp://0.0.0.0:{item.playoutone_port}" if item.input_type == "playoutone" else f"tcp://{item.rivendell_host.strip()}:{item.rivendell_port}" if item.input_type == "rivendell" else f"tcp://0.0.0.0:{item.rcszetta_port}" if item.input_type == "rcszetta" else item.otsav_path.strip() if item.input_type == "otsav" else str(item.audio_url).rstrip("/") if item.input_type == "acrcloud" and item.audio_url else str(item.base_url).rstrip("/") if item.base_url else "https://contentdepot.prss.org" if item.input_type == "nprmetapub" else "https://api.openweathermap.org/data/2.5/weather" if item.input_type == "openweather" else ""),
         "station_shortcode": item.station_shortcode.strip(),
         "station_id": item.station_id.strip(),
         "webhook_secret_hash": webhook_secret_hash,
-        "input_config": json.dumps({"request_method":item.request_method,"response_format":item.response_format,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"icecast_mountpoint":item.icecast_mountpoint.strip(),"radiodj_separator":item.radiodj_separator,"playitlive_path":item.playitlive_path.strip(),"playitlive_separator":item.playitlive_separator,"playoutone_standard_path":item.playoutone_standard_path.strip(),"playoutone_standard_separator":item.playoutone_standard_separator,"proppfrexx_path":item.proppfrexx_path.strip(),"proppfrexx_separator":item.proppfrexx_separator,"file_path":item.file_path,"file_format":("xml" if item.input_type in {"stationplaylist", "myriadocp", "omniplayer"} else item.file_format),"field_mapping":item.field_mapping,"acrcloud_host":item.acrcloud_host.strip(),"acrcloud_access_key":item.acrcloud_access_key.strip(),"acrcloud_access_secret":item.acrcloud_access_secret,"acrcloud_sample_seconds":item.acrcloud_sample_seconds,"metapub_service_id":item.metapub_service_id.strip(),"metapub_api_key":item.metapub_api_key.strip(),"metapub_timezone":item.metapub_timezone.strip(),"weather_api_key":item.weather_api_key.strip(),"weather_location":item.weather_location.strip(),"weather_latitude":item.weather_latitude,"weather_longitude":item.weather_longitude,"weather_units":item.weather_units,"weather_language":item.weather_language.strip(),"otsav_path":item.otsav_path.strip(),"otsav_format":item.otsav_format,"otsav_csv_has_header":item.otsav_csv_has_header,"otsav_csv_delimiter":item.otsav_csv_delimiter,"otsav_csv_mapping":item.otsav_csv_mapping,"otsav_text_pattern":item.otsav_text_pattern.strip(),"otsav_timezone":item.otsav_timezone.strip(),"playoutone_port":item.playoutone_port,"playoutone_mapping":item.playoutone_mapping,"rcszetta_port":item.rcszetta_port,"rivendell_host":item.rivendell_host.strip(),"rivendell_port":item.rivendell_port,"rivendell_extended":item.rivendell_extended}),
+        "input_config": json.dumps({"request_method":item.request_method,"response_format":item.response_format,"auth_type":item.auth_type,"auth_token":item.auth_token,"auth_username":item.auth_username,"auth_password":item.auth_password,"custom_headers":item.custom_headers,"tcp_host":item.tcp_host,"tcp_port":item.tcp_port,"icecast_mountpoint":item.icecast_mountpoint.strip(),"radiodj_separator":item.radiodj_separator,"playitlive_path":item.playitlive_path.strip(),"playitlive_separator":item.playitlive_separator,"playoutone_standard_path":item.playoutone_standard_path.strip(),"playoutone_standard_separator":item.playoutone_standard_separator,"proppfrexx_path":item.proppfrexx_path.strip(),"proppfrexx_separator":item.proppfrexx_separator,"file_path":item.file_path,"sambroadcaster_path":item.sambroadcaster_path.strip(),"file_format":("xml" if item.input_type in {"stationplaylist", "myriadocp", "omniplayer"} else item.file_format),"field_mapping":item.field_mapping,"acrcloud_host":item.acrcloud_host.strip(),"acrcloud_access_key":item.acrcloud_access_key.strip(),"acrcloud_access_secret":item.acrcloud_access_secret,"acrcloud_sample_seconds":item.acrcloud_sample_seconds,"metapub_service_id":item.metapub_service_id.strip(),"metapub_api_key":item.metapub_api_key.strip(),"metapub_timezone":item.metapub_timezone.strip(),"weather_api_key":item.weather_api_key.strip(),"weather_location":item.weather_location.strip(),"weather_latitude":item.weather_latitude,"weather_longitude":item.weather_longitude,"weather_units":item.weather_units,"weather_language":item.weather_language.strip(),"otsav_path":item.otsav_path.strip(),"otsav_format":item.otsav_format,"otsav_csv_has_header":item.otsav_csv_has_header,"otsav_csv_delimiter":item.otsav_csv_delimiter,"otsav_csv_mapping":item.otsav_csv_mapping,"otsav_text_pattern":item.otsav_text_pattern.strip(),"otsav_timezone":item.otsav_timezone.strip(),"playoutone_port":item.playoutone_port,"playoutone_mapping":item.playoutone_mapping,"rcszetta_port":item.rcszetta_port,"rivendell_host":item.rivendell_host.strip(),"rivendell_port":item.rivendell_port,"rivendell_extended":item.rivendell_extended}),
         "enabled": item.enabled,
         "poll_interval_seconds": item.poll_interval_seconds,
     }
@@ -1055,6 +1059,83 @@ def _coerce_optional_int(value: Any) -> int | None:
         return int(value)
     except (TypeError, ValueError):
         return None
+
+
+def _sam_duration_seconds(value: Any) -> int | None:
+    raw = str(value or "").strip()
+    if not raw:
+        return None
+    try:
+        if ":" in raw:
+            parts = [float(part) for part in raw.split(":")]
+            if len(parts) == 2:
+                seconds = parts[0] * 60 + parts[1]
+            elif len(parts) == 3:
+                seconds = parts[0] * 3600 + parts[1] * 60 + parts[2]
+            else:
+                return None
+            return max(0, min(86400, round(seconds)))
+        return max(0, min(86400, int(float(raw))))
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def _sam_timestamp(value: Any, fallback: str) -> str:
+    raw = str(value or "").strip()
+    if not raw:
+        return fallback
+    try:
+        parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed.astimezone(timezone.utc).isoformat()
+    except ValueError:
+        for pattern in ("%Y-%m-%d %H:%M:%S", "%m/%d/%Y %H:%M:%S", "%m/%d/%Y %I:%M:%S %p"):
+            try:
+                return datetime.strptime(raw, pattern).replace(tzinfo=timezone.utc).isoformat()
+            except ValueError:
+                continue
+    return fallback
+
+
+async def read_sambroadcaster_input(source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
+    """Read SAM Broadcaster PRO's documented SAMBroadcaster XML HTML Output file."""
+    config = json.loads(source.get("input_config") or "{}")
+    path = str(config.get("sambroadcaster_path") or source.get("base_url") or "")
+    result = {"id": source["id"], "name": source["name"], "shortcode": source.get("station_shortcode") or source["id"], "input_type": "sambroadcaster", "online": False}
+    try:
+        if not path or not Path(path).is_absolute():
+            raise ValueError("An absolute SAM Broadcaster Now Playing XML path is required.")
+        content = await asyncio.to_thread(Path(path).read_bytes)
+        if len(content) > 262144:
+            raise ValueError("SAM Broadcaster XML file exceeds 256 KiB.")
+        root = ET.fromstring(content.decode("utf-8-sig"))
+        if root.tag.rsplit("}", 1)[-1] != "SAMBroadcaster":
+            raise ValueError("Expected a SAMBroadcaster XML root element.")
+        values = {
+            key: _read_xml_path(root, key)
+            for key in ("title", "artist", "duration", "startTime", "assetType", "playoutId")
+        }
+        title = str(values.get("title") or "").strip()
+        if not title:
+            raise ValueError("SAM Broadcaster XML title is empty; check the HTML Output template.")
+        received_at = datetime.now(timezone.utc).isoformat()
+        played_at = _sam_timestamp(values.get("startTime"), received_at)
+        result.update({
+            "online": True,
+            "title": title,
+            "artist": str(values.get("artist") or "").strip(),
+            "duration": _sam_duration_seconds(values.get("duration")),
+            "asset_type": str(values.get("assetType") or "").strip(),
+            "playout_id": str(values.get("playoutId") or "").strip(),
+            "received_at": played_at,
+        })
+        if record_history:
+            result["metadata_changed"] = record_now_playing(result, played_at)
+    except (OSError, UnicodeDecodeError, ValueError, ET.ParseError, json.JSONDecodeError) as exc:
+        result["error"] = str(exc)
+    return result
+
 
 async def read_file_input(source: dict[str, Any], *, record_history: bool = True) -> dict[str, Any]:
     config = json.loads(source.get("input_config") or "{}")
@@ -1788,6 +1869,8 @@ async def read_station(client: httpx.AsyncClient, source: dict[str, Any], *, rec
         return await read_rss_input(client, source, record_history=record_history)
     if source.get("input_type") == "tcp":
         return await read_tcp_input(source, record_history=record_history)
+    if source.get("input_type") == "sambroadcaster":
+        return await read_sambroadcaster_input(source, record_history=record_history)
     if source.get("input_type") in {"file", "stationplaylist", "myriadocp", "omniplayer"}:
         return await read_file_input(source, record_history=record_history)
     endpoint = f"{source['base_url'].rstrip('/')}/api/nowplaying/{source['station_shortcode']}"
@@ -1831,7 +1914,7 @@ async def poll_sources(due_only: bool = False) -> list[dict[str, Any]]:
     global latest_stations, last_polled
     async with poll_lock:
         all_enabled_inputs = [item for item in list_inputs() if item["enabled"]]
-        sources = [item for item in all_enabled_inputs if item["input_type"] in {"azuracast", "http", "rss", "tcp", "file", "stationplaylist", "myriadocp", "omniplayer", "icecast", "radiodj", "nprcomposer", "nprmetapub", "openweather", "otsav", "playitlive", "playoutone_standard", "proppfrexx"}]
+        sources = [item for item in all_enabled_inputs if item["input_type"] in {"azuracast", "http", "rss", "tcp", "file", "stationplaylist", "myriadocp", "omniplayer", "sambroadcaster", "icecast", "radiodj", "nprcomposer", "nprmetapub", "openweather", "otsav", "playitlive", "playoutone_standard", "proppfrexx"}]
         active_ids = {item["id"] for item in all_enabled_inputs}
         latest_by_id = {item["id"]: item for item in latest_stations if item["id"] in active_ids}
         now = asyncio.get_running_loop().time()
