@@ -1113,7 +1113,7 @@ def _simian_duration(value: Any) -> int | None:
     raw = str(value or "").strip()
     if not raw:
         return None
-    if re.fullmatch(r"\\d{1,2}:\\d{2}", raw):
+    if re.fullmatch(r"\d{1,2}:\d{2}", raw):
         minutes, seconds = (int(part) for part in raw.split(":"))
         total = minutes * 60 + seconds
         return total if seconds < 60 and total <= 86400 else None
