@@ -173,6 +173,7 @@ Dedicated setup guides:
 - [WestwoodOne Satellite](docs/WESTWOODONE.md) — UDP DPS= and delimited input with configurable packet parsing.
 - [WideOrbit Radio Automation](docs/WIDEORBIT_RADIO_AUTOMATION.md) — Start Play XML file or TCP input, with optional Stack Change upcoming-track data.
 - [Xdevel X-Automation](docs/XDEVEL_XAUTOMATION.md) — Xuploader TCP/UDP text input, configurable separator and TCP framing; live transport verification pending.
+- [RadioBOSS](docs/RADIOBOSS.md) — authenticated HTTP now-playing notifications; Remote Control API polling is documented but not yet implemented.
 - [Rivendell](docs/RIVENDELL.md) — native PAD JSON TCP feed, including standard and extended feed ports.
 - [SAM Broadcaster PRO](docs/SAM_BROADCASTER.md) — SAM HTML Output XML template and file-based now-playing reader.
 - [Scott Studio SS32](docs/SCOTT_STUDIO_SS32.md) — Type-E XML now-playing over TCP; SS32 connects to Radio Metadata.
