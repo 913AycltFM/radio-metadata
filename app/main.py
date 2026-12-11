@@ -3949,6 +3949,33 @@ def _configured_tcp_listener_inputs(input_type: str, port_key: str, default_port
     return configured
 
 
+def _configured_wideorbit_inputs() -> list[tuple[dict[str, Any], int, int | None]]:
+    """Return valid TCP-mode WideOrbit inputs with their configured listener ports."""
+    configured: list[tuple[dict[str, Any], int, int | None]] = []
+    for item in list_inputs():
+        if item.get("input_type") != "wideorbit" or not item.get("enabled"):
+            continue
+        input_id = item.get("id", "unknown")
+        try:
+            config = json.loads(item.get("input_config") or "{}")
+            if not isinstance(config, dict):
+                raise ValueError("configuration must be a JSON object")
+            if config.get("wideorbit_mode", "file") != "tcp":
+                continue
+            now_port = int(config.get("wideorbit_nowplaying_port") or 12345)
+            upcoming_value = config.get("wideorbit_upcoming_port", 12346)
+            upcoming_port = int(upcoming_value) if upcoming_value not in (None, "", 0, "0") else None
+            for label, port in (("wideorbit_nowplaying_port", now_port), ("wideorbit_upcoming_port", upcoming_port)):
+                if port is not None and not 1024 <= port <= 65535:
+                    raise ValueError(f"{label} must be between 1024 and 65535")
+            if upcoming_port == now_port:
+                raise ValueError("WideOrbit now-playing and upcoming ports must be different")
+            configured.append((item, now_port, upcoming_port))
+        except (json.JSONDecodeError, TypeError, ValueError) as exc:
+            logger.warning("WideOrbit input %s has invalid listener configuration and was skipped: %s", input_id, exc)
+    return configured
+
+
 def _configured_xdevel_inputs(protocol: str) -> list[dict[str, Any]]:
     """Return valid enabled Xdevel inputs for one transport without blocking peers."""
     configured: list[dict[str, Any]] = []
@@ -4100,17 +4127,12 @@ async def wideorbit_listener_loop() -> None:
     """Maintain current and optional upcoming TCP listeners for WideOrbit inputs."""
     while True:
         try:
-            configured = [
-                item for item in list_inputs()
-                if item.get("input_type") == "wideorbit" and item.get("enabled")
-                and item.get("wideorbit_mode") == "tcp"
-            ]
+            configured = _configured_wideorbit_inputs()
             desired: dict[str, tuple[dict[str, Any], str, int]] = {}
-            for source in configured:
-                desired[f'{source["id"]}:now'] = (source, "nowplaying", int(source.get("wideorbit_nowplaying_port") or 12345))
-                upcoming_port = source.get("wideorbit_upcoming_port")
-                if upcoming_port:
-                    desired[f'{source["id"]}:upcoming'] = (source, "upcoming", int(upcoming_port))
+            for source, now_port, upcoming_port in configured:
+                desired[f'{source["id"]}:now'] = (source, "nowplaying", now_port)
+                if upcoming_port is not None:
+                    desired[f'{source["id"]}:upcoming'] = (source, "upcoming", upcoming_port)
             for key, server in list(wideorbit_servers.items()):
                 entry = desired.get(key)
                 signature = json.dumps({
@@ -4124,7 +4146,7 @@ async def wideorbit_listener_loop() -> None:
                     wideorbit_server_configs.pop(key, None)
             occupied = {
                 sock.getsockname()[1]
-                for server in [*playoutone_servers.values(), *rcszetta_servers.values(), *rcsnexgen_servers.values(), *scottstudio_servers.values(), *wideorbit_servers.values()]
+                for server in [*playoutone_servers.values(), *skylla_servers.values(), *rcszetta_servers.values(), *rcsnexgen_servers.values(), *scottstudio_servers.values(), *wideorbit_servers.values()]
                 for sock in (server.sockets or [])
             }
             for key, (source, event_kind, port) in desired.items():
