@@ -969,7 +969,7 @@ class OutputCreate(BaseModel):
         if self.transport == "file" and (not self.file_path.strip() or not Path(self.file_path.strip()).is_absolute()):
             raise ValueError("File output requires an absolute metadata file path.")
         if self.transport == "ftp":
-            if not self.ftp_host.strip() or not self.ftp_username.strip() or not self.ftp_password:
+            if not self.ftp_host.strip() or not self.ftp_username.strip():
                 raise ValueError("FTP requires a host, username, and password.")
             if not self.ftp_remote_path.strip().startswith("/") or any(ord(char) < 32 for char in self.ftp_remote_path):
                 raise ValueError("FTP remote file path must be an absolute server path without control characters.")
