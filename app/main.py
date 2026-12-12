@@ -1065,6 +1065,7 @@ class OutputCreate(BaseModel):
     radioplayer_rpuid: str = Field(default="", max_length=40)
     radioplayer_username: str = Field(default="", max_length=300)
     radioplayer_password: str = Field(default="", max_length=2048)
+    tundracast_group: str = Field(default="MUSIC", max_length=100)
     host: str = Field(default="", max_length=253)
     port: int | None = Field(default=None, ge=1, le=65535)
     append_newline: bool = True
@@ -1085,6 +1086,11 @@ class OutputCreate(BaseModel):
                 raise ValueError("TuneIn Station ID must start with s and contain its numeric station ID, for example s12345.")
             if not self.tunein_partner_id.strip():
                 raise ValueError("TuneIn requires the Partner ID issued by TuneIn.")
+        if self.output_type == "tundracast":
+            if self.transport != "udp":
+                raise ValueError("TundraCast MCS requires UDP delivery.")
+            if not self.tundracast_group.strip() or "|" in self.tundracast_group or any(ord(char) < 32 for char in self.tundracast_group):
+                raise ValueError("TundraCast group must be non-empty and cannot contain pipes or control characters.")
         if self.output_type == "radioplayer":
             if self.transport != "http" or self.method != "POST":
                 raise ValueError("Radioplayer requires HTTPS POST.")
@@ -1183,6 +1189,7 @@ def output_payload(item: OutputCreate, output_id: str | None = None) -> dict[str
         "radioplayer_rpuid": item.radioplayer_rpuid.strip(),
         "radioplayer_username": item.radioplayer_username.strip(),
         "radioplayer_password": item.radioplayer_password,
+        "tundracast_group": item.tundracast_group.strip(),
         "port": item.port, "append_newline": item.append_newline,
         "server_username": item.server_username.strip(), "server_password": item.server_password,
         "mount": item.mount.strip(), "stream_id": item.stream_id,
