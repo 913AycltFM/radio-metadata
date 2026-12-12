@@ -10,6 +10,44 @@ from app.outputs import DEFAULT_TEMPLATE, deliver_output, render_template
 from app.main import OutputCreate
 
 
+class FTPOutputTests(unittest.TestCase):
+    def test_explicit_ftps_upload_sends_rendered_payload(self):
+        class FakeFTP:
+            def __init__(self, timeout): self.calls = []
+            def connect(self, host, port, timeout): self.calls.append(("connect", host, port))
+            def login(self, username, password): self.calls.append(("login", username, password))
+            def prot_p(self): self.calls.append(("prot_p",))
+            def set_pasv(self, enabled): self.calls.append(("passive", enabled))
+            def storbinary(self, command, stream): self.calls.append(("store", command, stream.read()))
+            def quit(self): self.calls.append(("quit",))
+            def close(self): pass
+        with patch("app.outputs.ftplib.FTP_TLS", FakeFTP):
+            result = asyncio.run(deliver_output({
+                "transport": "ftp", "ftp_host": "ftp.example.invalid", "ftp_port": 21,
+                "ftp_username": "station", "ftp_password": "secret",
+                "ftp_remote_path": "/metadata/nowplaying.txt", "ftp_tls": True,
+                "ftp_passive": True, "content_type": "text/plain",
+                "payload_template": "{artist} - {title}",
+            }, {"artist": "Cher", "title": "Believe"}))
+        self.assertTrue(result["success"], result["message"])
+        self.assertIn("FTPS", result["message"])
+
+    def test_ftp_rejects_missing_credentials_or_remote_path(self):
+        result = asyncio.run(deliver_output({"transport": "ftp"}, {"artist": "A", "title": "B"}))
+        self.assertFalse(result["success"])
+        self.assertIn("FTP requires", result["message"])
+
+
+class FTPOutputConfigurationTests(unittest.TestCase):
+    def test_ftp_requires_host_credentials_and_absolute_remote_path(self):
+        item = OutputCreate(name="FTP text", output_type="custom_text_files_ftp", transport="ftp",
+            ftp_host="ftp.example.invalid", ftp_username="station", ftp_password="secret",
+            ftp_remote_path="/metadata/nowplaying.txt", content_type="text/plain")
+        self.assertEqual(item.transport, "ftp")
+        with self.assertRaises(ValueError):
+            OutputCreate(name="Invalid FTP", transport="ftp", ftp_host="ftp.example.invalid",
+                ftp_username="station", ftp_password="secret", ftp_remote_path="relative.txt")
+
 class OutputTemplateTests(unittest.TestCase):
     def test_default_template_renders_valid_json_and_escapes_quotes(self):
         metadata = {
