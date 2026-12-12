@@ -474,11 +474,19 @@ class SupportedOutputProfileRegistryTests(unittest.TestCase):
         self.assertEqual(len(OUTPUT_PROFILE_TYPES), 67)
         for profile in OUTPUT_PROFILE_TYPES:
             with self.subTest(profile=profile):
-                item = OutputCreate(
-                    name="Profile test", output_type=profile,
-                    transport="tcp", host="127.0.0.1", port=9000,
-                    content_type="application/xml" if profile == "track_history_xml_html" else "application/json",
-                )
+                if profile == "wordpress_plugin":
+                    item = OutputCreate(
+                        name="Profile test", output_type=profile, transport="http", method="POST",
+                        url="https://example.invalid/wp-json/metaradio/v1/trackinput/",
+                        wordpress_station="main-fm", wordpress_station_key="test-key",
+                        wordpress_timezone="America/Chicago",
+                    )
+                else:
+                    item = OutputCreate(
+                        name="Profile test", output_type=profile,
+                        transport="tcp", host="127.0.0.1", port=9000,
+                        content_type="application/xml" if profile == "track_history_xml_html" else "application/json",
+                    )
                 self.assertEqual(item.output_type, profile)
 
     def test_unknown_output_profile_is_rejected(self):
