@@ -721,6 +721,21 @@ async def deliver_output(destination: dict[str, Any], metadata: dict[str, Any]) 
             content_type = "application/xml" if export_format == "xml" else "text/html"
         except (OSError, ValueError) as exc:
             return {"success": False, "status_code": None, "message": f"Song-history export failed: {str(exc)[:250]}"}
+    elif destination.get("output_type") == "streams":
+        if transport != "tcp":
+            return {"success": False, "status_code": None, "message": "StreamS requires TCP delivery to its Live PAD listener."}
+        artist = str(metadata.get("artist") or "").strip()
+        title = str(metadata.get("title") or "").strip()
+        if not artist or not title:
+            return {"success": False, "status_code": None, "message": "StreamS requires both artist and title; no TCP data was sent."}
+        event = ET.Element("Event")
+        ET.SubElement(event, "artist").text = artist
+        ET.SubElement(event, "title").text = title
+        artwork = str(metadata.get("artwork_url") or metadata.get("art") or "").strip()
+        if artwork:
+            ET.SubElement(event, "image1").text = artwork
+        body = ET.tostring(event, encoding="unicode")
+        content_type = "application/xml"
     else:
         body = render_template(
             body_template, metadata,
