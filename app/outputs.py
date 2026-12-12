@@ -350,6 +350,58 @@ async def deliver_tunein_radio(destination: dict[str, Any], metadata: dict[str, 
         return {"success": False, "status_code": None, "message": "TuneIn AIR request failed due to a network or HTTP transport error."}
 
 
+async def deliver_radioplayer(destination: dict[str, Any], metadata: dict[str, Any]) -> dict[str, Any]:
+    """Submit one now-playing event to Radioplayer's V2 ingest endpoint."""
+    rpuid = str(destination.get("radioplayer_rpuid") or "").strip()
+    username = str(destination.get("radioplayer_username") or "").strip()
+    password = str(destination.get("radioplayer_password") or "")
+    artist = str(metadata.get("artist") or "").strip()
+    title = str(metadata.get("title") or "").strip()
+    if not re.fullmatch(r"[0-9]{1,30}", rpuid) or not username or not password:
+        return {"success": False, "status_code": None, "message": "Radioplayer requires the numeric RPUID, ingest username, and ingest password."}
+    if not artist or not title:
+        return {"success": False, "status_code": None, "message": "Radioplayer requires both artist and title; no request was sent."}
+    params: dict[str, Any] = {
+        "rpuid": rpuid,
+        "artist": artist[:128],
+        "title": title[:128],
+    }
+    start_time = str(metadata.get("played_at") or metadata.get("start_time") or metadata.get("received_at") or "").strip()
+    if start_time:
+        try:
+            datetime.fromisoformat(start_time.replace("Z", "+00:00"))
+            params["startTime"] = start_time
+        except ValueError:
+            pass
+    duration = metadata.get("duration")
+    if duration is not None:
+        try:
+            seconds = int(float(duration))
+            if 0 <= seconds <= 86400:
+                params["duration"] = seconds
+        except (TypeError, ValueError, OverflowError):
+            pass
+    description = str(metadata.get("description") or "").strip()
+    image_url = str(metadata.get("artwork_url") or metadata.get("art") or "").strip()
+    if description:
+        params["description"] = description[:180]
+    if image_url.startswith(("http://", "https://")):
+        params["imageUrl"] = image_url[:2048]
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(10.0, connect=5.0), follow_redirects=False) as client:
+            response = await client.post(
+                "https://np-ingest.radioplayer.cloud", params=params,
+                auth=(username, password),
+            )
+        return {
+            "success": response.status_code in {200, 202},
+            "status_code": response.status_code,
+            "message": "Radioplayer accepted the now-playing update." if response.status_code in {200, 202} else f"Radioplayer returned HTTP {response.status_code}. Check the RPUID and ingest credentials.",
+        }
+    except httpx.HTTPError:
+        return {"success": False, "status_code": None, "message": "Radioplayer delivery failed due to a network or HTTP transport error."}
+
+
 async def deliver_aiir_cms(destination: dict[str, Any], metadata: dict[str, Any]) -> dict[str, Any]:
     """Send now-playing metadata to the official Aiir CMS station endpoint."""
     station_id = str(destination.get("aiir_station_id") or "").strip()
@@ -512,6 +564,8 @@ async def deliver_output(destination: dict[str, Any], metadata: dict[str, Any]) 
             return await deliver_npr_cadence(destination, metadata, client)
     if destination.get("output_type") == "tunein_radio":
         return await deliver_tunein_radio(destination, metadata)
+    if destination.get("output_type") == "radioplayer":
+        return await deliver_radioplayer(destination, metadata)
     if destination.get("output_type") == "aiir_cms":
         return await deliver_aiir_cms(destination, metadata)
     if destination.get("output_type") == "iono_fm":
