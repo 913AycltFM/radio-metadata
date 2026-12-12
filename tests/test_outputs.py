@@ -244,6 +244,14 @@ class TundraCastOutputTests(unittest.TestCase):
         self.assertEqual(payload, b"ROCK|73194|Peace on Earth|U2|All That You Can't Leave Behind")
         self.assertIn("verify receipt in the MCS service", result["message"])
 
+    def test_tundracast_requires_track_cut_id(self):
+        result = asyncio.run(deliver_output({
+            "output_type": "tundracast", "transport": "udp",
+            "host": "127.0.0.1", "port": 2082, "tundracast_group": "MUSIC",
+        }, {"title": "Track", "artist": "Artist"}))
+        self.assertFalse(result["success"])
+        self.assertIn("CUTID", result["message"])
+
     def test_tundracast_rejects_pipe_delimiter_in_track_fields(self):
         result = asyncio.run(deliver_output({
             "output_type": "tundracast", "transport": "udp",
