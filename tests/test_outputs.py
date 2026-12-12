@@ -1006,3 +1006,50 @@ class TuneInRadioOutputTests(unittest.TestCase):
         }, {"artist": "", "title": "Song"}))
         self.assertFalse(result["success"])
         self.assertIn("no request was sent", result["message"])
+
+
+class StreamSLiveEncoderOutputTests(unittest.TestCase):
+    def test_streams_sends_documented_event_xml_over_tcp(self):
+        async def run_test():
+            received = []
+            async def handle(reader, writer):
+                received.append(await reader.read())
+                writer.close()
+                await writer.wait_closed()
+            server = await asyncio.start_server(handle, "127.0.0.1", 0)
+            port = server.sockets[0].getsockname()[1]
+            try:
+                result = await deliver_output({
+                    "output_type": "streams", "transport": "tcp",
+                    "host": "127.0.0.1", "port": port,
+                }, {
+                    "artist": "Beyoncé & Friends", "title": "Café <Live>",
+                    "artwork_url": "https://example.invalid/cover.png",
+                })
+                await asyncio.sleep(0)
+                return result, received
+            finally:
+                server.close()
+                await server.wait_closed()
+        result, received = asyncio.run(run_test())
+        self.assertTrue(result["success"], result["message"])
+        self.assertEqual(len(received), 1)
+        root = ET.fromstring(received[0].decode("utf-8").strip())
+        self.assertEqual(root.tag, "Event")
+        self.assertEqual(root.findtext("artist"), "Beyoncé & Friends")
+        self.assertEqual(root.findtext("title"), "Café <Live>")
+        self.assertEqual(root.findtext("image1"), "https://example.invalid/cover.png")
+
+    def test_streams_rejects_non_tcp_and_missing_track_fields(self):
+        result = asyncio.run(deliver_output({
+            "output_type": "streams", "transport": "udp",
+            "host": "127.0.0.1", "port": 9000,
+        }, {"artist": "Artist", "title": "Track"}))
+        self.assertFalse(result["success"])
+        self.assertIn("requires TCP", result["message"])
+        result = asyncio.run(deliver_output({
+            "output_type": "streams", "transport": "tcp",
+            "host": "127.0.0.1", "port": 9000,
+        }, {"artist": "", "title": "Track"}))
+        self.assertFalse(result["success"])
+        self.assertIn("both artist and title", result["message"])
