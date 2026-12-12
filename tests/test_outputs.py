@@ -321,3 +321,24 @@ class SongHistoryExportTests(unittest.TestCase):
         }, {"artist": "A", "title": "B"}))
         self.assertFalse(result["success"])
         self.assertIn("XML or HTML", result["message"])
+
+
+class HistoryOutputConfigurationTests(unittest.TestCase):
+    def test_xml_and_html_content_types_are_accepted(self):
+        xml_item = OutputCreate(
+            name="History XML", output_type="track_history_xml_html",
+            transport="file", file_path="/tmp/history.xml", content_type="application/xml",
+        )
+        html_item = OutputCreate(
+            name="History HTML", output_type="track_history_xml_html",
+            transport="file", file_path="/tmp/history.html", content_type="text/html",
+        )
+        self.assertEqual(xml_item.content_type, "application/xml")
+        self.assertEqual(html_item.content_type, "text/html")
+
+    def test_history_profile_rejects_json_content_type(self):
+        with self.assertRaises(ValueError):
+            OutputCreate(
+                name="Invalid History", output_type="track_history_xml_html",
+                transport="file", file_path="/tmp/history.json", content_type="application/json",
+            )
