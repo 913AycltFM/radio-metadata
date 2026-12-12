@@ -756,7 +756,7 @@ def list_outputs(*, include_secrets: bool = False) -> list[dict[str, Any]]:
     for row in rows:
         item = dict(row)
         config = json.loads(item.pop("server_config") or "{}")
-        item.update(config if include_secrets else {k: v for k, v in config.items() if k not in {"server_password", "cadence_client_secret", "ftp_password", "wordpress_station_key", "tunein_partner_key", "iono_password", "aiir_password", "radioplayer_password"}})
+        item.update(config if include_secrets else {k: v for k, v in config.items() if k not in {"server_password", "cadence_client_secret", "ftp_password", "wordpress_station_key", "tunein_partner_key", "iono_password", "aiir_password", "radioplayer_password", "spinitron_api_key"}})
         item["password_configured"] = bool(config.get("server_password"))
         item["cadence_secret_configured"] = bool(config.get("cadence_client_secret"))
         item["ftp_password_configured"] = bool(config.get("ftp_password"))
@@ -765,6 +765,7 @@ def list_outputs(*, include_secrets: bool = False) -> list[dict[str, Any]]:
         item["iono_password_configured"] = bool(config.get("iono_password"))
         item["aiir_password_configured"] = bool(config.get("aiir_password"))
         item["radioplayer_password_configured"] = bool(config.get("radioplayer_password"))
+        item["spinitron_api_key_configured"] = bool(config.get("spinitron_api_key"))
         item["enabled"] = bool(item["enabled"])
         item["append_newline"] = bool(item["append_newline"])
         result.append(item)
@@ -799,7 +800,7 @@ def save_output(item: dict[str, Any]) -> dict[str, Any]:
                 content_type=excluded.content_type, payload_template=excluded.payload_template,
                 server_config=excluded.server_config,
                 enabled=excluded.enabled, updated_at=CURRENT_TIMESTAMP
-        """, {**item, "output_type": item.get("output_type", "custom_http"), "transport": item.get("transport", "http"), "host": item.get("host", ""), "port": item.get("port"), "append_newline": int(bool(item.get("append_newline", True))), "server_config": json.dumps({k:item.get(k) for k in ("server_username","server_password","mount","stream_id","file_path","ftp_host","ftp_port","ftp_username","ftp_password","ftp_remote_path","ftp_tls","ftp_passive","cadence_base_url","cadence_channel_id","cadence_client_id","cadence_client_secret","cadence_timezone","wordpress_station","wordpress_station_key","wordpress_timezone","tunein_station_id","tunein_partner_id","tunein_partner_key","iono_host","iono_stream_id","iono_password","aiir_station_id","aiir_password","radioplayer_rpuid","radioplayer_username","radioplayer_password","tundracast_group")}), "enabled": int(bool(item["enabled"]))})
+        """, {**item, "output_type": item.get("output_type", "custom_http"), "transport": item.get("transport", "http"), "host": item.get("host", ""), "port": item.get("port"), "append_newline": int(bool(item.get("append_newline", True))), "server_config": json.dumps({k:item.get(k) for k in ("server_username","server_password","mount","stream_id","file_path","ftp_host","ftp_port","ftp_username","ftp_password","ftp_remote_path","ftp_tls","ftp_passive","cadence_base_url","cadence_channel_id","cadence_client_id","cadence_client_secret","cadence_timezone","wordpress_station","wordpress_station_key","wordpress_timezone","tunein_station_id","tunein_partner_id","tunein_partner_key","iono_host","iono_stream_id","iono_password","aiir_station_id","aiir_password","radioplayer_rpuid","radioplayer_username","radioplayer_password","tundracast_group","spinitron_api_key","spinitron_live")}), "enabled": int(bool(item["enabled"]))})
     return get_output(item["id"]) or item
 
 
