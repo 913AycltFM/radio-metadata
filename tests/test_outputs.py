@@ -342,3 +342,48 @@ class HistoryOutputConfigurationTests(unittest.TestCase):
                 name="Invalid History", output_type="track_history_xml_html",
                 transport="file", file_path="/tmp/history.json", content_type="application/json",
             )
+
+
+class OutputDestinationCheckTests(unittest.TestCase):
+    def test_file_check_creates_and_removes_probe_without_changing_target(self):
+        from app.outputs import check_file_destination
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "nowplaying.txt"
+            target.write_text("existing metadata", encoding="utf-8")
+            result = asyncio.run(check_file_destination({"file_path": str(target)}))
+            self.assertTrue(result["success"], result["message"])
+            self.assertEqual(target.read_text(encoding="utf-8"), "existing metadata")
+            self.assertEqual([p.name for p in Path(directory).iterdir()], ["nowplaying.txt"])
+
+    def test_file_check_rejects_missing_directory(self):
+        from app.outputs import check_file_destination
+        result = asyncio.run(check_file_destination({"file_path": "/not-a-real-directory/nowplaying.txt"}))
+        self.assertFalse(result["success"])
+        self.assertIn("directory", result["message"])
+
+    def test_ftp_check_uploads_and_deletes_unique_probe(self):
+        from app.outputs import check_ftp_destination
+        class FakeFTP:
+            instances = []
+            def __init__(self, timeout):
+                self.calls = []
+                self.__class__.instances.append(self)
+            def connect(self, host, port, timeout): self.calls.append(("connect", host, port))
+            def login(self, username, password): self.calls.append(("login", username, password))
+            def set_pasv(self, enabled): self.calls.append(("passive", enabled))
+            def storbinary(self, command, stream): self.calls.append(("store", command, stream.read()))
+            def delete(self, path): self.calls.append(("delete", path))
+            def quit(self): self.calls.append(("quit",))
+            def close(self): pass
+        with patch("app.outputs.ftplib.FTP", FakeFTP):
+            result = asyncio.run(check_ftp_destination({
+                "ftp_host": "ftp.example.invalid", "ftp_port": 21,
+                "ftp_username": "station", "ftp_password": "secret",
+                "ftp_remote_path": "/metadata/nowplaying.txt", "ftp_passive": True,
+            }))
+        self.assertTrue(result["success"], result["message"])
+        calls = FakeFTP.instances[0].calls
+        stored = next(call for call in calls if call[0] == "store")
+        deleted = next(call for call in calls if call[0] == "delete")
+        self.assertEqual(stored[1].replace("STOR ", ""), deleted[1])
+        self.assertIn("/metadata/.radio-metadata-check-", deleted[1])
