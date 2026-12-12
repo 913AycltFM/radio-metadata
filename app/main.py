@@ -167,13 +167,6 @@ class InputCreate(BaseModel):
     audiovault_port: int = Field(default=4321, ge=1, le=65535)
     audiovault_version: Literal["9.2", "10+"] = "10+"
     file_path: str = Field(default="", max_length=2048)
-    ftp_host: str = Field(default="", max_length=253)
-    ftp_port: int = Field(default=21, ge=1, le=65535)
-    ftp_username: str = Field(default="", max_length=300)
-    ftp_password: str = Field(default="", max_length=2048)
-    ftp_remote_path: str = Field(default="", max_length=2048)
-    ftp_tls: bool = False
-    ftp_passive: bool = True
     sambroadcaster_path: str = Field(default="", max_length=2048)
     simian_path: str = Field(default="", max_length=2048)
     zararadio_path: str = Field(default="", max_length=2048)
@@ -948,6 +941,13 @@ class OutputCreate(BaseModel):
     url: str = Field(default="", max_length=2048)
     server_url: str = Field(default="", max_length=2048)
     file_path: str = Field(default="", max_length=2048)
+    ftp_host: str = Field(default="", max_length=253)
+    ftp_port: int = Field(default=21, ge=1, le=65535)
+    ftp_username: str = Field(default="", max_length=300)
+    ftp_password: str = Field(default="", max_length=2048)
+    ftp_remote_path: str = Field(default="", max_length=2048)
+    ftp_tls: bool = False
+    ftp_passive: bool = True
     cadence_base_url: str = Field(default="https://cadence.nprstations.org", max_length=2048)
     cadence_channel_id: str = Field(default="", max_length=80)
     cadence_client_id: str = Field(default="", max_length=500)
