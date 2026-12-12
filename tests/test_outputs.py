@@ -398,6 +398,7 @@ class SupportedOutputProfileRegistryTests(unittest.TestCase):
                 item = OutputCreate(
                     name="Profile test", output_type=profile,
                     transport="tcp", host="127.0.0.1", port=9000,
+                    content_type="application/xml" if profile == "track_history_xml_html" else "application/json",
                 )
                 self.assertEqual(item.output_type, profile)
 
