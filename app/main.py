@@ -7170,6 +7170,8 @@ async def create_output(item: OutputCreate) -> dict[str, Any]:
     saved["ftp_password_configured"] = bool(payload.get("ftp_password"))
     saved.pop("wordpress_station_key", None)
     saved["wordpress_key_configured"] = bool(payload.get("wordpress_station_key"))
+    saved.pop("tunein_partner_key", None)
+    saved["tunein_partner_key_configured"] = bool(payload.get("tunein_partner_key"))
     saved["password_configured"] = bool(payload.get("server_password"))
     saved["cadence_secret_configured"] = bool(payload.get("cadence_client_secret"))
     return {"output": saved}
@@ -7198,10 +7200,16 @@ async def update_output(output_id: str, item: OutputCreate) -> dict[str, Any]:
         payload["wordpress_station_key"] = payload.get("wordpress_station_key") or existing.get("wordpress_station_key", "")
         if not payload["wordpress_station_key"]:
             raise HTTPException(status_code=422, detail="A WordPress station key is required.")
+    if item.output_type == "tunein_radio":
+        payload["tunein_partner_key"] = payload.get("tunein_partner_key") or existing.get("tunein_partner_key", "")
+        if not payload["tunein_partner_key"]:
+            raise HTTPException(status_code=422, detail="A TuneIn Partner Key is required.")
     saved = save_output(payload)
     saved.pop("server_password", None)
     saved.pop("cadence_client_secret", None)
     saved.pop("wordpress_station_key", None)
+    saved.pop("tunein_partner_key", None)
+    saved["tunein_partner_key_configured"] = bool(payload.get("tunein_partner_key"))
     saved["password_configured"] = bool(payload.get("server_password"))
     saved["cadence_secret_configured"] = bool(payload.get("cadence_client_secret"))
     saved["wordpress_key_configured"] = bool(payload.get("wordpress_station_key"))
