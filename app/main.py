@@ -1062,6 +1062,9 @@ class OutputCreate(BaseModel):
     iono_password: str = Field(default="", max_length=2048)
     aiir_station_id: str = Field(default="", max_length=40)
     aiir_password: str = Field(default="", max_length=2048)
+    radioplayer_rpuid: str = Field(default="", max_length=40)
+    radioplayer_username: str = Field(default="", max_length=300)
+    radioplayer_password: str = Field(default="", max_length=2048)
     host: str = Field(default="", max_length=253)
     port: int | None = Field(default=None, ge=1, le=65535)
     append_newline: bool = True
@@ -1082,6 +1085,13 @@ class OutputCreate(BaseModel):
                 raise ValueError("TuneIn Station ID must start with s and contain its numeric station ID, for example s12345.")
             if not self.tunein_partner_id.strip():
                 raise ValueError("TuneIn requires the Partner ID issued by TuneIn.")
+        if self.output_type == "radioplayer":
+            if self.transport != "http" or self.method != "POST":
+                raise ValueError("Radioplayer requires HTTPS POST.")
+            if not re.fullmatch(r"[0-9]{1,30}", self.radioplayer_rpuid.strip()):
+                raise ValueError("Enter the numeric Radioplayer RPUID supplied by Radioplayer.")
+            if not self.radioplayer_username.strip():
+                raise ValueError("Radioplayer requires the ingest username supplied by Radioplayer.")
         if self.output_type == "aiir_cms":
             if self.transport != "http" or self.method != "POST":
                 raise ValueError("Aiir CMS requires HTTPS POST.")
@@ -1131,7 +1141,7 @@ class OutputCreate(BaseModel):
                 raise ValueError("Enter a valid IANA timezone, such as America/Chicago.")
         if self.transport in {"icecast", "shoutcast"}:
             self.url = self.server_url.strip()
-        if self.transport in {"http", "icecast", "shoutcast"} and self.output_type not in {"tunein_radio", "iono_fm", "aiir_cms"}:
+        if self.transport in {"http", "icecast", "shoutcast"} and self.output_type not in {"tunein_radio", "iono_fm", "aiir_cms", "radioplayer"}:
             parsed = urlsplit(self.url)
             if parsed.scheme not in {"http", "https"} or not parsed.hostname:
                 raise ValueError("HTTP and streaming-server URLs must be absolute HTTP or HTTPS URLs.")
@@ -1170,6 +1180,9 @@ def output_payload(item: OutputCreate, output_id: str | None = None) -> dict[str
         "iono_password": item.iono_password,
         "aiir_station_id": item.aiir_station_id.strip(),
         "aiir_password": item.aiir_password,
+        "radioplayer_rpuid": item.radioplayer_rpuid.strip(),
+        "radioplayer_username": item.radioplayer_username.strip(),
+        "radioplayer_password": item.radioplayer_password,
         "port": item.port, "append_newline": item.append_newline,
         "server_username": item.server_username.strip(), "server_password": item.server_password,
         "mount": item.mount.strip(), "stream_id": item.stream_id,
@@ -7195,6 +7208,8 @@ async def create_output(item: OutputCreate) -> dict[str, Any]:
         raise HTTPException(status_code=422, detail="An Iono.fm stream password is required.")
     if item.output_type == "aiir_cms" and not item.aiir_password:
         raise HTTPException(status_code=422, detail="An Aiir CMS station password is required.")
+    if item.output_type == "radioplayer" and not item.radioplayer_password:
+        raise HTTPException(status_code=422, detail="A Radioplayer ingest password is required.")
     payload = output_payload(item)
     if any(existing["id"] == payload["id"] for existing in list_outputs()):
         payload["id"] = f"{payload['id']}-{uuid4().hex[:6]}"
@@ -7211,6 +7226,8 @@ async def create_output(item: OutputCreate) -> dict[str, Any]:
     saved["iono_password_configured"] = bool(payload.get("iono_password"))
     saved.pop("aiir_password", None)
     saved["aiir_password_configured"] = bool(payload.get("aiir_password"))
+    saved.pop("radioplayer_password", None)
+    saved["radioplayer_password_configured"] = bool(payload.get("radioplayer_password"))
     saved["password_configured"] = bool(payload.get("server_password"))
     saved["cadence_secret_configured"] = bool(payload.get("cadence_client_secret"))
     return {"output": saved}
@@ -7251,6 +7268,10 @@ async def update_output(output_id: str, item: OutputCreate) -> dict[str, Any]:
         payload["aiir_password"] = payload.get("aiir_password") or existing.get("aiir_password", "")
         if not payload["aiir_password"]:
             raise HTTPException(status_code=422, detail="An Aiir CMS station password is required.")
+    if item.output_type == "radioplayer":
+        payload["radioplayer_password"] = payload.get("radioplayer_password") or existing.get("radioplayer_password", "")
+        if not payload["radioplayer_password"]:
+            raise HTTPException(status_code=422, detail="A Radioplayer ingest password is required.")
     saved = save_output(payload)
     saved.pop("server_password", None)
     saved.pop("cadence_client_secret", None)
@@ -7261,6 +7282,8 @@ async def update_output(output_id: str, item: OutputCreate) -> dict[str, Any]:
     saved["iono_password_configured"] = bool(payload.get("iono_password"))
     saved.pop("aiir_password", None)
     saved["aiir_password_configured"] = bool(payload.get("aiir_password"))
+    saved.pop("radioplayer_password", None)
+    saved["radioplayer_password_configured"] = bool(payload.get("radioplayer_password"))
     saved["password_configured"] = bool(payload.get("server_password"))
     saved["cadence_secret_configured"] = bool(payload.get("cadence_client_secret"))
     saved["wordpress_key_configured"] = bool(payload.get("wordpress_station_key"))
