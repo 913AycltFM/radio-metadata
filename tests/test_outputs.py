@@ -344,9 +344,9 @@ class OutputProfileTests(unittest.TestCase):
             self.assertEqual(saved["output_type"], "omnia7")
             self.assertEqual(database.get_output("omnia-rds")["output_type"], "omnia7")
 
-    def test_numbered_vendor_output_profile_is_valid(self):
-        item = OutputCreate(name="2wcom C02", output_type="2wcom_c02_rds", transport="http", url="https://example.invalid")
-        self.assertEqual(item.output_type, "2wcom_c02_rds")
+    def test_non_rds_vendor_output_profile_is_valid(self):
+        item = OutputCreate(name="BreakawayOne HD Cores", output_type="breakawayone_hd_cores", transport="http", url="https://example.invalid")
+        self.assertEqual(item.output_type, "breakawayone_hd_cores")
 
     def test_output_profile_rejects_invalid_identifier(self):
         with self.assertRaises(ValueError):
