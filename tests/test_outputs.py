@@ -202,6 +202,70 @@ class Live365OutputConfigurationTests(unittest.TestCase):
             OutputCreate(name="Live365 Encoder", transport="file", file_path="nowplaying.txt")
 
 
+class RadioplayerOutputTests(unittest.TestCase):
+    def test_radioplayer_requires_rpuid_username_and_https_post(self):
+        item = OutputCreate(
+            name="Radioplayer", output_type="radioplayer", transport="http", method="POST",
+            radioplayer_rpuid="82612345", radioplayer_username="api-user",
+            radioplayer_password="private-password",
+        )
+        self.assertEqual(item.radioplayer_rpuid, "82612345")
+        with self.assertRaises(ValueError):
+            OutputCreate(name="Radioplayer", output_type="radioplayer", transport="http", method="GET",
+                radioplayer_rpuid="82612345", radioplayer_username="api-user",
+                radioplayer_password="private-password")
+        with self.assertRaises(ValueError):
+            OutputCreate(name="Radioplayer", output_type="radioplayer", transport="http", method="POST",
+                radioplayer_rpuid="station-one", radioplayer_username="api-user",
+                radioplayer_password="private-password")
+
+    def test_radioplayer_posts_v2_now_playing_with_basic_auth(self):
+        class Response:
+            status_code = 202
+        class Client:
+            def __init__(self, **kwargs): self.options = kwargs
+            async def __aenter__(self): return self
+            async def __aexit__(self, *args): return False
+            async def post(self, url, **kwargs):
+                self.url = url
+                self.kwargs = kwargs
+                return Response()
+        clients = []
+        def make_client(**kwargs):
+            client = Client(**kwargs)
+            clients.append(client)
+            return client
+        with patch("app.outputs.httpx.AsyncClient", side_effect=make_client):
+            result = asyncio.run(deliver_output({
+                "output_type": "radioplayer", "transport": "http",
+                "radioplayer_rpuid": "82612345", "radioplayer_username": "api-user",
+                "radioplayer_password": "private-password",
+            }, {
+                "artist": "Beyoncé & Friends", "title": "Café + Live",
+                "duration": 185, "played_at": "2026-12-11T12:00:00+00:00",
+                "art": "https://example.invalid/cover.png",
+            }))
+        self.assertTrue(result["success"])
+        client = clients[0]
+        self.assertEqual(client.url, "https://np-ingest.radioplayer.cloud")
+        self.assertEqual(client.kwargs["auth"], ("api-user", "private-password"))
+        self.assertEqual(client.kwargs["params"], {
+            "rpuid": "82612345", "artist": "Beyoncé & Friends",
+            "title": "Café + Live", "startTime": "2026-12-11T12:00:00+00:00",
+            "duration": 185, "imageUrl": "https://example.invalid/cover.png",
+        })
+        self.assertFalse(client.options["follow_redirects"])
+
+    def test_radioplayer_rejects_missing_artist_or_title_without_request(self):
+        result = asyncio.run(deliver_output({
+            "output_type": "radioplayer", "transport": "http",
+            "radioplayer_rpuid": "82612345", "radioplayer_username": "api-user",
+            "radioplayer_password": "private-password",
+        }, {"artist": "", "title": "Track"}))
+        self.assertFalse(result["success"])
+        self.assertIn("no request was sent", result["message"])
+
+
 class AiirCMSOutputTests(unittest.TestCase):
     def test_aiir_requires_numeric_station_id_and_https_post_profile(self):
         item = OutputCreate(
@@ -382,6 +446,20 @@ class OutputDatabaseTests(unittest.TestCase):
         self.assertNotIn("wordpress_station_key", listed)
         self.assertTrue(listed["wordpress_key_configured"])
         self.assertEqual(database.get_output("wordpress")["wordpress_station_key"], "private-station-key")
+
+    def test_radioplayer_password_is_persisted_but_redacted(self):
+        database.save_output({
+            "id": "radioplayer", "name": "Radioplayer", "output_type": "radioplayer",
+            "transport": "http", "method": "POST", "url": "",
+            "radioplayer_rpuid": "82612345", "radioplayer_username": "api-user",
+            "radioplayer_password": "private-password",
+            "content_type": "application/x-www-form-urlencoded",
+            "payload_template": "", "enabled": True,
+        })
+        listed = next(x for x in database.list_outputs() if x["id"] == "radioplayer")
+        self.assertNotIn("radioplayer_password", listed)
+        self.assertTrue(listed["radioplayer_password_configured"])
+        self.assertEqual(database.get_output("radioplayer")["radioplayer_password"], "private-password")
 
     def test_aiir_password_is_persisted_but_redacted(self):
         database.save_output({
@@ -650,6 +728,12 @@ class SupportedOutputProfileRegistryTests(unittest.TestCase):
                         url="https://example.invalid/wp-json/metaradio/v1/trackinput/",
                         wordpress_station="main-fm", wordpress_station_key="test-key",
                         wordpress_timezone="America/Chicago",
+                    )
+                elif profile == "radioplayer":
+                    item = OutputCreate(
+                        name="Profile test", output_type=profile, transport="http", method="POST",
+                        radioplayer_rpuid="82612345", radioplayer_username="api-user",
+                        radioplayer_password="test-password",
                     )
                 elif profile == "aiir_cms":
                     item = OutputCreate(
