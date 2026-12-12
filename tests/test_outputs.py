@@ -326,11 +326,11 @@ class OutputProfileTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "nowplaying.txt"
             item = OutputCreate(
-                name="Omnia RDS", output_type="omnia9_rds", transport="file",
+                name="Omnia 7", output_type="omnia7", transport="file",
                 file_path=str(path), content_type="text/plain",
                 payload_template="{artist} - {title}",
             )
-            self.assertEqual(item.output_type, "omnia9_rds")
+            self.assertEqual(item.output_type, "omnia7")
             payload = {
                 "id": "omnia-rds", "name": item.name, "output_type": item.output_type,
                 "transport": item.transport, "method": item.method, "url": item.url,
@@ -341,8 +341,8 @@ class OutputProfileTests(unittest.TestCase):
                 "payload_template": item.payload_template, "enabled": item.enabled,
             }
             saved = database.save_output(payload)
-            self.assertEqual(saved["output_type"], "omnia9_rds")
-            self.assertEqual(database.get_output("omnia-rds")["output_type"], "omnia9_rds")
+            self.assertEqual(saved["output_type"], "omnia7")
+            self.assertEqual(database.get_output("omnia-rds")["output_type"], "omnia7")
 
     def test_numbered_vendor_output_profile_is_valid(self):
         item = OutputCreate(name="2wcom C02", output_type="2wcom_c02_rds", transport="http", url="https://example.invalid")
@@ -471,7 +471,7 @@ class OutputDestinationCheckTests(unittest.TestCase):
 class SupportedOutputProfileRegistryTests(unittest.TestCase):
     def test_all_master_output_profiles_are_accepted(self):
         from app.main import OUTPUT_PROFILE_TYPES
-        self.assertEqual(len(OUTPUT_PROFILE_TYPES), 67)
+        self.assertEqual(len(OUTPUT_PROFILE_TYPES), 53)
         for profile in OUTPUT_PROFILE_TYPES:
             with self.subTest(profile=profile):
                 if profile == "wordpress_plugin":
@@ -495,3 +495,14 @@ class SupportedOutputProfileRegistryTests(unittest.TestCase):
                 name="Unknown profile", output_type="not_a_real_output",
                 transport="tcp", host="127.0.0.1", port=9000,
             )
+
+
+class RDSProfileSeparationTests(unittest.TestCase):
+    def test_rds_profiles_are_not_general_output_profiles(self):
+        from app.main import OUTPUT_PROFILE_TYPES, RDS_OUTPUT_PROFILE_TYPES
+        self.assertEqual(len(RDS_OUTPUT_PROFILE_TYPES), 14)
+        self.assertTrue(RDS_OUTPUT_PROFILE_TYPES.isdisjoint(OUTPUT_PROFILE_TYPES))
+        for profile in RDS_OUTPUT_PROFILE_TYPES:
+            with self.subTest(profile=profile):
+                with self.assertRaisesRegex(ValueError, "belong in RDS Outputs"):
+                    OutputCreate(name="RDS encoder", output_type=profile, transport="tcp", host="127.0.0.1", port=9000)
