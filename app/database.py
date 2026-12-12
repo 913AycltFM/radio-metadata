@@ -240,6 +240,7 @@ def initialize_database() -> None:
             "protocol": "ALTER TABLE rds_outputs ADD COLUMN protocol TEXT NOT NULL DEFAULT 'uecp'",
             "site_address": "ALTER TABLE rds_outputs ADD COLUMN site_address INTEGER NOT NULL DEFAULT 0",
             "encoder_address": "ALTER TABLE rds_outputs ADD COLUMN encoder_address INTEGER NOT NULL DEFAULT 0",
+            "encoder_profile": "ALTER TABLE rds_outputs ADD COLUMN encoder_profile TEXT NOT NULL DEFAULT 'uecp_rds_encoders'",
         }.items():
             if column not in rds_output_columns:
                 connection.execute(statement)
