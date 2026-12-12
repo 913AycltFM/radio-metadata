@@ -672,7 +672,7 @@ async def deliver_odr_padenc(destination: dict[str, Any], metadata: dict[str, An
     reread_request = Path(str(path) + ".REQUEST_DLS_REREAD")
 
     def write_dls_and_request_reread() -> None:
-        path.write_text(label, encoding="utf-8", newline="\\n")
+        path.write_text(label, encoding="utf-8", newline="\n")
         reread_request.write_text("", encoding="ascii")
 
     try:
