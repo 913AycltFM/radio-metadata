@@ -364,8 +364,8 @@ async def deliver_tundracast(destination: dict[str, Any], metadata: dict[str, An
     album = str(metadata.get("album") or "").strip()
     if not host or not 1 <= port <= 65535:
         return {"success": False, "status_code": None, "message": "TundraCast requires the MCS host and UDP metadata port."}
-    if not group or not title:
-        return {"success": False, "status_code": None, "message": "TundraCast requires a group and track title."}
+    if not group or not cut_id or not title:
+        return {"success": False, "status_code": None, "message": "TundraCast requires a group, track CUTID (playout ID), and title; no datagram was sent."}
     fields = [group, cut_id[:120], title[:500], artist[:300], album[:300]]
     if any("|" in value or any(ord(char) < 32 for char in value) for value in fields):
         return {"success": False, "status_code": None, "message": "TundraCast pipe-delimited fields cannot contain pipe or control characters; no datagram was sent."}
