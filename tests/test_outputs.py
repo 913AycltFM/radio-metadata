@@ -275,3 +275,49 @@ class OutputProfileTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SongHistoryExportTests(unittest.TestCase):
+    def setUp(self):
+        self.records = [{
+            "station_id": "main", "station_name": "91.3 Ayclt FM",
+            "shortcode": "main", "artist": "Artist & One",
+            "title": "<Track>", "album": "Album",
+            "artwork_url": "https://example.invalid/art.jpg",
+            "recorded_at": "2026-12-11T12:00:00+00:00",
+        }]
+
+    def test_xml_export_contains_history_records_and_escapes_values(self):
+        from app.outputs import render_song_history_export
+        xml_text = render_song_history_export(self.records, "xml")
+        root = __import__("xml.etree.ElementTree", fromlist=["ElementTree"]).fromstring(xml_text)
+        self.assertEqual(root.attrib["count"], "1")
+        self.assertEqual(root.findtext("./Play/Artist"), "Artist & One")
+        self.assertEqual(root.findtext("./Play/Title"), "<Track>")
+
+    def test_html_export_escapes_untrusted_track_text(self):
+        from app.outputs import render_song_history_export
+        page = render_song_history_export(self.records, "html")
+        self.assertIn("Artist &amp; One", page)
+        self.assertIn("&lt;Track&gt;", page)
+        self.assertNotIn("<td><Track></td>", page)
+
+    def test_file_destination_writes_xml_history_snapshot(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "history.xml"
+            with patch("app.outputs.get_song_history", return_value=self.records):
+                result = asyncio.run(deliver_output({
+                    "output_type": "track_history_xml_html", "transport": "file",
+                    "file_path": str(path), "content_type": "application/xml",
+                }, {"artist": "", "title": ""}))
+            self.assertTrue(result["success"], result["message"])
+            self.assertIn("<SongHistory", path.read_text(encoding="utf-8"))
+            self.assertIn("<Title>&lt;Track&gt;</Title>", path.read_text(encoding="utf-8"))
+
+    def test_history_export_rejects_unknown_format(self):
+        result = asyncio.run(deliver_output({
+            "output_type": "track_history_xml_html", "transport": "file",
+            "file_path": "/tmp/history.out", "content_type": "application/json",
+        }, {"artist": "A", "title": "B"}))
+        self.assertFalse(result["success"])
+        self.assertIn("XML or HTML", result["message"])
