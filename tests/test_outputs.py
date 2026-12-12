@@ -226,6 +226,20 @@ class OutputDatabaseTests(unittest.TestCase):
         self.assertNotIn("ftp_password", listed)
         self.assertTrue(listed["ftp_password_configured"])
         self.assertEqual(database.get_output("ftp-target")["ftp_password"], "private-secret")
+    def test_wordpress_station_key_is_persisted_but_redacted(self):
+        database.save_output({
+            "id": "wordpress", "name": "WordPress", "output_type": "wordpress_plugin",
+            "transport": "http", "method": "POST",
+            "url": "https://radio.example/wp-json/metaradio/v1/trackinput/",
+            "wordpress_station": "main-fm", "wordpress_station_key": "private-station-key",
+            "wordpress_timezone": "America/Chicago", "content_type": "application/x-www-form-urlencoded",
+            "payload_template": "", "enabled": True,
+        })
+        listed = next(x for x in database.list_outputs() if x["id"] == "wordpress")
+        self.assertNotIn("wordpress_station_key", listed)
+        self.assertTrue(listed["wordpress_key_configured"])
+        self.assertEqual(database.get_output("wordpress")["wordpress_station_key"], "private-station-key")
+
     def test_output_delivery_logs_are_persisted_and_filterable(self):
         destination = {"id": "website", "name": "Website"}
         metadata = {"artist": "Test Artist", "title": "Test Track"}
