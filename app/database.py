@@ -246,6 +246,63 @@ def initialize_database() -> None:
                 connection.execute(statement)
         connection.execute("CREATE INDEX IF NOT EXISTS idx_rds_outputs_enabled ON rds_outputs(enabled, station_id)")
 
+        # Move legacy RDS encoder profiles out of general outputs. Keep a full
+        # internal copy for recovery, and leave migrated devices disabled until
+        # their dedicated RDS configuration has been reviewed.
+        legacy_rds_profiles = {
+            "2wcom_c02_rds", "aev_evo_rds", "audemat_fmb80_fmb50",
+            "audessence_rds", "breakawayone_rds", "custom_rds_ascii",
+            "deva_smartgen_rds", "ecreso_rds", "inovonics_rds", "nautel_rds",
+            "omnia9_rds", "pira_rds", "thimeo_stereotool_rds", "uecp_rds_encoders",
+        }
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS legacy_rds_output_archive (
+                output_id TEXT PRIMARY KEY,
+                original_record_json TEXT NOT NULL,
+                migrated_to TEXT NOT NULL,
+                archived_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        placeholders = ",".join("?" for _ in legacy_rds_profiles)
+        legacy_rows = connection.execute(
+            f"SELECT * FROM outputs WHERE output_type IN ({placeholders})",
+            tuple(sorted(legacy_rds_profiles)),
+        ).fetchall()
+        for legacy_row in legacy_rows:
+            legacy = dict(legacy_row)
+            config = json.loads(legacy.get("server_config") or "{}")
+            original_id = str(legacy["id"])
+            migrated_id = original_id
+            if connection.execute("SELECT 1 FROM rds_outputs WHERE id = ?", (migrated_id,)).fetchone():
+                migrated_id = "legacy-" + original_id
+                suffix = 2
+                while connection.execute("SELECT 1 FROM rds_outputs WHERE id = ?", (migrated_id,)).fetchone():
+                    migrated_id = f"legacy-{original_id}-{suffix}"
+                    suffix += 1
+            old_transport = str(legacy.get("transport") or "").lower()
+            transport = old_transport if old_transport in {"tcp", "udp", "serial"} else "tcp"
+            connection_type = "serial_rs232" if transport == "serial" else "ethernet"
+            profile = str(legacy["output_type"])
+            connection.execute("""
+                INSERT INTO rds_outputs
+                    (id, name, station_id, protocol, encoder_profile, connection_type,
+                     transport, host, port, serial_port, baud_rate, site_address,
+                     encoder_address, enabled)
+                VALUES (?, ?, '*', 'uecp', ?, ?, ?, ?, ?, ?, ?, 0, 0, 0)
+            """, (
+                migrated_id, legacy["name"], profile, connection_type, transport,
+                legacy.get("host") or "", legacy.get("port"),
+                str(config.get("serial_port") or ""),
+                int(config.get("baud_rate") or 9600),
+            ))
+            connection.execute("""
+                INSERT INTO legacy_rds_output_archive
+                    (output_id, original_record_json, migrated_to)
+                VALUES (?, ?, ?)
+            """, (original_id, json.dumps(legacy, sort_keys=True), migrated_id))
+            connection.execute("DELETE FROM outputs WHERE id = ?", (original_id,))
+
+
         connection.execute("""
             CREATE TABLE IF NOT EXISTS output_logs (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
