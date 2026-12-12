@@ -350,6 +350,50 @@ async def deliver_tunein_radio(destination: dict[str, Any], metadata: dict[str, 
         return {"success": False, "status_code": None, "message": "TuneIn AIR request failed due to a network or HTTP transport error."}
 
 
+async def deliver_tundracast(destination: dict[str, Any], metadata: dict[str, Any]) -> dict[str, Any]:
+    """Send the documented pipe-delimited UDP message to a local TundraCast MCS."""
+    host = str(destination.get("host") or "").strip()
+    try:
+        port = int(destination.get("port") or 2082)
+    except (TypeError, ValueError):
+        port = 0
+    group = str(destination.get("tundracast_group") or "MUSIC").strip()
+    cut_id = str(metadata.get("playout_id") or metadata.get("record_id") or metadata.get("external_id") or "").strip()
+    title = str(metadata.get("title") or "").strip()
+    artist = str(metadata.get("artist") or "").strip()
+    album = str(metadata.get("album") or "").strip()
+    if not host or not 1 <= port <= 65535:
+        return {"success": False, "status_code": None, "message": "TundraCast requires the MCS host and UDP metadata port."}
+    if not group or not title:
+        return {"success": False, "status_code": None, "message": "TundraCast requires a group and track title."}
+    fields = [group, cut_id[:120], title[:500], artist[:300], album[:300]]
+    if any("|" in value or any(ord(char) < 32 for char in value) for value in fields):
+        return {"success": False, "status_code": None, "message": "TundraCast pipe-delimited fields cannot contain pipe or control characters; no datagram was sent."}
+    payload = "|".join(fields).encode("utf-8")
+    try:
+        loop = asyncio.get_running_loop()
+        addresses = await asyncio.wait_for(
+            loop.getaddrinfo(host, port, type=socket.SOCK_DGRAM), timeout=5.0
+        )
+        if not addresses:
+            raise OSError("Destination host did not resolve.")
+        family, socktype, proto, _, address = addresses[0]
+        sock = socket.socket(family, socktype, proto)
+        try:
+            sock.setblocking(False)
+            await asyncio.wait_for(
+                loop.run_in_executor(None, sock.sendto, payload, address), timeout=5.0
+            )
+        finally:
+            sock.close()
+        return {
+            "success": True, "status_code": None,
+            "message": f"Sent TundraCast MCS metadata datagram to {host}:{port}. UDP send confirms local delivery only; verify receipt in the MCS service.",
+        }
+    except (OSError, asyncio.TimeoutError) as exc:
+        return {"success": False, "status_code": None, "message": str(exc)[:350] or "TundraCast MCS UDP delivery failed."}
+
+
 async def deliver_radioplayer(destination: dict[str, Any], metadata: dict[str, Any]) -> dict[str, Any]:
     """Submit one now-playing event to Radioplayer's V2 ingest endpoint."""
     rpuid = str(destination.get("radioplayer_rpuid") or "").strip()
@@ -564,6 +608,8 @@ async def deliver_output(destination: dict[str, Any], metadata: dict[str, Any]) 
             return await deliver_npr_cadence(destination, metadata, client)
     if destination.get("output_type") == "tunein_radio":
         return await deliver_tunein_radio(destination, metadata)
+    if destination.get("output_type") == "tundracast":
+        return await deliver_tundracast(destination, metadata)
     if destination.get("output_type") == "radioplayer":
         return await deliver_radioplayer(destination, metadata)
     if destination.get("output_type") == "aiir_cms":
