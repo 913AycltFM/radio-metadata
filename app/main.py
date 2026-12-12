@@ -960,12 +960,14 @@ class OutputCreate(BaseModel):
     server_password: str = Field(default="", max_length=2048)
     mount: str = Field(default="", max_length=255)
     stream_id: int = Field(default=1, ge=1, le=10000)
-    content_type: Literal["application/json", "text/plain", "application/x-www-form-urlencoded"] = "application/json"
+    content_type: Literal["application/json", "text/plain", "application/x-www-form-urlencoded", "application/xml", "text/xml", "text/html"] = "application/json"
     payload_template: str = Field(default=DEFAULT_TEMPLATE, max_length=20000)
     enabled: bool = True
 
     @model_validator(mode="after")
     def validate_destination(self) -> "OutputCreate":
+        if self.output_type == "track_history_xml_html" and self.content_type not in {"application/xml", "text/xml", "text/html"}:
+            raise ValueError("Track History output format must be XML or HTML.")
         if self.transport == "file" and (not self.file_path.strip() or not Path(self.file_path.strip()).is_absolute()):
             raise ValueError("File output requires an absolute metadata file path.")
         if self.transport == "ftp":
