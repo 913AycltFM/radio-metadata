@@ -1057,6 +1057,9 @@ class OutputCreate(BaseModel):
     tunein_station_id: str = Field(default="", max_length=40)
     tunein_partner_id: str = Field(default="", max_length=200)
     tunein_partner_key: str = Field(default="", max_length=2048)
+    iono_host: str = Field(default="", max_length=253)
+    iono_stream_id: str = Field(default="", max_length=120)
+    iono_password: str = Field(default="", max_length=2048)
     host: str = Field(default="", max_length=253)
     port: int | None = Field(default=None, ge=1, le=65535)
     append_newline: bool = True
@@ -1077,6 +1080,20 @@ class OutputCreate(BaseModel):
                 raise ValueError("TuneIn Station ID must start with s and contain its numeric station ID, for example s12345.")
             if not self.tunein_partner_id.strip():
                 raise ValueError("TuneIn requires the Partner ID issued by TuneIn.")
+        if self.output_type == "iono_fm":
+            if self.transport != "http" or self.method != "POST":
+                raise ValueError("Iono.fm requires HTTP POST.")
+            host = self.iono_host.strip()
+            parsed_host = urlsplit("//" + host)
+            if not host or not parsed_host.hostname or parsed_host.username or parsed_host.password or parsed_host.path or parsed_host.query or parsed_host.fragment:
+                raise ValueError("Enter the Iono.fm stream IP address or hostname only, without a scheme or path.")
+            try:
+                if parsed_host.port is not None and not 1 <= parsed_host.port <= 65535:
+                    raise ValueError("Iono.fm host port must be between 1 and 65535.")
+            except ValueError:
+                raise ValueError("Enter a valid Iono.fm host and optional port.")
+            if not re.fullmatch(r"[A-Za-z0-9_-]{1,120}", self.iono_stream_id.strip()):
+                raise ValueError("Enter the Iono.fm stream ID supplied in the publisher dashboard.")
         if self.output_type == "wordpress_plugin":
             if self.transport != "http" or self.method != "POST":
                 raise ValueError("MetaRadio WordPress Plugin requires HTTP POST.")
@@ -1141,6 +1158,9 @@ def output_payload(item: OutputCreate, output_id: str | None = None) -> dict[str
         "tunein_station_id": item.tunein_station_id.strip(),
         "tunein_partner_id": item.tunein_partner_id.strip(),
         "tunein_partner_key": item.tunein_partner_key,
+        "iono_host": item.iono_host.strip(),
+        "iono_stream_id": item.iono_stream_id.strip(),
+        "iono_password": item.iono_password,
         "port": item.port, "append_newline": item.append_newline,
         "server_username": item.server_username.strip(), "server_password": item.server_password,
         "mount": item.mount.strip(), "stream_id": item.stream_id,
@@ -7162,6 +7182,8 @@ async def create_output(item: OutputCreate) -> dict[str, Any]:
         raise HTTPException(status_code=422, detail="A WordPress station key is required.")
     if item.output_type == "tunein_radio" and not item.tunein_partner_key:
         raise HTTPException(status_code=422, detail="A TuneIn Partner Key is required.")
+    if item.output_type == "iono_fm" and not item.iono_password:
+        raise HTTPException(status_code=422, detail="An Iono.fm stream password is required.")
     payload = output_payload(item)
     if any(existing["id"] == payload["id"] for existing in list_outputs()):
         payload["id"] = f"{payload['id']}-{uuid4().hex[:6]}"
@@ -7174,6 +7196,8 @@ async def create_output(item: OutputCreate) -> dict[str, Any]:
     saved["wordpress_key_configured"] = bool(payload.get("wordpress_station_key"))
     saved.pop("tunein_partner_key", None)
     saved["tunein_partner_key_configured"] = bool(payload.get("tunein_partner_key"))
+    saved.pop("iono_password", None)
+    saved["iono_password_configured"] = bool(payload.get("iono_password"))
     saved["password_configured"] = bool(payload.get("server_password"))
     saved["cadence_secret_configured"] = bool(payload.get("cadence_client_secret"))
     return {"output": saved}
@@ -7206,12 +7230,18 @@ async def update_output(output_id: str, item: OutputCreate) -> dict[str, Any]:
         payload["tunein_partner_key"] = payload.get("tunein_partner_key") or existing.get("tunein_partner_key", "")
         if not payload["tunein_partner_key"]:
             raise HTTPException(status_code=422, detail="A TuneIn Partner Key is required.")
+    if item.output_type == "iono_fm":
+        payload["iono_password"] = payload.get("iono_password") or existing.get("iono_password", "")
+        if not payload["iono_password"]:
+            raise HTTPException(status_code=422, detail="An Iono.fm stream password is required.")
     saved = save_output(payload)
     saved.pop("server_password", None)
     saved.pop("cadence_client_secret", None)
     saved.pop("wordpress_station_key", None)
     saved.pop("tunein_partner_key", None)
     saved["tunein_partner_key_configured"] = bool(payload.get("tunein_partner_key"))
+    saved.pop("iono_password", None)
+    saved["iono_password_configured"] = bool(payload.get("iono_password"))
     saved["password_configured"] = bool(payload.get("server_password"))
     saved["cadence_secret_configured"] = bool(payload.get("cadence_client_secret"))
     saved["wordpress_key_configured"] = bool(payload.get("wordpress_station_key"))
