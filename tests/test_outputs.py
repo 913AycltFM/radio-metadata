@@ -149,6 +149,18 @@ class OutputDatabaseTests(unittest.TestCase):
         self.path_patch.stop()
         self.tempdir.cleanup()
 
+    def test_ftp_password_is_persisted_but_not_exposed_in_output_list(self):
+        database.save_output({
+            "id": "ftp-target", "name": "FTP Target", "output_type": "json_files_ftp",
+            "transport": "ftp", "method": "POST", "url": "", "ftp_host": "ftp.example.invalid",
+            "ftp_port": 21, "ftp_username": "station", "ftp_password": "private-secret",
+            "ftp_remote_path": "/metadata/nowplaying.json", "ftp_tls": True, "ftp_passive": True,
+            "content_type": "application/json", "payload_template": DEFAULT_TEMPLATE, "enabled": True,
+        })
+        listed = next(x for x in database.list_outputs() if x["id"] == "ftp-target")
+        self.assertNotIn("ftp_password", listed)
+        self.assertTrue(listed["ftp_password_configured"])
+        self.assertEqual(database.get_output("ftp-target")["ftp_password"], "private-secret")
     def test_output_delivery_logs_are_persisted_and_filterable(self):
         destination = {"id": "website", "name": "Website"}
         metadata = {"artist": "Test Artist", "title": "Test Track"}
