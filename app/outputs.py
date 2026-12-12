@@ -801,7 +801,7 @@ async def deliver_output(destination: dict[str, Any], metadata: dict[str, Any]) 
             writer = None
             try:
                 reader, writer = await asyncio.wait_for(asyncio.open_connection(host, port), timeout=5.0)
-                writer.write(payload + (b"\\n" if destination.get("append_newline", True) else b""))
+                writer.write(payload + (b"\n" if destination.get("append_newline", True) else b""))
                 await asyncio.wait_for(writer.drain(), timeout=5.0)
                 return {"success": True, "status_code": None, "message": f"Sent {len(payload)} bytes over TCP to {host}:{port}."}
             except (OSError, asyncio.TimeoutError) as exc:
