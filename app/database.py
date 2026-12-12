@@ -1157,19 +1157,19 @@ def save_rds_output(item: dict[str, Any]) -> dict[str, Any]:
     with db_connection() as connection:
         connection.execute("""
             INSERT INTO rds_outputs
-                (id, name, station_id, protocol, connection_type, transport, host, port,
+                (id, name, station_id, protocol, encoder_profile, connection_type, transport, host, port,
                  serial_port, baud_rate, site_address, encoder_address, enabled)
             VALUES
-                (:id, :name, :station_id, :protocol, :connection_type, :transport, :host, :port,
+                (:id, :name, :station_id, :protocol, :encoder_profile, :connection_type, :transport, :host, :port,
                  :serial_port, :baud_rate, :site_address, :encoder_address, :enabled)
             ON CONFLICT(id) DO UPDATE SET
                 name=excluded.name, station_id=excluded.station_id, protocol=excluded.protocol,
-                connection_type=excluded.connection_type, transport=excluded.transport,
+                encoder_profile=excluded.encoder_profile, connection_type=excluded.connection_type, transport=excluded.transport,
                 host=excluded.host, port=excluded.port, serial_port=excluded.serial_port,
                 baud_rate=excluded.baud_rate, site_address=excluded.site_address,
                 encoder_address=excluded.encoder_address, enabled=excluded.enabled,
                 updated_at=CURRENT_TIMESTAMP
-        """, {**item, "enabled": int(bool(item["enabled"]))})
+        """, {**item, "encoder_profile": item.get("encoder_profile", "uecp_rds_encoders"), "enabled": int(bool(item["enabled"]))})
     return get_rds_output(item["id"]) or item
 
 
