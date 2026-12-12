@@ -202,6 +202,65 @@ class Live365OutputConfigurationTests(unittest.TestCase):
             OutputCreate(name="Live365 Encoder", transport="file", file_path="nowplaying.txt")
 
 
+class SpinitronOutputTests(unittest.TestCase):
+    def test_spinitron_requires_https_post_transport(self):
+        item = OutputCreate(
+            name="Spinitron", output_type="spinitron", transport="http", method="POST",
+            spinitron_api_key="private-api-key",
+        )
+        self.assertEqual(item.spinitron_api_key, "private-api-key")
+        with self.assertRaises(ValueError):
+            OutputCreate(name="Spinitron", output_type="spinitron", transport="tcp",
+                host="127.0.0.1", port=9000, spinitron_api_key="private-api-key")
+        with self.assertRaises(ValueError):
+            OutputCreate(name="Spinitron", output_type="spinitron", transport="http", method="GET",
+                spinitron_api_key="private-api-key")
+
+    def test_spinitron_posts_spin_using_bearer_auth(self):
+        class Response:
+            status_code = 201
+        class Client:
+            def __init__(self, **kwargs): self.options = kwargs
+            async def __aenter__(self): return self
+            async def __aexit__(self, *args): return False
+            async def post(self, url, **kwargs):
+                self.url = url
+                self.kwargs = kwargs
+                return Response()
+        clients = []
+        def make_client(**kwargs):
+            client = Client(**kwargs)
+            clients.append(client)
+            return client
+        with patch("app.outputs.httpx.AsyncClient", side_effect=make_client):
+            result = asyncio.run(deliver_output({
+                "output_type": "spinitron", "transport": "http",
+                "spinitron_api_key": "private-api-key", "spinitron_live": True,
+            }, {
+                "artist": "Beyoncé & Friends", "title": "Café + Live",
+                "album": "Live & Loud", "genre": "Pop", "duration": 185,
+                "played_at": "2026-12-11T12:00:00+00:00",
+            }))
+        self.assertTrue(result["success"])
+        client = clients[0]
+        self.assertEqual(client.url, "https://spinitron.com/api/spins")
+        self.assertEqual(client.kwargs["headers"]["Authorization"], "Bearer private-api-key")
+        self.assertEqual(client.kwargs["json"], {
+            "artist": "Beyoncé & Friends", "song": "Café + Live", "live": True,
+            "start": "2026-12-11T12:00:00+00:00", "duration": 185,
+            "release": "Live & Loud", "genre": "Pop",
+        })
+        self.assertFalse(client.options["follow_redirects"])
+
+    def test_spinitron_rejects_missing_artist_or_title_without_request(self):
+        result = asyncio.run(deliver_output({
+            "output_type": "spinitron", "transport": "http",
+            "spinitron_api_key": "private-api-key",
+        }, {"artist": "", "title": "Track"}))
+        self.assertFalse(result["success"])
+        self.assertIn("no spin was submitted", result["message"])
+
+
 class TundraCastOutputTests(unittest.TestCase):
     def test_tundracast_requires_udp_host_port_and_valid_group(self):
         item = OutputCreate(
@@ -506,6 +565,20 @@ class OutputDatabaseTests(unittest.TestCase):
         self.assertTrue(listed["wordpress_key_configured"])
         self.assertEqual(database.get_output("wordpress")["wordpress_station_key"], "private-station-key")
 
+    def test_spinitron_api_key_is_persisted_but_redacted(self):
+        database.save_output({
+            "id": "spinitron", "name": "Spinitron", "output_type": "spinitron",
+            "transport": "http", "method": "POST", "url": "",
+            "spinitron_api_key": "private-api-key", "spinitron_live": True,
+            "content_type": "application/json", "payload_template": "", "enabled": True,
+        })
+        listed = next(x for x in database.list_outputs() if x["id"] == "spinitron")
+        self.assertNotIn("spinitron_api_key", listed)
+        self.assertTrue(listed["spinitron_api_key_configured"])
+        saved = database.get_output("spinitron")
+        self.assertEqual(saved["spinitron_api_key"], "private-api-key")
+        self.assertTrue(saved["spinitron_live"])
+
     def test_radioplayer_password_is_persisted_but_redacted(self):
         database.save_output({
             "id": "radioplayer", "name": "Radioplayer", "output_type": "radioplayer",
@@ -787,6 +860,11 @@ class SupportedOutputProfileRegistryTests(unittest.TestCase):
                         url="https://example.invalid/wp-json/metaradio/v1/trackinput/",
                         wordpress_station="main-fm", wordpress_station_key="test-key",
                         wordpress_timezone="America/Chicago",
+                    )
+                elif profile == "spinitron":
+                    item = OutputCreate(
+                        name="Profile test", output_type=profile, transport="http", method="POST",
+                        spinitron_api_key="test-api-key",
                     )
                 elif profile == "tundracast":
                     item = OutputCreate(
