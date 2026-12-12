@@ -202,6 +202,57 @@ class Live365OutputConfigurationTests(unittest.TestCase):
             OutputCreate(name="Live365 Encoder", transport="file", file_path="nowplaying.txt")
 
 
+class TundraCastOutputTests(unittest.TestCase):
+    def test_tundracast_requires_udp_host_port_and_valid_group(self):
+        item = OutputCreate(
+            name="TundraCast", output_type="tundracast", transport="udp",
+            host="127.0.0.1", port=2082, tundracast_group="MUSIC",
+        )
+        self.assertEqual(item.tundracast_group, "MUSIC")
+        with self.assertRaises(ValueError):
+            OutputCreate(name="TundraCast", output_type="tundracast", transport="tcp",
+                host="127.0.0.1", port=2082, tundracast_group="MUSIC")
+        with self.assertRaises(ValueError):
+            OutputCreate(name="TundraCast", output_type="tundracast", transport="udp",
+                host="127.0.0.1", port=2082, tundracast_group="MUSIC|NEWS")
+
+    def test_tundracast_sends_pipe_delimited_udp_to_local_mcs(self):
+        async def run_test():
+            class Receiver(asyncio.DatagramProtocol):
+                def __init__(self): self.payload = None
+                def datagram_received(self, data, addr): self.payload = data
+            loop = asyncio.get_running_loop()
+            receiver = Receiver()
+            transport, _ = await loop.create_datagram_endpoint(
+                lambda: receiver, local_addr=("127.0.0.1", 0)
+            )
+            port = transport.get_extra_info("sockname")[1]
+            try:
+                result = await deliver_output({
+                    "output_type": "tundracast", "transport": "udp",
+                    "host": "127.0.0.1", "port": port, "tundracast_group": "ROCK",
+                }, {
+                    "playout_id": "73194", "title": "Peace on Earth",
+                    "artist": "U2", "album": "All That You Can't Leave Behind",
+                })
+                await asyncio.sleep(0.05)
+                return result, receiver.payload
+            finally:
+                transport.close()
+        result, payload = asyncio.run(run_test())
+        self.assertTrue(result["success"], result["message"])
+        self.assertEqual(payload, b"ROCK|73194|Peace on Earth|U2|All That You Can't Leave Behind")
+        self.assertIn("verify receipt in the MCS service", result["message"])
+
+    def test_tundracast_rejects_pipe_delimiter_in_track_fields(self):
+        result = asyncio.run(deliver_output({
+            "output_type": "tundracast", "transport": "udp",
+            "host": "127.0.0.1", "port": 2082, "tundracast_group": "MUSIC",
+        }, {"title": "Track|Injected", "artist": "Artist"}))
+        self.assertFalse(result["success"])
+        self.assertIn("no datagram was sent", result["message"])
+
+
 class RadioplayerOutputTests(unittest.TestCase):
     def test_radioplayer_requires_rpuid_username_and_https_post(self):
         item = OutputCreate(
@@ -728,6 +779,11 @@ class SupportedOutputProfileRegistryTests(unittest.TestCase):
                         url="https://example.invalid/wp-json/metaradio/v1/trackinput/",
                         wordpress_station="main-fm", wordpress_station_key="test-key",
                         wordpress_timezone="America/Chicago",
+                    )
+                elif profile == "tundracast":
+                    item = OutputCreate(
+                        name="Profile test", output_type=profile, transport="udp",
+                        host="127.0.0.1", port=2082, tundracast_group="MUSIC",
                     )
                 elif profile == "radioplayer":
                     item = OutputCreate(
