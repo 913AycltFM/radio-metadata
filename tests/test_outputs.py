@@ -202,6 +202,81 @@ class Live365OutputConfigurationTests(unittest.TestCase):
             OutputCreate(name="Live365 Encoder", transport="file", file_path="nowplaying.txt")
 
 
+class AiirCMSOutputTests(unittest.TestCase):
+    def test_aiir_requires_numeric_station_id_and_https_post_profile(self):
+        item = OutputCreate(
+            name="Aiir", output_type="aiir_cms", transport="http", method="POST",
+            aiir_station_id="12345", aiir_password="station-password",
+        )
+        self.assertEqual(item.aiir_station_id, "12345")
+        with self.assertRaises(ValueError):
+            OutputCreate(name="Aiir", output_type="aiir_cms", transport="http", method="GET",
+                aiir_station_id="12345", aiir_password="station-password")
+        with self.assertRaises(ValueError):
+            OutputCreate(name="Aiir", output_type="aiir_cms", transport="http", method="POST",
+                aiir_station_id="call-sign", aiir_password="station-password")
+
+    def test_aiir_posts_documented_fields_with_station_basic_auth(self):
+        class Response:
+            status_code = 200
+        class Client:
+            def __init__(self, **kwargs): self.options = kwargs
+            async def __aenter__(self): return self
+            async def __aexit__(self, *args): return False
+            async def post(self, url, **kwargs):
+                self.url = url
+                self.kwargs = kwargs
+                return Response()
+        clients = []
+        def make_client(**kwargs):
+            client = Client(**kwargs)
+            clients.append(client)
+            return client
+        with patch("app.outputs.httpx.AsyncClient", side_effect=make_client):
+            result = asyncio.run(deliver_output({
+                "output_type": "aiir_cms", "transport": "http",
+                "aiir_station_id": "12345", "aiir_password": "private-password",
+            }, {
+                "artist": "Beyoncé & Friends", "title": "Café + Live",
+                "art": "https://example.invalid/cover.png",
+            }))
+        self.assertTrue(result["success"])
+        client = clients[0]
+        self.assertEqual(client.url, "https://api.aiir.net/v1/services/12345/now-playing")
+        self.assertEqual(client.kwargs["auth"], ("12345", "private-password"))
+        self.assertEqual(client.kwargs["data"], {
+            "artist": "Beyoncé & Friends", "title": "Café + Live",
+            "artwork_url": "https://example.invalid/cover.png",
+        })
+        self.assertFalse(client.options["follow_redirects"])
+
+    def test_aiir_sends_misc_type_for_non_music_and_filters_bad_track_values(self):
+        class Response:
+            status_code = 200
+        class Client:
+            def __init__(self, **kwargs): pass
+            async def __aenter__(self): return self
+            async def __aexit__(self, *args): return False
+            async def post(self, url, **kwargs):
+                self.kwargs = kwargs
+                return Response()
+        client = Client()
+        with patch("app.outputs.httpx.AsyncClient", return_value=client):
+            result = asyncio.run(deliver_output({
+                "output_type": "aiir_cms", "transport": "http",
+                "aiir_station_id": "12345", "aiir_password": "private-password",
+            }, {"artist": "Station Voice", "title": "Morning Show", "asset_type": "Program"}))
+        self.assertTrue(result["success"])
+        self.assertEqual(client.kwargs["data"]["type"], "misc")
+        for metadata in ({"artist": "Unknown", "title": "Song"}, {"artist": "Artist", "title": "track.mp3"}):
+            result = asyncio.run(deliver_output({
+                "output_type": "aiir_cms", "transport": "http",
+                "aiir_station_id": "12345", "aiir_password": "private-password",
+            }, metadata))
+            self.assertFalse(result["success"])
+            self.assertIn("no request was sent", result["message"])
+
+
 class IonoFMOutputTests(unittest.TestCase):
     def test_iono_requires_http_post_host_stream_id_and_password(self):
         item = OutputCreate(
@@ -307,6 +382,19 @@ class OutputDatabaseTests(unittest.TestCase):
         self.assertNotIn("wordpress_station_key", listed)
         self.assertTrue(listed["wordpress_key_configured"])
         self.assertEqual(database.get_output("wordpress")["wordpress_station_key"], "private-station-key")
+
+    def test_aiir_password_is_persisted_but_redacted(self):
+        database.save_output({
+            "id": "aiir", "name": "Aiir CMS", "output_type": "aiir_cms",
+            "transport": "http", "method": "POST", "url": "",
+            "aiir_station_id": "12345", "aiir_password": "private-password",
+            "content_type": "application/x-www-form-urlencoded",
+            "payload_template": "", "enabled": True,
+        })
+        listed = next(x for x in database.list_outputs() if x["id"] == "aiir")
+        self.assertNotIn("aiir_password", listed)
+        self.assertTrue(listed["aiir_password_configured"])
+        self.assertEqual(database.get_output("aiir")["aiir_password"], "private-password")
 
     def test_iono_password_is_persisted_but_redacted(self):
         database.save_output({
@@ -562,6 +650,11 @@ class SupportedOutputProfileRegistryTests(unittest.TestCase):
                         url="https://example.invalid/wp-json/metaradio/v1/trackinput/",
                         wordpress_station="main-fm", wordpress_station_key="test-key",
                         wordpress_timezone="America/Chicago",
+                    )
+                elif profile == "aiir_cms":
+                    item = OutputCreate(
+                        name="Profile test", output_type=profile, transport="http", method="POST",
+                        aiir_station_id="12345", aiir_password="test-password",
                     )
                 elif profile == "iono_fm":
                     item = OutputCreate(
