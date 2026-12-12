@@ -11,7 +11,8 @@ from typing import Any
 from pathlib import Path
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
-from urllib.parse import quote, quote_plus
+from urllib.parse import quote, quote_plus, urlencode
+from uuid import NAMESPACE_URL, uuid5
 
 import httpx
 
@@ -320,11 +321,71 @@ async def check_ftp_destination(destination: dict[str, Any]) -> dict[str, Any]:
         return {"success": False, "reachable": False, "status_code": None, "message": f"FTP destination check failed: {str(exc)[:250]}"}
 
 
+async def deliver_wordpress_plugin(destination: dict[str, Any], metadata: dict[str, Any]) -> dict[str, Any]:
+    """Send a MetaRadio WordPress trackinput form using the documented field names."""
+    endpoint = str(destination.get("url") or "").strip()
+    station = str(destination.get("wordpress_station") or "").strip()
+    station_key = str(destination.get("wordpress_station_key") or "")
+    timezone_name = str(destination.get("wordpress_timezone") or "America/Chicago").strip()
+    title = str(metadata.get("title") or "").strip()
+    artist = str(metadata.get("artist") or "").strip()
+    if not endpoint or not station or not station_key:
+        return {"success": False, "status_code": None, "message": "WordPress endpoint, station slug, and station key are required."}
+    if not title:
+        return {"success": False, "status_code": None, "message": "A track title is required for the WordPress metadata update."}
+    try:
+        local_zone = ZoneInfo(timezone_name)
+    except Exception:
+        return {"success": False, "status_code": None, "message": "WordPress timezone must be a valid IANA timezone."}
+    try:
+        raw_start = metadata.get("played_at") or metadata.get("start_time") or metadata.get("received_at")
+        if not raw_start:
+            raise ValueError("Track start time is missing.")
+        played_at = datetime.fromisoformat(str(raw_start).replace("Z", "+00:00"))
+        if played_at.tzinfo is None:
+            played_at = played_at.replace(tzinfo=timezone.utc)
+        starttime = played_at.astimezone(local_zone).strftime("%Y-%m-%d %H:%M:%S")
+        duration = float(metadata.get("duration"))
+        if duration <= 0 or duration > 86400:
+            raise ValueError("Track duration must be between 1 and 86400 seconds.")
+    except (TypeError, ValueError, OverflowError) as exc:
+        return {"success": False, "status_code": None, "message": f"WordPress requires a valid track start time and duration in seconds: {str(exc)[:180]}"}
+    playout_id = str(metadata.get("playout_id") or metadata.get("playoutid") or metadata.get("external_id") or "").strip()
+    if not playout_id:
+        unique_source = "|".join((station, starttime, artist, title))
+        playout_id = str(uuid5(NAMESPACE_URL, "radio-metadata-wordpress:" + unique_source))
+    fields = {
+        "station": station,
+        "stationkey": station_key,
+        "title": title,
+        "artist": artist,
+        "playoutid": playout_id,
+        "duration": str(int(round(duration))),
+        "starttime": starttime,
+    }
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(12.0, connect=5.0), follow_redirects=False) as client:
+            response = await client.post(
+                endpoint,
+                content=urlencode(fields),
+                headers={"Accept": "application/json, text/plain, */*", "Content-Type": "application/x-www-form-urlencoded"},
+            )
+        return {
+            "success": response.is_success,
+            "status_code": response.status_code,
+            "message": "MetaRadio WordPress accepted the track update." if response.is_success else f"WordPress returned HTTP {response.status_code}. Check the endpoint, station slug, and station key.",
+        }
+    except httpx.HTTPError as exc:
+        return {"success": False, "status_code": None, "message": f"WordPress delivery failed: {str(exc)[:350]}"}
+
+
 async def deliver_output(destination: dict[str, Any], metadata: dict[str, Any]) -> dict[str, Any]:
     transport = str(destination.get("transport") or "http").lower()
     if transport == "nprcadence":
         async with httpx.AsyncClient(timeout=httpx.Timeout(15.0, connect=5.0), follow_redirects=False) as client:
             return await deliver_npr_cadence(destination, metadata, client)
+    if destination.get("output_type") == "wordpress_plugin":
+        return await deliver_wordpress_plugin(destination, metadata)
     body_template = destination.get("payload_template") or DEFAULT_TEMPLATE
     content_type = destination.get("content_type") or "application/json"
     if destination.get("output_type") == "track_history_xml_html":
