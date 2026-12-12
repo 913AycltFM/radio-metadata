@@ -481,6 +481,12 @@ class SupportedOutputProfileRegistryTests(unittest.TestCase):
                         wordpress_station="main-fm", wordpress_station_key="test-key",
                         wordpress_timezone="America/Chicago",
                     )
+                elif profile == "tunein_radio":
+                    item = OutputCreate(
+                        name="Profile test", output_type=profile, transport="http",
+                        tunein_station_id="s12345", tunein_partner_id="test-partner",
+                        tunein_partner_key="test-key",
+                    )
                 else:
                     item = OutputCreate(
                         name="Profile test", output_type=profile,
