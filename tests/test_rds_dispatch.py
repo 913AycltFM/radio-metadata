@@ -47,6 +47,26 @@ class RDSDispatchTests(unittest.IsolatedAsyncioTestCase):
         record.assert_called_once()
         self.assertTrue(record.call_args.args[2]["success"])
 
+    async def test_dispatch_fails_closed_for_unverified_vendor_profile(self):
+        output = {
+            "id": "vendor-encoder", "name": "Vendor encoder", "station_id": "main",
+            "encoder_profile": "2wcom_c02_rds", "transport": "tcp",
+            "host": "127.0.0.1", "port": 10001, "enabled": True,
+            "site_address": 0, "encoder_address": 0,
+        }
+        with (
+            patch.object(main, "get_rds_profile", return_value={"enabled": True, "ps_name": "AYCLTFM "}),
+            patch.object(main, "list_rds_outputs", return_value=[output]),
+            patch.object(main, "TCPTransport") as sender,
+            patch.object(main, "record_output_log") as record,
+        ):
+            await main.dispatch_rds_metadata({"id": "main", "artist": "A", "title": "B"})
+            sender.assert_not_called()
+            record.assert_called_once()
+            result = record.call_args.args[2]
+            self.assertFalse(result["success"])
+            self.assertIn("No data was sent", result["message"])
+
     async def test_dispatch_skips_other_stations_and_disabled_profiles(self):
         output = {
             "id": "encoder-hd2", "name": "HD2 encoder", "station_id": "hd2",
