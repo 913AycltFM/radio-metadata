@@ -387,3 +387,23 @@ class OutputDestinationCheckTests(unittest.TestCase):
         deleted = next(call for call in calls if call[0] == "delete")
         self.assertEqual(stored[1].replace("STOR ", ""), deleted[1])
         self.assertIn("/metadata/.radio-metadata-check-", deleted[1])
+
+
+class SupportedOutputProfileRegistryTests(unittest.TestCase):
+    def test_all_master_output_profiles_are_accepted(self):
+        from app.main import OUTPUT_PROFILE_TYPES
+        self.assertEqual(len(OUTPUT_PROFILE_TYPES), 67)
+        for profile in OUTPUT_PROFILE_TYPES:
+            with self.subTest(profile=profile):
+                item = OutputCreate(
+                    name="Profile test", output_type=profile,
+                    transport="tcp", host="127.0.0.1", port=9000,
+                )
+                self.assertEqual(item.output_type, profile)
+
+    def test_unknown_output_profile_is_rejected(self):
+        with self.assertRaises(ValueError):
+            OutputCreate(
+                name="Unknown profile", output_type="not_a_real_output",
+                transport="tcp", host="127.0.0.1", port=9000,
+            )
