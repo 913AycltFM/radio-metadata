@@ -243,6 +243,83 @@ def render_song_history_export(records: list[dict[str, Any]], export_format: str
     raise ValueError("Song history export format must be xml or html.")
 
 
+async def check_file_destination(destination: dict[str, Any]) -> dict[str, Any]:
+    """Verify local output directory access without touching the configured metadata file."""
+    file_path = str(destination.get("file_path") or "").strip()
+    path = Path(file_path)
+    if not path.is_absolute():
+        return {"success": False, "reachable": False, "status_code": None, "message": "File output requires an absolute metadata file path."}
+    parent = path.parent
+    if not parent.is_dir():
+        return {"success": False, "reachable": False, "status_code": None, "message": "The destination directory does not exist or is not a directory."}
+    import tempfile
+    probe_path = None
+    try:
+        with tempfile.NamedTemporaryFile(prefix=".radio-metadata-check-", dir=parent, delete=False) as probe:
+            probe.write(b"Radio Metadata destination check")
+            probe_path = Path(probe.name)
+        probe_path.unlink()
+        return {"success": True, "reachable": True, "status_code": None, "message": "Destination directory is writable. The configured metadata file was not changed."}
+    except OSError as exc:
+        if probe_path is not None:
+            try:
+                probe_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+        return {"success": False, "reachable": False, "status_code": None, "message": f"File destination check failed: {str(exc)[:250]}"}
+
+
+async def check_ftp_destination(destination: dict[str, Any]) -> dict[str, Any]:
+    """Verify FTP credentials and remote write/delete access using a temporary probe file."""
+    host = str(destination.get("ftp_host") or "").strip()
+    username = str(destination.get("ftp_username") or "").strip()
+    password = str(destination.get("ftp_password") or "")
+    remote_path = str(destination.get("ftp_remote_path") or "").strip()
+    try:
+        port = int(destination.get("ftp_port") or 21)
+    except (TypeError, ValueError):
+        port = 0
+    if not host or not username or not password or not remote_path.startswith("/") or not 1 <= port <= 65535:
+        return {"success": False, "reachable": False, "status_code": None, "message": "FTP requires a host, username, password, valid port, and absolute remote file path."}
+    if any(ord(char) < 32 for char in remote_path):
+        return {"success": False, "reachable": False, "status_code": None, "message": "FTP remote path contains unsupported control characters."}
+    secure = bool(destination.get("ftp_tls", False))
+    passive = bool(destination.get("ftp_passive", True))
+    from uuid import uuid4
+    from io import BytesIO
+    parent = str(Path(remote_path).parent).replace("\\\\", "/")
+    probe_path = parent.rstrip("/") + "/.radio-metadata-check-" + uuid4().hex + ".tmp"
+    def probe() -> None:
+        client = ftplib.FTP_TLS(timeout=10) if secure else ftplib.FTP(timeout=10)
+        uploaded = False
+        try:
+            client.connect(host, port, timeout=10)
+            client.login(username, password)
+            if secure:
+                client.prot_p()
+            client.set_pasv(passive)
+            client.storbinary("STOR " + probe_path, BytesIO(b"Radio Metadata destination check"))
+            uploaded = True
+            client.delete(probe_path)
+            uploaded = False
+        finally:
+            if uploaded:
+                try:
+                    client.delete(probe_path)
+                except ftplib.Error:
+                    pass
+            try:
+                client.quit()
+            except (OSError, ftplib.Error):
+                client.close()
+    try:
+        await asyncio.wait_for(asyncio.to_thread(probe), timeout=15.0)
+        protocol = "explicit FTPS" if secure else "FTP"
+        return {"success": True, "reachable": True, "status_code": None, "message": f"{protocol} login and temporary write/delete test succeeded for the destination directory. The configured metadata file was not changed."}
+    except (OSError, ftplib.Error, asyncio.TimeoutError) as exc:
+        return {"success": False, "reachable": False, "status_code": None, "message": f"FTP destination check failed: {str(exc)[:250]}"}
+
+
 async def deliver_output(destination: dict[str, Any], metadata: dict[str, Any]) -> dict[str, Any]:
     transport = str(destination.get("transport") or "http").lower()
     if transport == "nprcadence":
