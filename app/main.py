@@ -167,6 +167,13 @@ class InputCreate(BaseModel):
     audiovault_port: int = Field(default=4321, ge=1, le=65535)
     audiovault_version: Literal["9.2", "10+"] = "10+"
     file_path: str = Field(default="", max_length=2048)
+    ftp_host: str = Field(default="", max_length=253)
+    ftp_port: int = Field(default=21, ge=1, le=65535)
+    ftp_username: str = Field(default="", max_length=300)
+    ftp_password: str = Field(default="", max_length=2048)
+    ftp_remote_path: str = Field(default="", max_length=2048)
+    ftp_tls: bool = False
+    ftp_passive: bool = True
     sambroadcaster_path: str = Field(default="", max_length=2048)
     simian_path: str = Field(default="", max_length=2048)
     zararadio_path: str = Field(default="", max_length=2048)
@@ -936,7 +943,7 @@ class DataRulePreview(BaseModel):
 class OutputCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     output_type: str = Field(default="custom_http", min_length=2, max_length=80, pattern=r"^[a-z0-9][a-z0-9_]*$")
-    transport: Literal["http", "tcp", "udp", "icecast", "shoutcast", "file", "nprcadence"] = "http"
+    transport: Literal["http", "tcp", "udp", "icecast", "shoutcast", "file", "ftp", "nprcadence"] = "http"
     method: Literal["GET", "POST"] = "POST"
     url: str = Field(default="", max_length=2048)
     server_url: str = Field(default="", max_length=2048)
@@ -961,6 +968,11 @@ class OutputCreate(BaseModel):
     def validate_destination(self) -> "OutputCreate":
         if self.transport == "file" and (not self.file_path.strip() or not Path(self.file_path.strip()).is_absolute()):
             raise ValueError("File output requires an absolute metadata file path.")
+        if self.transport == "ftp":
+            if not self.ftp_host.strip() or not self.ftp_username.strip() or not self.ftp_password:
+                raise ValueError("FTP requires a host, username, and password.")
+            if not self.ftp_remote_path.strip().startswith("/") or any(ord(char) < 32 for char in self.ftp_remote_path):
+                raise ValueError("FTP remote file path must be an absolute server path without control characters.")
         if self.transport == "nprcadence":
             parsed = urlsplit(self.cadence_base_url.strip())
             if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
@@ -992,6 +1004,10 @@ def output_payload(item: OutputCreate, output_id: str | None = None) -> dict[str
         "id": safe_id, "name": item.name.strip(), "output_type": item.output_type, "transport": item.transport,
         "method": item.method, "url": item.url.strip(), "host": item.host.strip(),
         "file_path": item.file_path.strip(),
+        "ftp_host": item.ftp_host.strip(), "ftp_port": item.ftp_port,
+        "ftp_username": item.ftp_username.strip(), "ftp_password": item.ftp_password,
+        "ftp_remote_path": item.ftp_remote_path.strip(), "ftp_tls": item.ftp_tls,
+        "ftp_passive": item.ftp_passive,
         "cadence_base_url": item.cadence_base_url.strip().rstrip("/"),
         "cadence_channel_id": item.cadence_channel_id.strip(),
         "cadence_client_id": item.cadence_client_id.strip(),
