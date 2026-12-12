@@ -933,8 +933,87 @@ class DataRulePreview(BaseModel):
     metadata: dict[str, Any]
 
 
+OUTPUT_PROFILE_TYPES = frozenset({
+    "2wcom_c02_rds",
+    "aev_evo_rds",
+    "aiir_cms",
+    "all_in_media_radio_app_api",
+    "audemat_fmb80_fmb50",
+    "audessence_rds",
+    "breakawayone_hd_cores",
+    "breakawayone_rds",
+    "butt_streaming_encoder",
+    "cbaa_community_radio_plus",
+    "cbaa_digital_radio",
+    "cirrus_streaming",
+    "custom_http",
+    "custom_rds_ascii",
+    "custom_tcp_udp",
+    "custom_text_files_ftp",
+    "deva_smartgen_rds",
+    "dreamencoder",
+    "dts_autostage",
+    "ecreso_rds",
+    "fraunhofer_dab_drm",
+    "futuri_streaming",
+    "http_get_post",
+    "icecast",
+    "inovonics_rds",
+    "iono_fm",
+    "json_files_ftp",
+    "wordpress_plugin",
+    "nautel_rds",
+    "npr_composer_playlist",
+    "odr_padenc_itel",
+    "omnia9_rds",
+    "omnia_for_nautel",
+    "omnia_forza",
+    "omnia9_streaming",
+    "omnia9s_streaming",
+    "omnia7",
+    "omnia9sg",
+    "omnia9xe",
+    "orban_opticodec",
+    "orban_optimod",
+    "paneda_dab",
+    "pathfinder_core",
+    "pira_rds",
+    "radioplayer",
+    "secure_net_dcs",
+    "shoutcast",
+    "siriusxm",
+    "solidyne",
+    "spinitron",
+    "stereotool_streaming",
+    "streamguys_icecast",
+    "streams",
+    "studiio",
+    "telos_zip_stream",
+    "thimeo_stereotool_rds",
+    "thimeo_stereotool_streaming",
+    "track_history_xml_html",
+    "triton_digital_icecast",
+    "triton_digital_station_manager",
+    "tundracast",
+    "tunein_radio",
+    "uecp_rds_encoders",
+    "xdevel_casterx",
+    "xperi_hd_radio_artist_experience",
+    "xperi_hd_radio_psd",
+    "xperi_ibiquity_hd_radio",
+})
+
+
 class OutputCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
+
+    @field_validator("output_type")
+    @classmethod
+    def validate_output_type(cls, value: str) -> str:
+        if value not in OUTPUT_PROFILE_TYPES:
+            raise ValueError("Select a supported Output Systems profile.")
+        return value
+
     output_type: str = Field(default="custom_http", min_length=2, max_length=80, pattern=r"^[a-z0-9][a-z0-9_]*$")
     transport: Literal["http", "tcp", "udp", "icecast", "shoutcast", "file", "ftp", "nprcadence"] = "http"
     method: Literal["GET", "POST"] = "POST"
