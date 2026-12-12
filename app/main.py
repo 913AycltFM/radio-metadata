@@ -7009,6 +7009,8 @@ async def outputs() -> dict[str, Any]:
 async def create_output(item: OutputCreate) -> dict[str, Any]:
     if item.transport in {"icecast", "shoutcast"} and not item.server_password:
         raise HTTPException(status_code=422, detail="A streaming-server password is required.")
+    if item.transport == "ftp" and not item.ftp_password:
+        raise HTTPException(status_code=422, detail="An FTP password is required.")
     if item.transport == "nprcadence" and (not item.cadence_client_id.strip() or not item.cadence_client_secret):
         raise HTTPException(status_code=422, detail="NPR Cadence Client ID and Client Secret are required.")
     payload = output_payload(item)
@@ -7017,6 +7019,8 @@ async def create_output(item: OutputCreate) -> dict[str, Any]:
     saved = save_output(payload)
     saved.pop("server_password", None)
     saved.pop("cadence_client_secret", None)
+    saved.pop("ftp_password", None)
+    saved["ftp_password_configured"] = bool(payload.get("ftp_password"))
     saved["password_configured"] = bool(payload.get("server_password"))
     saved["cadence_secret_configured"] = bool(payload.get("cadence_client_secret"))
     return {"output": saved}
@@ -7032,6 +7036,10 @@ async def update_output(output_id: str, item: OutputCreate) -> dict[str, Any]:
         payload["server_password"] = existing.get("server_password", "")
     if item.transport in {"icecast", "shoutcast"} and not payload.get("server_password"):
         raise HTTPException(status_code=422, detail="A streaming-server password is required.")
+    if item.transport == "ftp":
+        payload["ftp_password"] = payload.get("ftp_password") or existing.get("ftp_password", "")
+        if not payload["ftp_password"]:
+            raise HTTPException(status_code=422, detail="An FTP password is required.")
     if item.transport == "nprcadence":
         payload["cadence_client_id"] = payload.get("cadence_client_id") or existing.get("cadence_client_id", "")
         payload["cadence_client_secret"] = payload.get("cadence_client_secret") or existing.get("cadence_client_secret", "")
