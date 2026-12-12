@@ -506,3 +506,56 @@ class RDSProfileSeparationTests(unittest.TestCase):
             with self.subTest(profile=profile):
                 with self.assertRaisesRegex(ValueError, "belong in RDS Outputs"):
                     OutputCreate(name="RDS encoder", output_type=profile, transport="tcp", host="127.0.0.1", port=9000)
+
+
+class TuneInRadioOutputTests(unittest.TestCase):
+    def test_tunein_requires_station_id_and_credentials(self):
+        item = OutputCreate(
+            name="TuneIn", output_type="tunein_radio", transport="http",
+            tunein_station_id="s12345", tunein_partner_id="partner",
+            tunein_partner_key="secret",
+        )
+        self.assertEqual(item.tunein_station_id, "s12345")
+        with self.assertRaises(ValueError):
+            OutputCreate(name="TuneIn", output_type="tunein_radio", transport="http",
+                tunein_station_id="12345", tunein_partner_id="partner",
+                tunein_partner_key="secret")
+        with self.assertRaises(ValueError):
+            OutputCreate(name="TuneIn", output_type="tunein_radio", transport="http",
+                tunein_station_id="s12345", tunein_partner_id="partner")
+
+    def test_tunein_sends_documented_air_parameters(self):
+        class Response:
+            status_code = 200
+        class Client:
+            def __init__(self, **kwargs): pass
+            async def __aenter__(self): return self
+            async def __aexit__(self, *args): return False
+            async def get(self, url, **kwargs):
+                self.url = url
+                self.params = kwargs["params"]
+                self.follow_redirects = kwargs.get("follow_redirects")
+                return Response()
+        client = Client()
+        with patch("app.outputs.httpx.AsyncClient", return_value=client):
+            result = asyncio.run(deliver_output({
+                "output_type": "tunein_radio", "transport": "http",
+                "tunein_station_id": "s12345", "tunein_partner_id": "partner-id",
+                "tunein_partner_key": "private-key",
+            }, {"artist": "Beyoncé & Friends", "title": "Café + Live", "album": "Live & Loud"}))
+        self.assertTrue(result["success"])
+        self.assertEqual(client.url, "http://air.radiotime.com/Playing.ashx")
+        self.assertEqual(client.params, {
+            "partnerId": "partner-id", "partnerKey": "private-key", "id": "s12345",
+            "title": "Café + Live", "artist": "Beyoncé & Friends", "album": "Live & Loud",
+        })
+        self.assertFalse(client.follow_redirects)
+
+    def test_tunein_rejects_missing_artist_or_title_without_request(self):
+        result = asyncio.run(deliver_output({
+            "output_type": "tunein_radio", "transport": "http",
+            "tunein_station_id": "s12345", "tunein_partner_id": "partner",
+            "tunein_partner_key": "secret",
+        }, {"artist": "", "title": "Song"}))
+        self.assertFalse(result["success"])
+        self.assertIn("no request was sent", result["message"])
