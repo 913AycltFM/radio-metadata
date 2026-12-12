@@ -1066,6 +1066,8 @@ class OutputCreate(BaseModel):
     radioplayer_username: str = Field(default="", max_length=300)
     radioplayer_password: str = Field(default="", max_length=2048)
     tundracast_group: str = Field(default="MUSIC", max_length=100)
+    spinitron_api_key: str = Field(default="", max_length=2048)
+    spinitron_live: bool = False
     host: str = Field(default="", max_length=253)
     port: int | None = Field(default=None, ge=1, le=65535)
     append_newline: bool = True
@@ -1086,6 +1088,9 @@ class OutputCreate(BaseModel):
                 raise ValueError("TuneIn Station ID must start with s and contain its numeric station ID, for example s12345.")
             if not self.tunein_partner_id.strip():
                 raise ValueError("TuneIn requires the Partner ID issued by TuneIn.")
+        if self.output_type == "spinitron":
+            if self.transport != "http" or self.method != "POST":
+                raise ValueError("Spinitron requires HTTPS POST.")
         if self.output_type == "tundracast":
             if self.transport != "udp":
                 raise ValueError("TundraCast MCS requires UDP delivery.")
@@ -1147,7 +1152,7 @@ class OutputCreate(BaseModel):
                 raise ValueError("Enter a valid IANA timezone, such as America/Chicago.")
         if self.transport in {"icecast", "shoutcast"}:
             self.url = self.server_url.strip()
-        if self.transport in {"http", "icecast", "shoutcast"} and self.output_type not in {"tunein_radio", "iono_fm", "aiir_cms", "radioplayer"}:
+        if self.transport in {"http", "icecast", "shoutcast"} and self.output_type not in {"tunein_radio", "iono_fm", "aiir_cms", "radioplayer", "spinitron"}:
             parsed = urlsplit(self.url)
             if parsed.scheme not in {"http", "https"} or not parsed.hostname:
                 raise ValueError("HTTP and streaming-server URLs must be absolute HTTP or HTTPS URLs.")
@@ -1190,6 +1195,8 @@ def output_payload(item: OutputCreate, output_id: str | None = None) -> dict[str
         "radioplayer_username": item.radioplayer_username.strip(),
         "radioplayer_password": item.radioplayer_password,
         "tundracast_group": item.tundracast_group.strip(),
+        "spinitron_api_key": item.spinitron_api_key,
+        "spinitron_live": item.spinitron_live,
         "port": item.port, "append_newline": item.append_newline,
         "server_username": item.server_username.strip(), "server_password": item.server_password,
         "mount": item.mount.strip(), "stream_id": item.stream_id,
@@ -7217,6 +7224,8 @@ async def create_output(item: OutputCreate) -> dict[str, Any]:
         raise HTTPException(status_code=422, detail="An Aiir CMS station password is required.")
     if item.output_type == "radioplayer" and not item.radioplayer_password:
         raise HTTPException(status_code=422, detail="A Radioplayer ingest password is required.")
+    if item.output_type == "spinitron" and not item.spinitron_api_key:
+        raise HTTPException(status_code=422, detail="A Spinitron station API key is required.")
     payload = output_payload(item)
     if any(existing["id"] == payload["id"] for existing in list_outputs()):
         payload["id"] = f"{payload['id']}-{uuid4().hex[:6]}"
@@ -7235,6 +7244,8 @@ async def create_output(item: OutputCreate) -> dict[str, Any]:
     saved["aiir_password_configured"] = bool(payload.get("aiir_password"))
     saved.pop("radioplayer_password", None)
     saved["radioplayer_password_configured"] = bool(payload.get("radioplayer_password"))
+    saved.pop("spinitron_api_key", None)
+    saved["spinitron_api_key_configured"] = bool(payload.get("spinitron_api_key"))
     saved["password_configured"] = bool(payload.get("server_password"))
     saved["cadence_secret_configured"] = bool(payload.get("cadence_client_secret"))
     return {"output": saved}
@@ -7279,6 +7290,10 @@ async def update_output(output_id: str, item: OutputCreate) -> dict[str, Any]:
         payload["radioplayer_password"] = payload.get("radioplayer_password") or existing.get("radioplayer_password", "")
         if not payload["radioplayer_password"]:
             raise HTTPException(status_code=422, detail="A Radioplayer ingest password is required.")
+    if item.output_type == "spinitron":
+        payload["spinitron_api_key"] = payload.get("spinitron_api_key") or existing.get("spinitron_api_key", "")
+        if not payload["spinitron_api_key"]:
+            raise HTTPException(status_code=422, detail="A Spinitron station API key is required.")
     saved = save_output(payload)
     saved.pop("server_password", None)
     saved.pop("cadence_client_secret", None)
@@ -7291,6 +7306,8 @@ async def update_output(output_id: str, item: OutputCreate) -> dict[str, Any]:
     saved["aiir_password_configured"] = bool(payload.get("aiir_password"))
     saved.pop("radioplayer_password", None)
     saved["radioplayer_password_configured"] = bool(payload.get("radioplayer_password"))
+    saved.pop("spinitron_api_key", None)
+    saved["spinitron_api_key_configured"] = bool(payload.get("spinitron_api_key"))
     saved["password_configured"] = bool(payload.get("server_password"))
     saved["cadence_secret_configured"] = bool(payload.get("cadence_client_secret"))
     saved["wordpress_key_configured"] = bool(payload.get("wordpress_station_key"))
