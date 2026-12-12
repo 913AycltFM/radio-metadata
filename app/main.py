@@ -27,7 +27,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, HttpUrl, field_validator, model_validator
 from urllib.parse import parse_qs, urlsplit
 
-from app.outputs import DEFAULT_TEMPLATE, check_streaming_server, check_npr_cadence, deliver_output
+from app.outputs import DEFAULT_TEMPLATE, check_streaming_server, check_npr_cadence, check_file_destination, check_ftp_destination, deliver_output
 from app.metadata.merge import merge_metadata, MERGE_FIELDS
 from app.metadata.rules import apply_data_rules, RULE_FIELDS, RULE_ACTIONS
 from app.version import __version__
@@ -7067,12 +7067,19 @@ async def check_output_connection(output_id: str) -> dict[str, Any]:
     destination = get_output(output_id)
     if not destination:
         raise HTTPException(status_code=404, detail="Output not found")
-    if destination.get("transport") == "nprcadence":
+    transport = destination.get("transport")
+    if transport == "nprcadence":
         async with httpx.AsyncClient(timeout=httpx.Timeout(10.0, connect=5.0), follow_redirects=False) as client:
             result = await check_npr_cadence(destination, client)
         return {"output_id": output_id, **result}
-    if destination.get("transport") not in {"icecast", "shoutcast"}:
-        raise HTTPException(status_code=400, detail="Connection checks are available only for Icecast, SHOUTcast, and NPR Cadence outputs.")
+    if transport == "ftp":
+        result = await check_ftp_destination(destination)
+        return {"output_id": output_id, **result}
+    if transport == "file":
+        result = await check_file_destination(destination)
+        return {"output_id": output_id, **result}
+    if transport not in {"icecast", "shoutcast"}:
+        raise HTTPException(status_code=400, detail="Connection checks are available for local files, FTP/FTPS, Icecast, SHOUTcast, and NPR Cadence outputs.")
     result = await check_streaming_server(destination)
     return {"output_id": output_id, **result}
 
@@ -7082,6 +7089,12 @@ async def test_output(output_id: str) -> dict[str, Any]:
     destination = get_output(output_id)
     if not destination:
         raise HTTPException(status_code=404, detail="Output not found")
+    if destination.get("transport") in {"file", "ftp"}:
+        checker = check_file_destination if destination.get("transport") == "file" else check_ftp_destination
+        result = await checker(destination)
+        sample = {"artist": "", "title": "Destination check"}
+        record_output_log(destination, sample, result, datetime.now(timezone.utc).isoformat())
+        return {"output_id": output_id, **result}
     sample = next((item for item in latest_stations if item.get("online")), None) or {
         "name": "Radio Metadata", "artist": "Test Artist", "title": "Radio Metadata Test",
         "album": "Test", "art": "", "duration": 180,
