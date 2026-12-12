@@ -363,8 +363,8 @@ async def deliver_iono_fm(destination: dict[str, Any], metadata: dict[str, Any])
         parsed = urlsplit("//" + host)
         if not parsed.hostname or parsed.username or parsed.password or parsed.path or parsed.query or parsed.fragment:
             raise ValueError("invalid host")
-        if parsed.port is not None and not 1 <= parsed.port <= 65535:
-            raise ValueError("invalid port")
+        if parsed.port is not None and parsed.port != 80:
+            raise ValueError("Iono.fm capture is available on HTTP port 80 only")
     except ValueError:
         return {"success": False, "status_code": None, "message": "Iono.fm host must be a hostname or IP address with an optional port, not a URL."}
     title = str(metadata.get("title") or "").strip()
