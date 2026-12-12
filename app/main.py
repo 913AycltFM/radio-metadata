@@ -1124,7 +1124,7 @@ class OutputCreate(BaseModel):
                 raise ValueError("Enter a valid IANA timezone, such as America/Chicago.")
         if self.transport in {"icecast", "shoutcast"}:
             self.url = self.server_url.strip()
-        if self.transport in {"http", "icecast", "shoutcast"} and self.output_type != "tunein_radio":
+        if self.transport in {"http", "icecast", "shoutcast"} and self.output_type not in {"tunein_radio", "iono_fm"}:
             parsed = urlsplit(self.url)
             if parsed.scheme not in {"http", "https"} or not parsed.hostname:
                 raise ValueError("HTTP and streaming-server URLs must be absolute HTTP or HTTPS URLs.")
