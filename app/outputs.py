@@ -11,7 +11,7 @@ from typing import Any
 from pathlib import Path
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
-from urllib.parse import quote, quote_plus, urlencode
+from urllib.parse import quote, quote_plus, urlencode, urlsplit
 from uuid import NAMESPACE_URL, uuid5
 
 import httpx
@@ -360,7 +360,7 @@ async def deliver_iono_fm(destination: dict[str, Any], metadata: dict[str, Any])
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,120}", stream_id):
         return {"success": False, "status_code": None, "message": "Iono.fm stream ID contains unsupported characters."}
     try:
-        parsed = __import__("urllib.parse", fromlist=["urlsplit"]).urlsplit("//" + host)
+        parsed = urlsplit("//" + host)
         if not parsed.hostname or parsed.username or parsed.password or parsed.path or parsed.query or parsed.fragment:
             raise ValueError("invalid host")
         if parsed.port is not None and not 1 <= parsed.port <= 65535:
