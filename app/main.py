@@ -682,6 +682,7 @@ class RDSProfile(BaseModel):
 
 class RDSOutput(BaseModel):
     name: str = Field(min_length=1, max_length=100)
+    encoder_profile: Literal["uecp_rds_encoders", "2wcom_c02_rds", "aev_evo_rds", "audemat_fmb80_fmb50", "audessence_rds", "breakawayone_rds", "deva_smartgen_rds", "ecreso_rds", "inovonics_rds", "pira_rds", "thimeo_stereotool_rds", "nautel_rds", "omnia9sg", "omnia9xe", "omnia7", "omnia9_rds", "omnia_forza", "omnia_for_nautel", "orban_optimod", "solidyne", "custom_rds_ascii"] = "uecp_rds_encoders"
     station_id: str = Field(default="*", min_length=1, max_length=120)
     protocol: Literal["uecp"] = "uecp"
     connection_type: Literal["ethernet", "serial_rs232", "usb", "builtin"] | None = None
