@@ -218,6 +218,10 @@ class IonoFMOutputTests(unittest.TestCase):
             OutputCreate(name="Iono.fm", output_type="iono_fm", transport="http", method="GET",
                 iono_host="stream.example.invalid", iono_stream_id="123_primary",
                 iono_password="private-password")
+        with self.assertRaisesRegex(ValueError, "port 80 only"):
+            OutputCreate(name="Iono.fm", output_type="iono_fm", transport="http", method="POST",
+                iono_host="stream.example.invalid:8000", iono_stream_id="123_primary",
+                iono_password="private-password")
 
     def test_iono_posts_documented_form_fields_with_basic_auth(self):
         class Response:
