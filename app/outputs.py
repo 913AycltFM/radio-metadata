@@ -350,6 +350,41 @@ async def deliver_tunein_radio(destination: dict[str, Any], metadata: dict[str, 
         return {"success": False, "status_code": None, "message": "TuneIn AIR request failed due to a network or HTTP transport error."}
 
 
+async def deliver_aiir_cms(destination: dict[str, Any], metadata: dict[str, Any]) -> dict[str, Any]:
+    """Send now-playing metadata to the official Aiir CMS station endpoint."""
+    station_id = str(destination.get("aiir_station_id") or "").strip()
+    password = str(destination.get("aiir_password") or "")
+    artist = str(metadata.get("artist") or "").strip()
+    title = str(metadata.get("title") or "").strip()
+    if not re.fullmatch(r"[0-9]{1,20}", station_id) or not password:
+        return {"success": False, "status_code": None, "message": "Aiir CMS requires a numeric Station ID and its station password."}
+    if not artist or not title:
+        return {"success": False, "status_code": None, "message": "Aiir CMS requires both artist and title; no request was sent."}
+    if artist.casefold() == "unknown" or title.casefold().endswith(".mp3"):
+        return {"success": False, "status_code": None, "message": "Aiir CMS filters placeholder artists and filename-style titles; no request was sent."}
+    fields: dict[str, str] = {"artist": artist, "title": title}
+    artwork = str(metadata.get("artwork_url") or metadata.get("art") or "").strip()
+    if artwork.startswith(("http://", "https://")):
+        fields["artwork_url"] = artwork[:2048]
+    asset_type = str(metadata.get("asset_type") or "Music").strip().casefold()
+    if asset_type not in {"music", "song", "track"}:
+        fields["type"] = "misc"
+    endpoint = f"https://api.aiir.net/v1/services/{station_id}/now-playing"
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(10.0, connect=5.0), follow_redirects=False) as client:
+            response = await client.post(
+                endpoint, data=fields, auth=(station_id, password),
+                headers={"Content-Type": "application/x-www-form-urlencoded; charset=UTF-8"},
+            )
+        return {
+            "success": response.status_code == 200,
+            "status_code": response.status_code,
+            "message": "Aiir CMS accepted the now-playing update." if response.status_code == 200 else f"Aiir CMS returned HTTP {response.status_code}. Check the Station ID and station password.",
+        }
+    except httpx.HTTPError:
+        return {"success": False, "status_code": None, "message": "Aiir CMS delivery failed due to a network or HTTP transport error."}
+
+
 async def deliver_iono_fm(destination: dict[str, Any], metadata: dict[str, Any]) -> dict[str, Any]:
     """Send now-playing metadata to the publisher's Iono.fm capture endpoint."""
     host = str(destination.get("iono_host") or "").strip()
@@ -477,6 +512,8 @@ async def deliver_output(destination: dict[str, Any], metadata: dict[str, Any]) 
             return await deliver_npr_cadence(destination, metadata, client)
     if destination.get("output_type") == "tunein_radio":
         return await deliver_tunein_radio(destination, metadata)
+    if destination.get("output_type") == "aiir_cms":
+        return await deliver_aiir_cms(destination, metadata)
     if destination.get("output_type") == "iono_fm":
         return await deliver_iono_fm(destination, metadata)
     if destination.get("output_type") == "wordpress_plugin":
