@@ -7222,6 +7222,12 @@ async def test_output(output_id: str) -> dict[str, Any]:
         "album": "Test", "art": "", "duration": 180,
         "received_at": datetime.now(timezone.utc).isoformat(),
     }
+    if destination.get("output_type") == "wordpress_plugin":
+        sample = dict(sample)
+        if not sample.get("duration"):
+            sample["duration"] = 180
+        if not (sample.get("played_at") or sample.get("start_time") or sample.get("received_at")):
+            sample["received_at"] = datetime.now(timezone.utc).isoformat()
     result = await deliver_output(destination, sample)
     record_output_log(destination, sample, result, datetime.now(timezone.utc).isoformat())
     return {"output_id": output_id, **result}
