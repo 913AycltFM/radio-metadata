@@ -321,6 +321,35 @@ async def check_ftp_destination(destination: dict[str, Any]) -> dict[str, Any]:
         return {"success": False, "reachable": False, "status_code": None, "message": f"FTP destination check failed: {str(exc)[:250]}"}
 
 
+async def deliver_tunein_radio(destination: dict[str, Any], metadata: dict[str, Any]) -> dict[str, Any]:
+    """Send one song-start update to TuneIn's documented AIR broadcaster endpoint."""
+    station_id = str(destination.get("tunein_station_id") or "").strip()
+    partner_id = str(destination.get("tunein_partner_id") or "").strip()
+    partner_key = str(destination.get("tunein_partner_key") or "")
+    title = str(metadata.get("title") or "").strip()
+    artist = str(metadata.get("artist") or "").strip()
+    if not re.fullmatch(r"s[0-9]+", station_id):
+        return {"success": False, "status_code": None, "message": "TuneIn Station ID must start with s and contain its numeric station ID."}
+    if not partner_id or not partner_key:
+        return {"success": False, "status_code": None, "message": "TuneIn Partner ID and Partner Key are required."}
+    if not title or not artist:
+        return {"success": False, "status_code": None, "message": "TuneIn requires both artist and title for a song update; no request was sent."}
+    params = {"partnerId": partner_id, "partnerKey": partner_key, "id": station_id, "title": title, "artist": artist}
+    album = str(metadata.get("album") or "").strip()
+    if album:
+        params["album"] = album
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(10.0, connect=5.0), follow_redirects=False) as client:
+            response = await client.get("http://air.radiotime.com/Playing.ashx", params=params)
+        return {
+            "success": response.status_code == 200,
+            "status_code": response.status_code,
+            "message": "TuneIn AIR accepted the now-playing update." if response.status_code == 200 else f"TuneIn AIR returned HTTP {response.status_code}. Check the station ID and TuneIn-issued credentials.",
+        }
+    except httpx.HTTPError as exc:
+        return {"success": False, "status_code": None, "message": f"TuneIn AIR delivery failed: {str(exc)[:250]}"}
+
+
 async def deliver_wordpress_plugin(destination: dict[str, Any], metadata: dict[str, Any]) -> dict[str, Any]:
     """Send a MetaRadio WordPress trackinput form using the documented field names."""
     endpoint = str(destination.get("url") or "").strip()
@@ -384,6 +413,8 @@ async def deliver_output(destination: dict[str, Any], metadata: dict[str, Any]) 
     if transport == "nprcadence":
         async with httpx.AsyncClient(timeout=httpx.Timeout(15.0, connect=5.0), follow_redirects=False) as client:
             return await deliver_npr_cadence(destination, metadata, client)
+    if destination.get("output_type") == "tunein_radio":
+        return await deliver_tunein_radio(destination, metadata)
     if destination.get("output_type") == "wordpress_plugin":
         return await deliver_wordpress_plugin(destination, metadata)
     body_template = destination.get("payload_template") or DEFAULT_TEMPLATE
