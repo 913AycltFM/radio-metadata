@@ -350,6 +350,61 @@ async def deliver_tunein_radio(destination: dict[str, Any], metadata: dict[str, 
         return {"success": False, "status_code": None, "message": "TuneIn AIR request failed due to a network or HTTP transport error."}
 
 
+async def deliver_spinitron(destination: dict[str, Any], metadata: dict[str, Any]) -> dict[str, Any]:
+    """Log a played track as a spin using Spinitron's v2 API."""
+    api_key = str(destination.get("spinitron_api_key") or "")
+    artist = str(metadata.get("artist") or "").strip()
+    title = str(metadata.get("title") or "").strip()
+    if not api_key:
+        return {"success": False, "status_code": None, "message": "A Spinitron station API key is required."}
+    if not artist or not title:
+        return {"success": False, "status_code": None, "message": "Spinitron requires both artist and song title; no spin was submitted."}
+    payload: dict[str, Any] = {
+        "artist": artist,
+        "song": title,
+        "live": bool(destination.get("spinitron_live", False)),
+    }
+    start = str(metadata.get("played_at") or metadata.get("start_time") or metadata.get("received_at") or "").strip()
+    if start:
+        try:
+            datetime.fromisoformat(start.replace("Z", "+00:00"))
+            payload["start"] = start
+        except ValueError:
+            pass
+    duration = metadata.get("duration")
+    if duration is not None:
+        try:
+            seconds = int(float(duration))
+            if 0 <= seconds <= 86400:
+                payload["duration"] = seconds
+        except (TypeError, ValueError, OverflowError):
+            pass
+    optional_fields = {
+        "release": metadata.get("album"),
+        "label": metadata.get("label"),
+        "genre": metadata.get("genre"),
+        "composer": metadata.get("composer"),
+        "isrc": metadata.get("isrc"),
+    }
+    for key, value in optional_fields.items():
+        text_value = str(value or "").strip()
+        if text_value:
+            payload[key] = text_value[:300]
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(10.0, connect=5.0), follow_redirects=False) as client:
+            response = await client.post(
+                "https://spinitron.com/api/spins", json=payload,
+                headers={"Authorization": f"Bearer {api_key}", "Accept": "application/json"},
+            )
+        return {
+            "success": response.status_code in {200, 201, 202},
+            "status_code": response.status_code,
+            "message": "Spinitron accepted the spin." if response.status_code in {200, 201, 202} else f"Spinitron returned HTTP {response.status_code}. Check the station API key and spin data.",
+        }
+    except httpx.HTTPError:
+        return {"success": False, "status_code": None, "message": "Spinitron delivery failed due to a network or HTTP transport error."}
+
+
 async def deliver_tundracast(destination: dict[str, Any], metadata: dict[str, Any]) -> dict[str, Any]:
     """Send the documented pipe-delimited UDP message to a local TundraCast MCS."""
     host = str(destination.get("host") or "").strip()
@@ -608,6 +663,8 @@ async def deliver_output(destination: dict[str, Any], metadata: dict[str, Any]) 
             return await deliver_npr_cadence(destination, metadata, client)
     if destination.get("output_type") == "tunein_radio":
         return await deliver_tunein_radio(destination, metadata)
+    if destination.get("output_type") == "spinitron":
+        return await deliver_spinitron(destination, metadata)
     if destination.get("output_type") == "tundracast":
         return await deliver_tundracast(destination, metadata)
     if destination.get("output_type") == "radioplayer":
