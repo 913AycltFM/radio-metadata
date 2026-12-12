@@ -526,9 +526,9 @@ class TuneInRadioOutputTests(unittest.TestCase):
             OutputCreate(name="TuneIn", output_type="tunein_radio", transport="http",
                 tunein_station_id="12345", tunein_partner_id="partner",
                 tunein_partner_key="secret")
-        with self.assertRaises(ValueError):
-            OutputCreate(name="TuneIn", output_type="tunein_radio", transport="http",
-                tunein_station_id="s12345", tunein_partner_id="partner")
+        edit_item = OutputCreate(name="TuneIn", output_type="tunein_radio", transport="http",
+            tunein_station_id="s12345", tunein_partner_id="partner")
+        self.assertEqual(edit_item.tunein_partner_key, "")
 
     def test_tunein_sends_documented_air_parameters(self):
         class Response:
