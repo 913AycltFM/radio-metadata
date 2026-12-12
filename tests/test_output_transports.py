@@ -31,7 +31,7 @@ class OutputTransportTests(unittest.IsolatedAsyncioTestCase):
                 "content_type": "text/plain", "payload_template": "{artist} - {title}",
             }, {"artist": "Example Artist", "title": "Example Track"})
             self.assertTrue(result["success"], result["message"])
-            self.assertEqual(await asyncio.wait_for(received, 2), b"Example Artist - Example Track\\n")
+            self.assertEqual(await asyncio.wait_for(received, 2), b"Example Artist - Example Track\n")
         finally:
             server.close()
             await server.wait_closed()
