@@ -736,7 +736,7 @@ def save_output(item: dict[str, Any]) -> dict[str, Any]:
                 content_type=excluded.content_type, payload_template=excluded.payload_template,
                 server_config=excluded.server_config,
                 enabled=excluded.enabled, updated_at=CURRENT_TIMESTAMP
-        """, {**item, "output_type": item.get("output_type", "custom_http"), "transport": item.get("transport", "http"), "host": item.get("host", ""), "port": item.get("port"), "append_newline": int(bool(item.get("append_newline", True))), "server_config": json.dumps({k:item.get(k) for k in ("server_username","server_password","mount","stream_id","file_path","cadence_base_url","cadence_channel_id","cadence_client_id","cadence_client_secret","cadence_timezone")}), "enabled": int(bool(item["enabled"]))})
+        """, {**item, "output_type": item.get("output_type", "custom_http"), "transport": item.get("transport", "http"), "host": item.get("host", ""), "port": item.get("port"), "append_newline": int(bool(item.get("append_newline", True))), "server_config": json.dumps({k:item.get(k) for k in ("server_username","server_password","mount","stream_id","file_path","ftp_host","ftp_port","ftp_username","ftp_password","ftp_remote_path","ftp_tls","ftp_passive","cadence_base_url","cadence_channel_id","cadence_client_id","cadence_client_secret","cadence_timezone")}), "enabled": int(bool(item["enabled"]))})
     return get_output(item["id"]) or item
 
 
