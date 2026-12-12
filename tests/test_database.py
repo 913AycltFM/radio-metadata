@@ -56,6 +56,33 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(database.clear_song_history(), 2)
         self.assertEqual(database.get_song_history(), [])
 
+    def test_legacy_rds_output_is_moved_to_dedicated_section_disabled_and_archived(self):
+        with database.db_connection() as connection:
+            connection.execute("""
+                INSERT INTO outputs
+                    (id, name, method, url, output_type, transport, host, port,
+                     append_newline, content_type, payload_template, enabled, server_config)
+                VALUES (?, ?, 'POST', '', ?, 'tcp', ?, ?, 1, 'application/json', '', 1, ?)
+            """, (
+                "old-2wcom", "Legacy 2wcom Encoder", "2wcom_c02_rds",
+                "192.0.2.10", 9000, '{"server_password":"preserve-me"}',
+            ))
+        database.initialize_database()
+        self.assertIsNone(database.get_output("old-2wcom"))
+        migrated = database.get_rds_output("old-2wcom")
+        self.assertIsNotNone(migrated)
+        self.assertEqual(migrated["encoder_profile"], "2wcom_c02_rds")
+        self.assertEqual(migrated["host"], "192.0.2.10")
+        self.assertEqual(migrated["port"], 9000)
+        self.assertFalse(migrated["enabled"])
+        with database.db_connection() as connection:
+            archived = connection.execute(
+                "SELECT original_record_json FROM legacy_rds_output_archive WHERE output_id = ?",
+                ("old-2wcom",),
+            ).fetchone()
+        self.assertIn("preserve-me", archived["original_record_json"])
+        self.assertEqual(database.list_outputs(), [])
+
     def test_rds_profile_round_trip(self):
         profile = {
             "station_id": "station-a", "station_name": "Example FM", "region": "rbds",
