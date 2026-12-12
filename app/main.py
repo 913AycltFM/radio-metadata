@@ -1075,8 +1075,8 @@ class OutputCreate(BaseModel):
                 raise ValueError("TuneIn Radio requires the HTTP transport.")
             if not re.fullmatch(r"s[0-9]+", self.tunein_station_id.strip()):
                 raise ValueError("TuneIn Station ID must start with s and contain its numeric station ID, for example s12345.")
-            if not self.tunein_partner_id.strip() or not self.tunein_partner_key:
-                raise ValueError("TuneIn requires the Partner ID and Partner Key issued by TuneIn.")
+            if not self.tunein_partner_id.strip():
+                raise ValueError("TuneIn requires the Partner ID issued by TuneIn.")
         if self.output_type == "wordpress_plugin":
             if self.transport != "http" or self.method != "POST":
                 raise ValueError("MetaRadio WordPress Plugin requires HTTP POST.")
@@ -7160,6 +7160,8 @@ async def create_output(item: OutputCreate) -> dict[str, Any]:
         raise HTTPException(status_code=422, detail="NPR Cadence Client ID and Client Secret are required.")
     if item.output_type == "wordpress_plugin" and not item.wordpress_station_key:
         raise HTTPException(status_code=422, detail="A WordPress station key is required.")
+    if item.output_type == "tunein_radio" and not item.tunein_partner_key:
+        raise HTTPException(status_code=422, detail="A TuneIn Partner Key is required.")
     payload = output_payload(item)
     if any(existing["id"] == payload["id"] for existing in list_outputs()):
         payload["id"] = f"{payload['id']}-{uuid4().hex[:6]}"
