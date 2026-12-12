@@ -202,6 +202,65 @@ class Live365OutputConfigurationTests(unittest.TestCase):
             OutputCreate(name="Live365 Encoder", transport="file", file_path="nowplaying.txt")
 
 
+class IonoFMOutputTests(unittest.TestCase):
+    def test_iono_requires_http_post_host_stream_id_and_password(self):
+        item = OutputCreate(
+            name="Iono.fm", output_type="iono_fm", transport="http", method="POST",
+            iono_host="stream.example.invalid", iono_stream_id="123_primary",
+            iono_password="private-password",
+        )
+        self.assertEqual(item.iono_stream_id, "123_primary")
+        with self.assertRaises(ValueError):
+            OutputCreate(name="Iono.fm", output_type="iono_fm", transport="http", method="POST",
+                iono_host="https://stream.example.invalid", iono_stream_id="123_primary",
+                iono_password="private-password")
+        with self.assertRaises(ValueError):
+            OutputCreate(name="Iono.fm", output_type="iono_fm", transport="http", method="GET",
+                iono_host="stream.example.invalid", iono_stream_id="123_primary",
+                iono_password="private-password")
+
+    def test_iono_posts_documented_form_fields_with_basic_auth(self):
+        class Response:
+            status_code = 200
+        class Client:
+            def __init__(self, **kwargs): self.options = kwargs
+            async def __aenter__(self): return self
+            async def __aexit__(self, *args): return False
+            async def post(self, url, **kwargs):
+                self.url = url
+                self.kwargs = kwargs
+                return Response()
+        client = Client()
+        with patch("app.outputs.httpx.AsyncClient", return_value=client):
+            result = asyncio.run(deliver_output({
+                "output_type": "iono_fm", "transport": "http",
+                "iono_host": "192.0.2.10", "iono_stream_id": "123_primary",
+                "iono_password": "private-password",
+            }, {
+                "artist": "Beyoncé & Friends", "title": "Café + Live",
+                "album": "Live & Loud", "genre": "Pop", "duration": 185,
+                "art": "https://example.invalid/cover.png",
+            }))
+        self.assertTrue(result["success"])
+        self.assertEqual(client.url, "http://192.0.2.10/metadata/capture/123_primary")
+        self.assertEqual(client.kwargs["auth"], ("source", "private-password"))
+        self.assertEqual(client.kwargs["data"], {
+            "event": "song", "artist": "Beyoncé & Friends", "title": "Café + Live",
+            "album": "Live & Loud", "genre": "Pop", "duration": 185,
+            "artwork": "https://example.invalid/cover.png",
+        })
+        self.assertFalse(client.options["follow_redirects"])
+
+    def test_iono_does_not_send_missing_artist_or_title(self):
+        result = asyncio.run(deliver_output({
+            "output_type": "iono_fm", "transport": "http",
+            "iono_host": "stream.example.invalid", "iono_stream_id": "123_primary",
+            "iono_password": "secret",
+        }, {"artist": "", "title": "Track"}))
+        self.assertFalse(result["success"])
+        self.assertIn("no request was sent", result["message"])
+
+
 class OutputDatabaseTests(unittest.TestCase):
     def setUp(self):
         self.tempdir = tempfile.TemporaryDirectory()
@@ -239,6 +298,20 @@ class OutputDatabaseTests(unittest.TestCase):
         self.assertNotIn("wordpress_station_key", listed)
         self.assertTrue(listed["wordpress_key_configured"])
         self.assertEqual(database.get_output("wordpress")["wordpress_station_key"], "private-station-key")
+
+    def test_iono_password_is_persisted_but_redacted(self):
+        database.save_output({
+            "id": "iono", "name": "Iono.fm", "output_type": "iono_fm",
+            "transport": "http", "method": "POST", "url": "",
+            "iono_host": "stream.example.invalid", "iono_stream_id": "123_primary",
+            "iono_password": "private-password",
+            "content_type": "application/x-www-form-urlencoded",
+            "payload_template": "", "enabled": True,
+        })
+        listed = next(x for x in database.list_outputs() if x["id"] == "iono")
+        self.assertNotIn("iono_password", listed)
+        self.assertTrue(listed["iono_password_configured"])
+        self.assertEqual(database.get_output("iono")["iono_password"], "private-password")
 
     def test_output_delivery_logs_are_persisted_and_filterable(self):
         destination = {"id": "website", "name": "Website"}
