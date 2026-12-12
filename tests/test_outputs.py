@@ -48,6 +48,71 @@ class FTPOutputConfigurationTests(unittest.TestCase):
             OutputCreate(name="Invalid FTP", transport="ftp", ftp_host="ftp.example.invalid",
                 ftp_username="station", ftp_password="secret", ftp_remote_path="relative.txt")
 
+class WordPressPluginOutputTests(unittest.TestCase):
+    def test_wordpress_plugin_requires_http_post_station_and_timezone(self):
+        item = OutputCreate(
+            name="WordPress", output_type="wordpress_plugin", transport="http",
+            method="POST", url="https://radio.example/wp-json/metaradio/v1/trackinput/",
+            wordpress_station="main-fm", wordpress_station_key="station-secret",
+            wordpress_timezone="America/Chicago",
+        )
+        self.assertEqual(item.wordpress_station, "main-fm")
+        with self.assertRaises(ValueError):
+            OutputCreate(name="WordPress", output_type="wordpress_plugin", transport="http",
+                method="GET", url="https://radio.example/wp-json/metaradio/v1/trackinput/",
+                wordpress_station="main-fm", wordpress_station_key="key")
+        with self.assertRaises(ValueError):
+            OutputCreate(name="WordPress", output_type="wordpress_plugin", transport="http",
+                method="POST", url="https://radio.example/wp-json/metaradio/v1/trackinput/",
+                wordpress_station="bad station", wordpress_station_key="key")
+
+    def test_wordpress_plugin_sends_documented_form_fields_and_site_local_time(self):
+        class Response:
+            status_code = 200
+            is_success = True
+        class Client:
+            def __init__(self, **kwargs): pass
+            async def __aenter__(self): return self
+            async def __aexit__(self, *args): return False
+            async def post(self, url, **kwargs):
+                from urllib.parse import parse_qs
+                self.url = url
+                self.fields = parse_qs(kwargs["content"])
+                self.headers = kwargs["headers"]
+                return Response()
+        client = Client()
+        metadata = {
+            "artist": "Beyoncé & Friends", "title": "Café + Live",
+            "duration": 241.6, "received_at": "2026-12-11T18:30:00+00:00",
+        }
+        with patch("app.outputs.httpx.AsyncClient", return_value=client):
+            result = asyncio.run(deliver_output({
+                "output_type": "wordpress_plugin", "transport": "http",
+                "url": "https://radio.example/wp-json/metaradio/v1/trackinput/",
+                "wordpress_station": "main-fm", "wordpress_station_key": "private-key",
+                "wordpress_timezone": "America/Chicago",
+            }, metadata))
+        self.assertTrue(result["success"])
+        self.assertEqual(client.fields["station"], ["main-fm"])
+        self.assertEqual(client.fields["stationkey"], ["private-key"])
+        self.assertEqual(client.fields["title"], ["Café + Live"])
+        self.assertEqual(client.fields["artist"], ["Beyoncé & Friends"])
+        self.assertEqual(client.fields["duration"], ["242"])
+        self.assertEqual(client.fields["starttime"], ["2026-12-11 12:30:00"])
+        self.assertEqual(client.headers["Content-Type"], "application/x-www-form-urlencoded")
+        self.assertTrue(client.fields["playoutid"][0])
+
+    def test_wordpress_plugin_rejects_missing_duration_or_start_time(self):
+        from app.outputs import deliver_wordpress_plugin
+        result = asyncio.run(deliver_wordpress_plugin({
+            "url": "https://radio.example/wp-json/metaradio/v1/trackinput/",
+            "wordpress_station": "main", "wordpress_station_key": "key",
+            "wordpress_timezone": "UTC",
+        }, {"artist": "A", "title": "B"}))
+        self.assertFalse(result["success"])
+        self.assertIn("start time and duration", result["message"])
+
+
 class OutputTemplateTests(unittest.TestCase):
     def test_default_template_renders_valid_json_and_escapes_quotes(self):
         metadata = {
