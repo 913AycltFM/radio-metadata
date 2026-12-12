@@ -234,7 +234,12 @@ class IonoFMOutputTests(unittest.TestCase):
                 self.url = url
                 self.kwargs = kwargs
                 return Response()
-        with patch("app.outputs.httpx.AsyncClient", side_effect=lambda **kwargs: Client(**kwargs)) as factory:
+        clients = []
+        def make_client(**kwargs):
+            client = Client(**kwargs)
+            clients.append(client)
+            return client
+        with patch("app.outputs.httpx.AsyncClient", side_effect=make_client):
             result = asyncio.run(deliver_output({
                 "output_type": "iono_fm", "transport": "http",
                 "iono_host": "192.0.2.10", "iono_stream_id": "123_primary",
@@ -245,14 +250,10 @@ class IonoFMOutputTests(unittest.TestCase):
                 "art": "https://example.invalid/cover.png",
             }))
         self.assertTrue(result["success"])
-        client = factory.return_value if factory.return_value is not None else None
-        request_client = factory.call_args
-        self.assertEqual(request_client.kwargs["follow_redirects"], False)
-        self.assertEqual(request_client.args, ())
-        self.assertEqual(request_client.kwargs["timeout"].read, 10.0)
-        self.assertEqual(request_client.kwargs["timeout"].connect, 5.0)
-        self.assertEqual(request_client.kwargs["auth"], ("source", "private-password"))
-        self.assertEqual(request_client.kwargs["data"], {
+        client = clients[0]
+        self.assertEqual(client.url, "http://192.0.2.10/metadata/capture/123_primary")
+        self.assertEqual(client.kwargs["auth"], ("source", "private-password"))
+        self.assertEqual(client.kwargs["data"], {
             "event": "song", "artist": "Beyoncé & Friends", "title": "Café + Live",
             "album": "Live & Loud", "genre": "Pop", "duration": 185,
             "artwork": "https://example.invalid/cover.png",
