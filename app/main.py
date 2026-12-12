@@ -1033,6 +1033,9 @@ class OutputCreate(BaseModel):
     cadence_client_id: str = Field(default="", max_length=500)
     cadence_client_secret: str = Field(default="", max_length=2048)
     cadence_timezone: str = Field(default="America/Chicago", max_length=80)
+    wordpress_station: str = Field(default="", max_length=120)
+    wordpress_station_key: str = Field(default="", max_length=2048)
+    wordpress_timezone: str = Field(default="America/Chicago", max_length=80)
     host: str = Field(default="", max_length=253)
     port: int | None = Field(default=None, ge=1, le=65535)
     append_newline: bool = True
@@ -1046,6 +1049,15 @@ class OutputCreate(BaseModel):
 
     @model_validator(mode="after")
     def validate_destination(self) -> "OutputCreate":
+        if self.output_type == "wordpress_plugin":
+            if self.transport != "http" or self.method != "POST":
+                raise ValueError("MetaRadio WordPress Plugin requires HTTP POST.")
+            if not re.fullmatch(r"[A-Za-z0-9_-]{1,120}", self.wordpress_station.strip()):
+                raise ValueError("Enter the WordPress station slug (letters, numbers, underscores, and hyphens).")
+            try:
+                ZoneInfo(self.wordpress_timezone.strip())
+            except (ZoneInfoNotFoundError, ValueError):
+                raise ValueError("Enter the WordPress site's IANA timezone, such as America/Chicago.")
         if self.output_type == "track_history_xml_html" and self.content_type not in {"application/xml", "text/xml", "text/html"}:
             raise ValueError("Track History output format must be XML or HTML.")
         if self.transport == "file" and (not self.file_path.strip() or not Path(self.file_path.strip()).is_absolute()):
@@ -1095,6 +1107,9 @@ def output_payload(item: OutputCreate, output_id: str | None = None) -> dict[str
         "cadence_client_id": item.cadence_client_id.strip(),
         "cadence_client_secret": item.cadence_client_secret,
         "cadence_timezone": item.cadence_timezone.strip(),
+        "wordpress_station": item.wordpress_station.strip(),
+        "wordpress_station_key": item.wordpress_station_key,
+        "wordpress_timezone": item.wordpress_timezone.strip(),
         "port": item.port, "append_newline": item.append_newline,
         "server_username": item.server_username.strip(), "server_password": item.server_password,
         "mount": item.mount.strip(), "stream_id": item.stream_id,
@@ -7112,6 +7127,8 @@ async def create_output(item: OutputCreate) -> dict[str, Any]:
         raise HTTPException(status_code=422, detail="An FTP password is required.")
     if item.transport == "nprcadence" and (not item.cadence_client_id.strip() or not item.cadence_client_secret):
         raise HTTPException(status_code=422, detail="NPR Cadence Client ID and Client Secret are required.")
+    if item.output_type == "wordpress_plugin" and not item.wordpress_station_key:
+        raise HTTPException(status_code=422, detail="A WordPress station key is required.")
     payload = output_payload(item)
     if any(existing["id"] == payload["id"] for existing in list_outputs()):
         payload["id"] = f"{payload['id']}-{uuid4().hex[:6]}"
@@ -7120,6 +7137,8 @@ async def create_output(item: OutputCreate) -> dict[str, Any]:
     saved.pop("cadence_client_secret", None)
     saved.pop("ftp_password", None)
     saved["ftp_password_configured"] = bool(payload.get("ftp_password"))
+    saved.pop("wordpress_station_key", None)
+    saved["wordpress_key_configured"] = bool(payload.get("wordpress_station_key"))
     saved["password_configured"] = bool(payload.get("server_password"))
     saved["cadence_secret_configured"] = bool(payload.get("cadence_client_secret"))
     return {"output": saved}
@@ -7144,11 +7163,17 @@ async def update_output(output_id: str, item: OutputCreate) -> dict[str, Any]:
         payload["cadence_client_secret"] = payload.get("cadence_client_secret") or existing.get("cadence_client_secret", "")
         if not payload["cadence_client_id"] or not payload["cadence_client_secret"]:
             raise HTTPException(status_code=422, detail="NPR Cadence Client ID and Client Secret are required.")
+    if item.output_type == "wordpress_plugin":
+        payload["wordpress_station_key"] = payload.get("wordpress_station_key") or existing.get("wordpress_station_key", "")
+        if not payload["wordpress_station_key"]:
+            raise HTTPException(status_code=422, detail="A WordPress station key is required.")
     saved = save_output(payload)
     saved.pop("server_password", None)
     saved.pop("cadence_client_secret", None)
+    saved.pop("wordpress_station_key", None)
     saved["password_configured"] = bool(payload.get("server_password"))
     saved["cadence_secret_configured"] = bool(payload.get("cadence_client_secret"))
+    saved["wordpress_key_configured"] = bool(payload.get("wordpress_station_key"))
     return {"output": saved}
 
 
