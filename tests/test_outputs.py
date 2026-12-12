@@ -10,6 +10,40 @@ from app.outputs import DEFAULT_TEMPLATE, deliver_output, render_template
 from app.main import OutputCreate
 
 
+class ODRPadEncOutputTests(unittest.TestCase):
+    def test_odr_padenc_writes_dls_and_requests_immediate_reread(self):
+        with tempfile.TemporaryDirectory() as directory:
+            dls_path = Path(directory) / "now-playing.txt"
+            result = asyncio.run(deliver_output({
+                "output_type": "odr_padenc_itel", "transport": "file",
+                "file_path": str(dls_path),
+            }, {"artist": "Beyoncé", "title": "Café + Live"}))
+            self.assertTrue(result["success"], result["message"])
+            self.assertEqual(dls_path.read_text(encoding="utf-8"), "Beyoncé - Café + Live")
+            marker = Path(str(dls_path) + ".REQUEST_DLS_REREAD")
+            self.assertTrue(marker.is_file())
+
+    def test_odr_padenc_rejects_oversized_dls_without_changing_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            dls_path = Path(directory) / "now-playing.txt"
+            dls_path.write_text("previous", encoding="utf-8")
+            result = asyncio.run(deliver_output({
+                "output_type": "odr_padenc_itel", "transport": "file",
+                "file_path": str(dls_path),
+            }, {"artist": "A" * 100, "title": "B" * 40}))
+            self.assertFalse(result["success"])
+            self.assertIn("128-byte limit", result["message"])
+            self.assertEqual(dls_path.read_text(encoding="utf-8"), "previous")
+            self.assertFalse(Path(str(dls_path) + ".REQUEST_DLS_REREAD").exists())
+
+    def test_odr_padenc_does_not_claim_it_el_network_support(self):
+        result = asyncio.run(deliver_output({
+            "output_type": "odr_padenc_itel", "transport": "http",
+        }, {"artist": "Artist", "title": "Title"}))
+        self.assertFalse(result["success"])
+        self.assertIn("ITEL network protocol is not implemented", result["message"])
+
+
 class FTPOutputTests(unittest.TestCase):
     def test_explicit_ftps_upload_sends_rendered_payload(self):
         class FakeFTP:
