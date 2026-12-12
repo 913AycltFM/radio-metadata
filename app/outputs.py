@@ -656,6 +656,35 @@ async def deliver_wordpress_plugin(destination: dict[str, Any], metadata: dict[s
         return {"success": False, "status_code": None, "message": f"WordPress delivery failed: {str(exc)[:350]}"}
 
 
+async def deliver_odr_padenc(destination: dict[str, Any], metadata: dict[str, Any]) -> dict[str, Any]:
+    """Write a DLS label for ODR-PadEnc and request an immediate file reread."""
+    file_path = str(destination.get("file_path") or "").strip()
+    path = Path(file_path)
+    if not path.is_absolute():
+        return {"success": False, "status_code": None, "message": "ODR-PadEnc requires an absolute path to its configured DLS text file."}
+    artist = str(metadata.get("artist") or "").strip()
+    title = str(metadata.get("title") or "").strip()
+    if not artist or not title:
+        return {"success": False, "status_code": None, "message": "ODR-PadEnc requires both artist and title metadata; no file was changed."}
+    label = f"{artist} - {title}"
+    if len(label.encode("utf-8")) > 128:
+        return {"success": False, "status_code": None, "message": "ODR-PadEnc DLS text exceeds the documented 128-byte limit; shorten the artist or title."}
+    reread_request = Path(str(path) + ".REQUEST_DLS_REREAD")
+
+    def write_dls_and_request_reread() -> None:
+        path.write_text(label, encoding="utf-8", newline="\\n")
+        reread_request.write_text("", encoding="ascii")
+
+    try:
+        await asyncio.to_thread(write_dls_and_request_reread)
+        return {
+            "success": True, "status_code": None,
+            "message": f"Wrote {len(label.encode('utf-8'))} UTF-8 bytes to the ODR-PadEnc DLS file and created its reread request marker.",
+        }
+    except OSError as exc:
+        return {"success": False, "status_code": None, "message": f"ODR-PadEnc DLS file delivery failed: {str(exc)[:350]}"}
+
+
 async def deliver_output(destination: dict[str, Any], metadata: dict[str, Any]) -> dict[str, Any]:
     transport = str(destination.get("transport") or "http").lower()
     if transport == "nprcadence":
@@ -675,6 +704,10 @@ async def deliver_output(destination: dict[str, Any], metadata: dict[str, Any]) 
         return await deliver_iono_fm(destination, metadata)
     if destination.get("output_type") == "wordpress_plugin":
         return await deliver_wordpress_plugin(destination, metadata)
+    if destination.get("output_type") == "odr_padenc_itel":
+        if transport != "file":
+            return {"success": False, "status_code": None, "message": "ODR-PadEnc currently requires local file delivery to its DLS text file; the ITEL network protocol is not implemented."}
+        return await deliver_odr_padenc(destination, metadata)
     body_template = destination.get("payload_template") or DEFAULT_TEMPLATE
     content_type = destination.get("content_type") or "application/json"
     if destination.get("output_type") == "track_history_xml_html":
