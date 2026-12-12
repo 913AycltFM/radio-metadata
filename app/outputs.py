@@ -350,6 +350,68 @@ async def deliver_tunein_radio(destination: dict[str, Any], metadata: dict[str, 
         return {"success": False, "status_code": None, "message": "TuneIn AIR request failed due to a network or HTTP transport error."}
 
 
+async def deliver_iono_fm(destination: dict[str, Any], metadata: dict[str, Any]) -> dict[str, Any]:
+    """Send now-playing metadata to the publisher's Iono.fm capture endpoint."""
+    host = str(destination.get("iono_host") or "").strip()
+    stream_id = str(destination.get("iono_stream_id") or "").strip()
+    password = str(destination.get("iono_password") or "")
+    if not host or not stream_id or not password:
+        return {"success": False, "status_code": None, "message": "Iono.fm requires the stream host, stream ID, and stream password."}
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,120}", stream_id):
+        return {"success": False, "status_code": None, "message": "Iono.fm stream ID contains unsupported characters."}
+    try:
+        parsed = __import__("urllib.parse", fromlist=["urlsplit"]).urlsplit("//" + host)
+        if not parsed.hostname or parsed.username or parsed.password or parsed.path or parsed.query or parsed.fragment:
+            raise ValueError("invalid host")
+        if parsed.port is not None and not 1 <= parsed.port <= 65535:
+            raise ValueError("invalid port")
+    except ValueError:
+        return {"success": False, "status_code": None, "message": "Iono.fm host must be a hostname or IP address with an optional port, not a URL."}
+    title = str(metadata.get("title") or "").strip()
+    artist = str(metadata.get("artist") or "").strip()
+    if not title or not artist:
+        return {"success": False, "status_code": None, "message": "Iono.fm song updates require both artist and title; no request was sent."}
+    fields: dict[str, Any] = {
+        "event": "song",
+        "artist": artist[:50],
+        "title": title[:50],
+    }
+    album = str(metadata.get("album") or "").strip()
+    genre = str(metadata.get("genre") or "").strip()
+    artwork = str(metadata.get("artwork_url") or metadata.get("art") or "").strip()
+    link = str(metadata.get("link") or "").strip()
+    if album:
+        fields["album"] = album[:50]
+    if genre:
+        fields["genre"] = genre[:120]
+    duration = metadata.get("duration")
+    if duration is not None:
+        try:
+            seconds = int(float(duration))
+            if 0 <= seconds <= 86400:
+                fields["duration"] = seconds
+        except (TypeError, ValueError, OverflowError):
+            pass
+    if artwork.startswith(("http://", "https://")):
+        fields["artwork"] = artwork[:2048]
+    if link.startswith(("http://", "https://")):
+        fields["link"] = link[:2048]
+    endpoint = f"http://{host}/metadata/capture/{stream_id}"
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(10.0, connect=5.0), follow_redirects=False) as client:
+            response = await client.post(
+                endpoint, data=fields, auth=("source", password),
+                headers={"Content-Type": "application/x-www-form-urlencoded; charset=UTF-8"},
+            )
+        return {
+            "success": response.status_code == 200,
+            "status_code": response.status_code,
+            "message": "Iono.fm accepted the now-playing update." if response.status_code == 200 else f"Iono.fm returned HTTP {response.status_code}. Check the stream host, ID, and publisher password.",
+        }
+    except httpx.HTTPError:
+        return {"success": False, "status_code": None, "message": "Iono.fm delivery failed due to a network or HTTP transport error."}
+
+
 async def deliver_wordpress_plugin(destination: dict[str, Any], metadata: dict[str, Any]) -> dict[str, Any]:
     """Send a MetaRadio WordPress trackinput form using the documented field names."""
     endpoint = str(destination.get("url") or "").strip()
@@ -415,6 +477,8 @@ async def deliver_output(destination: dict[str, Any], metadata: dict[str, Any]) 
             return await deliver_npr_cadence(destination, metadata, client)
     if destination.get("output_type") == "tunein_radio":
         return await deliver_tunein_radio(destination, metadata)
+    if destination.get("output_type") == "iono_fm":
+        return await deliver_iono_fm(destination, metadata)
     if destination.get("output_type") == "wordpress_plugin":
         return await deliver_wordpress_plugin(destination, metadata)
     body_template = destination.get("payload_template") or DEFAULT_TEMPLATE
