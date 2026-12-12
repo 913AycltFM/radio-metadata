@@ -1144,6 +1144,23 @@ async def dispatch_rds_metadata(metadata: dict[str, Any]) -> None:
     for destination in list_rds_outputs():
         if not destination.get("enabled") or destination.get("station_id", "*") not in {"*", station_id}:
             continue
+        selected_profile = destination.get("encoder_profile", "uecp_rds_encoders")
+        if selected_profile != "uecp_rds_encoders":
+            result = {
+                "success": False,
+                "status_code": None,
+                "message": (
+                    f"Encoder profile '{selected_profile}' is selectable but has no verified "
+                    "vendor-specific driver yet. No data was sent; choose UECP RDS Encoders "
+                    "only when the target encoder is configured for UECP."
+                ),
+            }
+            record_output_log(
+                {"id": "rds-" + destination["id"], "name": "RDS: " + destination["name"]},
+                metadata, result, datetime.now(timezone.utc).isoformat(),
+            )
+            logger.warning("RDS output %s skipped: %s", destination["name"], result["message"])
+            continue
         sequence = last_rds_sequence.get(destination["id"], 0)
         try:
             frame = build_now_playing_frame(
