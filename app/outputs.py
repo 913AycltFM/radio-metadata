@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import ftplib
+import html
 import json
 import re
 import socket
@@ -13,6 +14,8 @@ from zoneinfo import ZoneInfo
 from urllib.parse import quote, quote_plus
 
 import httpx
+
+from app.database import get_song_history
 
 PLACEHOLDER = re.compile(r"\{(artist|title|album|artwork_url|station|duration|played_at)\}")
 DEFAULT_TEMPLATE = '{"artist":"{artist}","title":"{title}","album":"{album}","artwork_url":"{artwork_url}","station":"{station}","duration":{duration},"played_at":"{played_at}"}'
@@ -204,6 +207,42 @@ class _CadenceRequestError(Exception):
         super().__init__(f"Cadence HTTP {status_code}")
 
 
+def render_song_history_export(records: list[dict[str, Any]], export_format: str) -> str:
+    """Render a bounded snapshot of recorded plays as XML or a standalone HTML table."""
+    if export_format == "xml":
+        root = ET.Element("SongHistory", generated_at=datetime.now(timezone.utc).isoformat(), count=str(len(records)))
+        for record in records:
+            play = ET.SubElement(root, "Play")
+            for key, tag in (
+                ("station_id", "StationId"), ("station_name", "StationName"),
+                ("shortcode", "Shortcode"), ("artist", "Artist"), ("title", "Title"),
+                ("album", "Album"), ("artwork_url", "ArtworkUrl"), ("recorded_at", "PlayedAt"),
+            ):
+                ET.SubElement(play, tag).text = str(record.get(key) or "")
+        return ET.tostring(root, encoding="unicode", xml_declaration=True)
+    if export_format == "html":
+        columns = (
+            ("recorded_at", "Played at"), ("station_name", "Station"),
+            ("artist", "Artist"), ("title", "Title"), ("album", "Album"),
+        )
+        head = "".join(f"<th>{label}</th>" for _, label in columns)
+        rows = []
+        for record in records:
+            cells = "".join(f"<td>{html.escape(str(record.get(key) or ''))}</td>" for key, _ in columns)
+            rows.append(f"<tr>{cells}</tr>")
+        return (
+            "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
+            "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+            "<title>Radio Metadata Song History</title>"
+            "<style>body{font:16px system-ui,sans-serif;margin:2rem}table{border-collapse:collapse;width:100%}"
+            "th,td{padding:.55rem;border-bottom:1px solid #ccc;text-align:left}th{background:#eee}</style>"
+            "</head><body><h1>Song History</h1><table><thead><tr>" + head +
+            "</tr></thead><tbody>" + "".join(rows) +
+            "</tbody></table></body></html>"
+        )
+    raise ValueError("Song history export format must be xml or html.")
+
+
 async def deliver_output(destination: dict[str, Any], metadata: dict[str, Any]) -> dict[str, Any]:
     transport = str(destination.get("transport") or "http").lower()
     if transport == "nprcadence":
@@ -211,11 +250,23 @@ async def deliver_output(destination: dict[str, Any], metadata: dict[str, Any]) 
             return await deliver_npr_cadence(destination, metadata, client)
     body_template = destination.get("payload_template") or DEFAULT_TEMPLATE
     content_type = destination.get("content_type") or "application/json"
-    body = render_template(
-        body_template, metadata,
-        json_mode=content_type == "application/json",
-        form_mode=content_type == "application/x-www-form-urlencoded",
-    )
+    if destination.get("output_type") == "track_history_xml_html":
+        export_format = str(destination.get("history_format") or content_type).lower()
+        export_format = "xml" if export_format in {"application/xml", "text/xml", "xml"} else "html" if export_format in {"text/html", "html"} else ""
+        if not export_format:
+            return {"success": False, "status_code": None, "message": "Choose XML or HTML as the song-history export format."}
+        try:
+            records = await asyncio.to_thread(get_song_history, 500)
+            body = render_song_history_export(records, export_format)
+            content_type = "application/xml" if export_format == "xml" else "text/html"
+        except (OSError, ValueError) as exc:
+            return {"success": False, "status_code": None, "message": f"Song-history export failed: {str(exc)[:250]}"}
+    else:
+        body = render_template(
+            body_template, metadata,
+            json_mode=content_type == "application/json",
+            form_mode=content_type == "application/x-www-form-urlencoded",
+        )
     payload = body.encode("utf-8")
     if transport == "ftp":
         host = str(destination.get("ftp_host") or "").strip()
@@ -258,7 +309,7 @@ async def deliver_output(destination: dict[str, Any], metadata: dict[str, Any]) 
         path = Path(file_path)
         if not path.is_absolute():
             return {"success": False, "status_code": None, "message": "File output requires an absolute metadata file path."}
-        if not str(metadata.get("title") or "").strip():
+        if destination.get("output_type") != "track_history_xml_html" and not str(metadata.get("title") or "").strip():
             return {"success": False, "status_code": None, "message": "A track title is required for Live365 metadata."}
         try:
             await asyncio.to_thread(path.write_text, body, encoding="utf-8")
