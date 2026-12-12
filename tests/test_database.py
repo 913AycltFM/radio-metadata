@@ -83,6 +83,22 @@ class DatabaseTests(unittest.TestCase):
         self.assertIn("preserve-me", archived["original_record_json"])
         self.assertEqual(database.list_outputs(), [])
 
+    def test_tunein_partner_key_is_persisted_but_redacted_from_output_list(self):
+        item = {
+            "id": "tunein-main", "name": "TuneIn Main", "output_type": "tunein_radio",
+            "transport": "http", "method": "GET", "url": "", "host": "", "port": None,
+            "append_newline": True, "content_type": "application/json",
+            "payload_template": "", "enabled": True, "tunein_station_id": "s12345",
+            "tunein_partner_id": "partner-id", "tunein_partner_key": "secret-partner-key",
+        }
+        database.save_output(item)
+        listed = database.list_outputs()[0]
+        self.assertEqual(listed["tunein_station_id"], "s12345")
+        self.assertEqual(listed["tunein_partner_id"], "partner-id")
+        self.assertNotIn("tunein_partner_key", listed)
+        self.assertTrue(listed["tunein_partner_key_configured"])
+        self.assertEqual(database.get_output("tunein-main")["tunein_partner_key"], "secret-partner-key")
+
     def test_rds_profile_round_trip(self):
         profile = {
             "station_id": "station-a", "station_name": "Example FM", "region": "rbds",
