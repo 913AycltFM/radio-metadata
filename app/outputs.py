@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import ftplib
 import json
 import re
 import socket
@@ -216,6 +217,42 @@ async def deliver_output(destination: dict[str, Any], metadata: dict[str, Any]) 
         form_mode=content_type == "application/x-www-form-urlencoded",
     )
     payload = body.encode("utf-8")
+    if transport == "ftp":
+        host = str(destination.get("ftp_host") or "").strip()
+        username = str(destination.get("ftp_username") or "").strip()
+        password = str(destination.get("ftp_password") or "")
+        remote_path = str(destination.get("ftp_remote_path") or "").strip()
+        try:
+            port = int(destination.get("ftp_port") or 21)
+        except (TypeError, ValueError):
+            port = 0
+        if not host or not username or not password or not remote_path.startswith("/") or not 1 <= port <= 65535:
+            return {"success": False, "status_code": None, "message": "FTP requires a host, username, password, valid port, and absolute remote file path."}
+        if any(ord(char) < 32 for char in remote_path):
+            return {"success": False, "status_code": None, "message": "FTP remote path contains unsupported control characters."}
+        secure = bool(destination.get("ftp_tls", False))
+        passive = bool(destination.get("ftp_passive", True))
+        def upload() -> None:
+            client = ftplib.FTP_TLS(timeout=10) if secure else ftplib.FTP(timeout=10)
+            try:
+                client.connect(host, port, timeout=10)
+                client.login(username, password)
+                if secure:
+                    client.prot_p()
+                client.set_pasv(passive)
+                from io import BytesIO
+                client.storbinary("STOR " + remote_path, BytesIO(payload))
+            finally:
+                try:
+                    client.quit()
+                except (OSError, ftplib.Error):
+                    client.close()
+        try:
+            await asyncio.wait_for(asyncio.to_thread(upload), timeout=15.0)
+            protocol = "FTPS" if secure else "FTP"
+            return {"success": True, "status_code": None, "message": f"Uploaded {len(payload)} bytes to {host}:{port}{remote_path} using {protocol}."}
+        except (OSError, ftplib.Error, asyncio.TimeoutError) as exc:
+            return {"success": False, "status_code": None, "message": f"FTP upload failed: {str(exc)[:350]}"}
     if transport == "file":
         file_path = str(destination.get("file_path") or "").strip()
         path = Path(file_path)
