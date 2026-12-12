@@ -1054,6 +1054,9 @@ class OutputCreate(BaseModel):
     wordpress_station: str = Field(default="", max_length=120)
     wordpress_station_key: str = Field(default="", max_length=2048)
     wordpress_timezone: str = Field(default="America/Chicago", max_length=80)
+    tunein_station_id: str = Field(default="", max_length=40)
+    tunein_partner_id: str = Field(default="", max_length=200)
+    tunein_partner_key: str = Field(default="", max_length=2048)
     host: str = Field(default="", max_length=253)
     port: int | None = Field(default=None, ge=1, le=65535)
     append_newline: bool = True
@@ -1067,6 +1070,13 @@ class OutputCreate(BaseModel):
 
     @model_validator(mode="after")
     def validate_destination(self) -> "OutputCreate":
+        if self.output_type == "tunein_radio":
+            if self.transport != "http":
+                raise ValueError("TuneIn Radio requires the HTTP transport.")
+            if not re.fullmatch(r"s[0-9]+", self.tunein_station_id.strip()):
+                raise ValueError("TuneIn Station ID must start with s and contain its numeric station ID, for example s12345.")
+            if not self.tunein_partner_id.strip() or not self.tunein_partner_key:
+                raise ValueError("TuneIn requires the Partner ID and Partner Key issued by TuneIn.")
         if self.output_type == "wordpress_plugin":
             if self.transport != "http" or self.method != "POST":
                 raise ValueError("MetaRadio WordPress Plugin requires HTTP POST.")
@@ -1097,7 +1107,7 @@ class OutputCreate(BaseModel):
                 raise ValueError("Enter a valid IANA timezone, such as America/Chicago.")
         if self.transport in {"icecast", "shoutcast"}:
             self.url = self.server_url.strip()
-        if self.transport in {"http", "icecast", "shoutcast"}:
+        if self.transport in {"http", "icecast", "shoutcast"} and self.output_type != "tunein_radio":
             parsed = urlsplit(self.url)
             if parsed.scheme not in {"http", "https"} or not parsed.hostname:
                 raise ValueError("HTTP and streaming-server URLs must be absolute HTTP or HTTPS URLs.")
@@ -1128,6 +1138,9 @@ def output_payload(item: OutputCreate, output_id: str | None = None) -> dict[str
         "wordpress_station": item.wordpress_station.strip(),
         "wordpress_station_key": item.wordpress_station_key,
         "wordpress_timezone": item.wordpress_timezone.strip(),
+        "tunein_station_id": item.tunein_station_id.strip(),
+        "tunein_partner_id": item.tunein_partner_id.strip(),
+        "tunein_partner_key": item.tunein_partner_key,
         "port": item.port, "append_newline": item.append_newline,
         "server_username": item.server_username.strip(), "server_password": item.server_password,
         "mount": item.mount.strip(), "stream_id": item.stream_id,
