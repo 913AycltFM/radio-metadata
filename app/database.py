@@ -133,6 +133,19 @@ def initialize_database() -> None:
         for column, statement in output_migrations.items():
             if column not in output_columns:
                 connection.execute(statement)
+                if column == "output_type":
+                    connection.execute("""
+                        UPDATE outputs SET output_type = CASE transport
+                            WHEN 'http' THEN 'http_get_post'
+                            WHEN 'tcp' THEN 'custom_tcp_udp'
+                            WHEN 'udp' THEN 'custom_tcp_udp'
+                            WHEN 'icecast' THEN 'icecast'
+                            WHEN 'shoutcast' THEN 'shoutcast'
+                            WHEN 'file' THEN 'custom_text_files_ftp'
+                            WHEN 'nprcadence' THEN 'npr_composer_playlist'
+                            ELSE 'custom_http'
+                        END
+                    """)
         connection.execute(
             "CREATE INDEX IF NOT EXISTS idx_outputs_enabled ON outputs(enabled)"
         )
@@ -697,7 +710,7 @@ def list_outputs(*, include_secrets: bool = False) -> list[dict[str, Any]]:
 def get_output(output_id: str) -> dict[str, Any] | None:
     with db_connection() as connection:
         row = connection.execute(
-            "SELECT id, name, method, url, transport, host, port, append_newline, content_type, payload_template, enabled, created_at, updated_at, server_config "
+            "SELECT id, name, method, url, output_type, transport, host, port, append_newline, content_type, payload_template, enabled, created_at, updated_at, server_config "
             "FROM outputs WHERE id = ?", (output_id,)
         ).fetchone()
     if not row:
