@@ -1,6 +1,7 @@
 import asyncio
 import json
 import tempfile
+import xml.etree.ElementTree as ET
 import unittest
 from pathlib import Path
 from unittest.mock import patch
