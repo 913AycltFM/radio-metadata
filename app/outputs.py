@@ -347,7 +347,7 @@ async def deliver_tunein_radio(destination: dict[str, Any], metadata: dict[str, 
             "message": "TuneIn AIR accepted the now-playing update." if response.status_code == 200 else f"TuneIn AIR returned HTTP {response.status_code}. Check the station ID and TuneIn-issued credentials.",
         }
     except httpx.HTTPError as exc:
-        return {"success": False, "status_code": None, "message": f"TuneIn AIR delivery failed: {str(exc)[:250]}"}
+        return {"success": False, "status_code": None, "message": "TuneIn AIR request failed due to a network or HTTP transport error."}
 
 
 async def deliver_wordpress_plugin(destination: dict[str, Any], metadata: dict[str, Any]) -> dict[str, Any]:
