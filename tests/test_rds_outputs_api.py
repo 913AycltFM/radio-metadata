@@ -14,6 +14,20 @@ class RDSOutputAPITests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(Exception):
             main.RDSOutput(name="Encoder", transport="serial", connection_type="serial_rs232")
 
+    async def test_encoder_profiles_are_individually_selectable(self):
+        expected = ["uecp_rds_encoders", "2wcom_c02_rds", "aev_evo_rds", "audemat_fmb80_fmb50",
+            "audessence_rds", "breakawayone_rds", "deva_smartgen_rds", "ecreso_rds",
+            "inovonics_rds", "pira_rds", "thimeo_stereotool_rds", "nautel_rds",
+            "omnia9sg", "omnia9xe", "omnia7", "omnia9_rds", "omnia_forza",
+            "omnia_for_nautel", "orban_optimod", "solidyne", "custom_rds_ascii"]
+        for profile in expected:
+            item = main.RDSOutput(name="Encoder", encoder_profile=profile, transport="tcp",
+                host="127.0.0.1", port=10001)
+            self.assertEqual(item.encoder_profile, profile)
+        with self.assertRaises(Exception):
+            main.RDSOutput(name="Encoder", encoder_profile="unknown_vendor", transport="tcp",
+                host="127.0.0.1", port=10001)
+
     async def test_all_connection_types_validate(self):
         main.RDSOutput(name="Ethernet", connection_type="ethernet", transport="tcp", host="127.0.0.1", port=10001)
         main.RDSOutput(name="RS-232", connection_type="serial_rs232", transport="serial", serial_port="/dev/ttyS0")
