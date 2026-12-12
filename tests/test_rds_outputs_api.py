@@ -1,8 +1,38 @@
 import unittest
+import tempfile
+from pathlib import Path
 from unittest.mock import patch
+
+from app import database
 
 from fastapi import HTTPException
 from app import main
+
+
+class RDSOutputProfilePersistenceTests(unittest.TestCase):
+    def setUp(self):
+        self.tempdir = tempfile.TemporaryDirectory()
+        self.db_path = Path(self.tempdir.name) / "radio-metadata.sqlite3"
+        self.path_patch = patch.object(database, "database_path", return_value=self.db_path)
+        self.path_patch.start()
+        database.initialize_database()
+
+    def tearDown(self):
+        self.path_patch.stop()
+        self.tempdir.cleanup()
+
+    def test_encoder_profile_is_saved_and_returned(self):
+        item = database.save_rds_output({
+            "id": "main-rds", "name": "Main FM RDS",
+            "encoder_profile": "2wcom_c02_rds", "station_id": "main",
+            "protocol": "uecp", "connection_type": "ethernet", "transport": "tcp",
+            "host": "127.0.0.1", "port": 10001, "serial_port": "",
+            "baud_rate": 9600, "site_address": 0, "encoder_address": 0,
+            "enabled": True,
+        })
+        self.assertEqual(item["encoder_profile"], "2wcom_c02_rds")
+        self.assertEqual(database.get_rds_output("main-rds")["encoder_profile"], "2wcom_c02_rds")
+        self.assertEqual(database.list_rds_outputs()[0]["encoder_profile"], "2wcom_c02_rds")
 
 
 class RDSOutputAPITests(unittest.IsolatedAsyncioTestCase):
