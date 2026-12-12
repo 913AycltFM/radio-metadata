@@ -1088,10 +1088,10 @@ class OutputCreate(BaseModel):
             if not host or not parsed_host.hostname or parsed_host.username or parsed_host.password or parsed_host.path or parsed_host.query or parsed_host.fragment:
                 raise ValueError("Enter the Iono.fm stream IP address or hostname only, without a scheme or path.")
             try:
-                if parsed_host.port is not None and not 1 <= parsed_host.port <= 65535:
-                    raise ValueError("Iono.fm host port must be between 1 and 65535.")
+                if parsed_host.port is not None and parsed_host.port != 80:
+                    raise ValueError("Iono.fm capture is available on HTTP port 80 only.")
             except ValueError:
-                raise ValueError("Enter a valid Iono.fm host and optional port.")
+                raise ValueError("Iono.fm capture is available on HTTP port 80 only; enter a hostname or IP without another port.")
             if not re.fullmatch(r"[A-Za-z0-9_-]{1,120}", self.iono_stream_id.strip()):
                 raise ValueError("Enter the Iono.fm stream ID supplied in the publisher dashboard.")
         if self.output_type == "wordpress_plugin":
